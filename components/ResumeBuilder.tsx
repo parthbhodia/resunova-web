@@ -93,7 +93,7 @@ import { addSkillsToStructured, skillCategoryOptions } from "@/lib/addSkillsToSt
 import { mergeGapFixSuggestions } from "@/lib/gapFixAppendDelta";
 import { collectUnaddressedGaps, countGaps, batchGapName, batchGapNotes, planQueueRuns, keepFirstRewritePerBullet, suggestionIsUsable, inventedBulletPermission, appendBulletLine } from "@/lib/fixEverything";
 import { tailorResultHeadline } from "@/lib/tailorResultHeadline";
-import { gapFixEmptyError, withOneRetryOnFailure } from "@/lib/gapFixEmptyReason";
+import { gapFixEmptyError, withOneRetryOnFailure, gapFixFailureIsFinal } from "@/lib/gapFixEmptyReason";
 import { getFixAllAutoApply, setFixAllAutoApply } from "@/lib/fixEverythingPrefs";
 import { prefillPrepFromTailor } from "@/lib/interviewPrepLaunch";
 import type { AddressedGapAction } from "@/lib/types";
@@ -3160,7 +3160,7 @@ export default function ResumeBuilder({
     else lastGuidanceToolsRef.current.delete(item.id);
     const fact = factsForRequest(guidance);
     const confirmed = fact ? normalizeConfirmedFacts([fact])[0] : undefined;
-    const attemptFetch = async (): Promise<{ usable: FixSuggestion[]; failure: string | null }> => {
+    const attemptFetch = async (): Promise<{ usable: FixSuggestion[]; failure: string | null; final?: boolean }> => {
       const resp = await apiFetch("/api/suggest-gap-fix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -3201,7 +3201,11 @@ export default function ResumeBuilder({
       // An empty list has four causes and NONE of them earns a verdict about
       // the résumé — the routing and the reasoning live in
       // lib/gapFixEmptyReason.ts, where they are pinned by tests.
-      return { usable, failure: usable.length ? null : gapFixEmptyError(data.emptyReason) };
+      return {
+        usable,
+        failure: usable.length ? null : gapFixEmptyError(data.emptyReason),
+        final: gapFixFailureIsFinal(data.emptyReason),
+      };
     };
 
     // The server already retries internally with its validators' own reasons;
