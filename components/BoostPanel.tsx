@@ -39,6 +39,7 @@ import { GapFixSuggestionCard, type GapFixSuggestion } from "@/components/rating
 import { resumeLayoutFromPreviewStyle, resumeLayoutCssVars, resumePageRootStyle, RESUME_BULLET_STYLESHEET } from "@/lib/resumeLayout";
 import { apiFetch } from "@/lib/apiClient";
 import { notifyResumeChanged } from "@/lib/resumeChange";
+import { acceptedBoostChanges, appliedBoostText, effectiveSuggested } from "@/lib/boostApplied";
 
 // ─── Boost API response ────────────────────────────────────────────────────
 // Contract mirrors resunova-api's /api/jobs/boost (docs/boost-frontend-spec.md).
@@ -688,22 +689,14 @@ function Step3({
     return () => { cancelled = true; clearTimeout(timer); };
   }, [accepted, drafts, acceptedCount, total, suggestions, postingId, result]);
 
-  // Text fed to the preview + PDF, reflecting accept/reject + edits. Best-effort:
-  // the backend's `tailoredText` already has every suggestion applied, so we
-  // revert rejected ones (append → remove, rewrite → restore original) and swap
-  // in any edited draft. Only touches text we can match verbatim.
-  const appliedText = useMemo(() => {
-    if (!result) return "";
-    let text = result.tailoredText;
-    suggestions.forEach((s, i) => {
-      if (!s.suggested || !text.includes(s.suggested)) return;
-      const replacement = accepted[i]
-        ? (drafts[i] ?? s.suggested)
-        : (s.action_type === "append" ? "" : s.original);
-      text = text.replace(s.suggested, replacement);
-    });
-    return text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-  }, [result, suggestions, accepted, drafts]);
+  // Text fed to the preview + PDF, reflecting accept/reject + edits. The
+  // backend's `tailoredText` already has every suggestion applied, so a
+  // rejected one gets its original back and an accepted one carries its edit.
+  // One rule for this and for what "Use as my résumé" saves: lib/boostApplied.
+  const appliedText = useMemo(
+    () => (result ? appliedBoostText(result.tailoredText, suggestions, accepted, drafts) : ""),
+    [result, suggestions, accepted, drafts],
+  );
 
   // Text of every ACCEPTED suggestion as it now appears in the preview, so the
   // changed bullets get the same green "applied" highlight Analyze/Tailor use.
@@ -711,7 +704,7 @@ function Step3({
   const appliedHighlights = useMemo(
     () =>
       suggestions
-        .map((s, i) => (accepted[i] ? (drafts[i]?.trim() || s.suggested) : null))
+        .map((s, i) => (accepted[i] ? effectiveSuggested(s, drafts[i]) : null))
         .filter((x): x is string => !!x && x.trim().length > 0),
     [suggestions, accepted, drafts],
   );
@@ -751,6 +744,10 @@ function Step3({
           title: result.title,
           company: result.company,
           tailoredText: appliedText,
+          // The rewrites kept, so the server can write them into the saved
+          // structured résumé too. Without them the next Optimize run would
+          // still pick from the pre-Optimize bullets.
+          changes: acceptedBoostChanges(suggestions, accepted, drafts),
           matchScore: headlineScore,
         }),
       });
