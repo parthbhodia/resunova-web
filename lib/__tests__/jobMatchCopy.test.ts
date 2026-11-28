@@ -52,4 +52,14 @@ describe("Optimize skip reasons", () => {
   it("an unknown reason still reads as a reason", () => {
     expect(skipReasonText({ keyword: "Kafka", reason: "something_new" })).toBe("couldn't honestly support");
   });
+
+  it("names a skipped credential as one, in the protector's voice", () => {
+    // The API skips a degree, license, certification or clearance before any
+    // rewrite is tried. The unknown-reason fallback would say we "couldn't
+    // honestly support" it, which reads as a verdict on the person.
+    const text = skipReasonText({ keyword: "Top Secret", reason: "credential" });
+    expect(text).toMatch(/credential/);
+    expect(text).not.toBe("couldn't honestly support");
+    expect(text).not.toMatch(/won't|refuse|never/i);
+  });
 });

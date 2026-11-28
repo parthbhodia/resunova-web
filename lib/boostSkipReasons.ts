@@ -8,7 +8,7 @@
  */
 export type BoostSkip = {
   keyword: string;
-  reason: string;   // not_keyword_shaped | over_limit | not_evidenced | no_honest_bridge | validation_failed | does_not_fit | no_score_flip | not_covered
+  reason: string;   // not_keyword_shaped | over_limit | credential | not_evidenced | no_honest_bridge | validation_failed | does_not_fit | no_score_flip | not_covered
   detail?: string;  // the model's (no_honest_bridge) or the story-fit reviewer's (does_not_fit) own words
 };
 
@@ -21,6 +21,10 @@ export const SKIP_REASON_LABEL: Record<string, string> = {
   // security clearance. Say what is true of all of them.
   validation_failed: "no rewrite passed the accuracy checks",
   not_evidenced: "your résumé doesn't mention it, and honest mode only adds what it shows",
+  // A degree, license, certification or clearance. Skipped in every mode,
+  // before any rewrite is tried: employers verify these, so writing one in
+  // could cost an offer. Protector's voice, never the rulebook's.
+  credential: "a credential employers verify, so only you should add it",
   no_score_flip: "couldn't verifiably raise your match",
   does_not_fit: "no bullet of yours could carry it without reading as bolted on",
   not_covered: "didn't make this run — boost again to cover it",
