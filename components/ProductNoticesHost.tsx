@@ -15,7 +15,10 @@ import {
   onRewardsSeen,
   outcomeToastForUnseen,
   pendingProductNotice,
+  pendingToastNotice,
   persistDismissedNotice,
+  readToastedNoticeIds,
+  rememberToastedNotice,
   persistLastSeenReferral,
   persistLastSeenSentReferral,
   publishNotificationFeed,
@@ -51,6 +54,10 @@ type ToastCopy = { title: string; description: string };
 export function ProductNoticesHost() {
   const router = useRouter();
   const [notice, setNotice] = useState<ProductNotice | null>(null);
+  // ⚠️ TWO STATES, DELIBERATELY. `notice` is what the BELL carries; `toastNotice`
+  // is what may interrupt. They were one value, so closing the toast emptied the
+  // inbox. See lib/productNotices.ts::readToastedNoticeIds.
+  const [toastNotice, setToastNotice] = useState<ProductNotice | null>(null);
   const [toast, setToast] = useState<ToastCopy | null>(null);
   const [outcome, setOutcome] = useState<ToastCopy | null>(null);
   // Rows, not counts: the bell names the step each referral reached, and a
@@ -107,7 +114,10 @@ export function ProductNoticesHost() {
   useEffect(() => {
     const onDismiss = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
+      // Dismissing from the BELL removes it everywhere; that is a decision
+      // about the item, not about being interrupted.
       setNotice((current) => (current?.id === id ? null : current));
+      setToastNotice((current) => (current?.id === id ? null : current));
     };
     window.addEventListener("rn:dismiss-notice", onDismiss);
     return () => window.removeEventListener("rn:dismiss-notice", onDismiss);
@@ -143,7 +153,9 @@ export function ProductNoticesHost() {
       // list (see lib/announcements.ts), so the rest of this effect is unaffected.
       const announcements = await fetchLiveAnnouncements();
       if (cancelled || gen !== generation) return;
-      setNotice(pendingProductNotice(state.dismissedIds, announcements));
+      const bell = pendingProductNotice(state.dismissedIds, announcements);
+      setNotice(bell);
+      setToastNotice(pendingToastNotice(bell, readToastedNoticeIds()));
 
       const profile = await fetchMyReferrerProfile();
       if (cancelled || gen !== generation) return;
@@ -334,13 +346,28 @@ export function ProductNoticesHost() {
     };
   }, []);
 
-  if (!notice && !toast && !outcome && !reward) return null;
+  if (!toastNotice && !toast && !outcome && !reward) return null;
+
+  /**
+   * Acting on a notice IS a dismissal: the reader clicked through, so the item
+   * has done its job and should leave the inbox. Only CLOSING it is the
+   * weaker "stop interrupting me" signal that dismissNotice records.
+   */
+  const actOnNotice = () => {
+    if (!toastNotice) return;
+    const id = toastNotice.id;
+    setToastNotice(null);
+    setNotice((current) => (current?.id === id ? null : current));
+    void persistDismissedNotice(id);
+  };
 
   const dismissNotice = () => {
-    if (!notice) return;
-    const id = notice.id;
-    setNotice(null);
-    void persistDismissedNotice(id);
+    if (!toastNotice) return;
+    // ⚠️ Closing the toast records that it INTERRUPTED, never that the notice
+    // was dismissed. It stays in the bell until the reader dismisses it there.
+    // This previously called persistDismissedNotice and emptied the inbox.
+    rememberToastedNotice(toastNotice.id);
+    setToastNotice(null);
   };
 
   return (
@@ -393,19 +420,19 @@ export function ProductNoticesHost() {
           }}
         />
       ) : null}
-      {notice ? (
+      {toastNotice ? (
         <FeedbackToastCard
           embedded
           variant="info"
-          title={notice.title}
-          description={notice.body}
+          title={toastNotice.title}
+          description={toastNotice.body}
           onDismiss={dismissNotice}
           secondaryAction={{ label: "Dismiss", onClick: dismissNotice }}
           primaryAction={{
-            label: notice.cta,
+            label: toastNotice.cta,
             onClick: () => {
-              const href = notice.href;
-              dismissNotice();
+              const href = toastNotice.href;
+              actOnNotice();
               router.push(href);
             },
           }}
