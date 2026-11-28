@@ -64,6 +64,7 @@ describe("public job page: an open posting", () => {
     const [ld] = ldBlocks(container);
     expect(ld["@type"]).toBe("JobPosting");
     expect(ld.title).toBe("Backend Engineer");
+    expect(ld.validThrough).toBe("2026-12-20T00:00:00.000Z");
     expect(ld.url).toBe(`https://www.resunova.io/jobs/${ID}/`);
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
   });
