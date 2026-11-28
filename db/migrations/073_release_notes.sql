@@ -39,6 +39,7 @@
 --
 -- Unpublishing sets published_at back to null; nothing is deleted, so read
 -- rows survive a fix-and-republish. Deleting a note cascades to its reads.
+-- updated_at has no trigger: resunova-api, the only writer, sets it on edit.
 --
 -- APPLY: Supabase SQL Editor → New query. Transaction-safe; safe to re-run.
 
