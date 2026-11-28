@@ -46,6 +46,26 @@ const KIND_CHIP: Record<NotificationKind, { wrap: string; icon: ReactNode }> = {
   },
 };
 
+/**
+ * How much of the viewport's top-right corner the fixed bell occupies, plus a
+ * gap. Any surface that puts its own control up there must keep clear of it.
+ *
+ * ⚠️ THIS EXISTS BECAUSE A FIXED OVERLAY RESERVES NO SPACE. The bell floats
+ * over every signed-in view at `top-4 right-5`, so a page is free to lay a
+ * control out underneath it and nothing complains at build time — the two only
+ * meet on screen. Reported from the split-view jobs page, where the detail
+ * pane's "✕ Close" sat ~22px from the right edge and the bell covered about
+ * 39px of it.
+ *
+ * 17.5px offset (`right-5`, against this app's 14px root) + 44px button + an
+ * 8px gap. Deliberately the FULL distance from the viewport edge rather than
+ * the remainder after some ancestor's padding: a consumer that subtracts its
+ * own container padding gets a number that silently goes wrong the next time
+ * that padding changes. Over-reserving costs a few pixels; under-reserving
+ * puts a control back under the bell.
+ */
+export const NOTIFICATION_BELL_SAFE_PX = 70;
+
 function BellIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">

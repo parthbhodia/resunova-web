@@ -24,6 +24,7 @@ import { goToFreeScan, stashAnalyzeJd } from "@/lib/anonScan";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
 import BoostPanel from "@/components/BoostPanel";
 import CompanyLogo from "@/components/CompanyLogo";
+import { NOTIFICATION_BELL_SAFE_PX } from "@/components/NotificationBell";
 import { apiFetch } from "@/lib/apiClient";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { useResumeEpoch } from "@/hooks/useResumeEpoch";
@@ -205,7 +206,17 @@ export default function JobDetail({ jobId, embedded = false }: { jobId: string; 
       {/* Embedded (split view): the list rail is alongside, so offer a compact
           close instead of a back breadcrumb. Standalone: full back breadcrumb. */}
       {embedded ? (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10, paddingRight: NOTIFICATION_BELL_SAFE_PX }}>
+          {/*
+            ⚠️ The paddingRight above clears the notification bell. This row
+            sits at the viewport's top-right in split view, which is exactly
+            where the bell floats: it covered about 39px of a ~70px button, so
+            "Close" read as "Clo". A fixed overlay reserves no layout space, so
+            nothing catches this at build time — the two only meet on screen.
+
+            The number comes from the bell, which owns its own footprint,
+            rather than being measured back from this pane's ancestors.
+          */}
           <button
             onClick={backToFeed}
             aria-label="Close job detail"
