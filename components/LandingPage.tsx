@@ -495,19 +495,20 @@ export default function LandingPage() {
 
         {/* Left */}
         <div className="lp-hero-left" style={{ animation: "lpFadeUp 0.7s ease both" }}>
+          {/*
+            No full/short span pair here, unlike the paragraph below: that
+            split exists for a responsive swap, and this phrase is already as
+            short as "An ATS résumé that gets you the job." gets — a second
+            identical copy was dead weight in the DOM, read twice by a screen
+            reader for no visual reason.
+          */}
           <h1 className="lp-hero-h1" style={{
             fontSize: "clamp(40px, 4.6vw, 64px)",
             fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.04em",
             color: C.ink, margin: "0 0 20px",
           }}>
-            <span className="lp-hero-sub-full">
-              An ATS résumé<br />
-              <span className="lp-hero-punch">that gets you the job.</span>
-            </span>
-            <span className="lp-hero-sub-short">
-              An ATS résumé<br />
-              <span className="lp-hero-punch">that gets you the job.</span>
-            </span>
+            An ATS résumé<br />
+            <span className="lp-hero-punch">that gets you the job.</span>
           </h1>
 
           <p style={{ fontSize: 19, color: C.ink, fontWeight: 500, lineHeight: 1.45, maxWidth: 460, margin: "0 0 26px" }}>

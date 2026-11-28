@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { employmentTypeLabel, formatSalaryFull } from "@/lib/jobFacts";
+import { employmentTypeLabel, formatSalaryFull, validThroughFor } from "@/lib/jobFacts";
 
 describe("employmentTypeLabel", () => {
   it("reads the spellings the sources use as one label", () => {
@@ -29,5 +29,16 @@ describe("formatSalaryFull", () => {
 
   it("has nothing to say without a figure", () => {
     expect(formatSalaryFull({ salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null })).toBeNull();
+  });
+});
+
+describe("validThroughFor", () => {
+  it("estimates 30 days past the posting date", () => {
+    expect(validThroughFor("2026-11-20T00:00:00+00:00")).toBe("2026-12-20T00:00:00.000Z");
+  });
+
+  it("never invents a date without a real postedAt", () => {
+    expect(validThroughFor(null)).toBeUndefined();
+    expect(validThroughFor("not a date")).toBeUndefined();
   });
 });
