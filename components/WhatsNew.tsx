@@ -15,6 +15,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -234,9 +235,15 @@ export function WhatsNewHost({ userId }: { userId: string }) {
   return (
     <>
       <Sheet open={panelOpen} onOpenChange={(open) => (open ? setPanelOpen(true) : closePanel())}>
-        <SheetContent side="right" className="w-[min(420px,100vw)] gap-0 p-0 sm:max-w-[420px]">
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] py-3 pr-12 pl-5">
-            <SheetTitle style={{ fontSize: FS.subhead, fontWeight: FW.semibold }}>What&apos;s new</SheetTitle>
+        <SheetContent
+          side="right"
+          showCloseButton={false}
+          className="w-[min(420px,100vw)] gap-0 p-0 sm:max-w-[420px]"
+        >
+          <div className="flex items-center gap-2 border-b border-[var(--border)] py-3 pr-3 pl-5">
+            <SheetTitle className="flex-1" style={{ fontSize: FS.subhead, fontWeight: FW.semibold }}>
+              What&apos;s new
+            </SheetTitle>
             <Button
               variant="ghost"
               size="sm"
@@ -247,6 +254,9 @@ export function WhatsNewHost({ userId }: { userId: string }) {
               }}
             >
               Mark all read
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Close" onClick={closePanel}>
+              <XIcon aria-hidden />
             </Button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
