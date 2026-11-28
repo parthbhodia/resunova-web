@@ -1085,7 +1085,14 @@ export default function LandingPage() {
                 <span style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: C.ink, letterSpacing: -0.3 }}>Resunova</span>
               </Link>
               <p style={{ fontSize: "var(--font-size-sm)", color: C.muted, margin: 0, lineHeight: 1.55 }}>
-                Résumé scoring and tailoring — free for students and job seekers.
+                {/*
+                  ⚠️ This said "free for students and job seekers" and that was
+                  FALSE: Pro is a paid plan. What is actually free is the daily
+                  scan allowance, which is a better offer to state than a vague
+                  one that is untrue. The cap is interpolated so it cannot go
+                  stale the day the limit moves.
+                */}
+                Résumé scoring and tailoring. {FREE_SCAN_DAILY_LIMIT} free scans a day, no credit card.
               </p>
             </div>
 

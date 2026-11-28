@@ -21,6 +21,7 @@ import MuiThemeRegistry from "@/components/mui/MuiThemeRegistry";
 import { useSignInDialog } from "@/components/SignInDialog";
 import { barSx, filledButtonSx, navItemSx, outlineButtonSx, pageColumnSx } from "@/components/mui/cssVars";
 import { SITE_URL } from "@/lib/brand";
+import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { goToFreeScan } from "@/lib/anonScan";
 import { getSupabaseClient } from "@/lib/supabase";
 import { TAILOR_ROUTE } from "@/lib/tailorRoute";
@@ -273,7 +274,15 @@ export function PublicSiteFrame({ children }: { children: ReactNode }) {
                   </Typography>
                 </Link>
                 <Typography sx={{ mt: 1.25, fontSize: FS.bodyLg, lineHeight: 1.55, color: "var(--muted)" }}>
-                  Résumé scoring and tailoring, free for students and job seekers.
+                  {/*
+                    ⚠️ This said "free for students and job seekers" and that
+                    was FALSE: Pro is a paid plan. It shipped on every public
+                    page. The copy guard could not see it because
+                    scanRequiresAccount.test.ts polices "no account needed"
+                    claims, not "free" ones; footerCopy.test.ts now covers it.
+                    The cap is interpolated, never typed.
+                  */}
+                  Résumé scoring and tailoring. {FREE_SCAN_DAILY_LIMIT} free scans a day, no credit card.
                 </Typography>
               </Box>
               <Box component="nav" aria-label="Footer" sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, alignItems: "center", maxWidth: 640 }}>
