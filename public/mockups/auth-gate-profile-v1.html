@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign-in gate · the one-column case</title>
+<style>
+  /* Shipped tokens, copied from app/globals.css. Both themes shown side by
+     side rather than toggled, so a contrast problem cannot hide in the theme
+     nobody opened. */
+  .t-light {
+    --bg:#f7f9fc; --surface:#ffffff; --surface2:#eef3f8;
+    --border:rgba(15,23,42,0.14);
+    --text:#0f172a; --muted:#475569; --dim:#64748b;
+    --accent:#0969da; --accent-bg:rgba(9,105,218,0.11); --accent-ink:#0559c7;
+    --on-fill:#ffffff;
+    --amber-bg:rgba(180,83,9,0.12); --amber-ink:#92400e;
+    --green-bg:rgba(5,150,105,0.12); --green-ink:#047857;
+  }
+  .t-dark {
+    --bg:#0d1117; --surface:#161b22; --surface2:#1e2329;
+    --border:rgba(230,237,243,0.12);
+    --text:#f0f6fc; --muted:rgba(240,246,252,0.74); --dim:rgba(240,246,252,0.54);
+    --accent:#58a6ff; --accent-bg:rgba(88,166,255,0.15); --accent-ink:#58a6ff;
+    --on-fill:#0d1117;
+    --amber-bg:rgba(245,158,11,0.16); --amber-ink:#fbbf24;
+    --green-bg:rgba(52,211,153,0.16); --green-ink:#6ee7b7;
+  }
+
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding:40px 28px 72px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:#e8ecf2; color:#0f172a;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1 { font-size:24px; margin:0 0 6px; letter-spacing:-0.01em; }
+  .sub { color:#475569; margin:0 0 30px; max-width:76ch; font-size:13px; line-height:1.6; }
+  .findings {
+    max-width:76ch; margin:0 0 34px; padding:16px 18px;
+    background:#fff; border:1px solid rgba(15,23,42,.1); border-radius:12px;
+  }
+  .findings h2 {
+    font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+    color:#64748b; margin:0 0 9px;
+  }
+  .findings ol { margin:0; padding-left:20px; font-size:13px; line-height:1.65; color:#334155; }
+  .findings li { margin-bottom:7px; }
+  .findings b { color:#0f172a; }
+
+  .caption { font-size:12px; font-weight:700; color:#0f172a; margin:26px 0 3px; }
+  .why { font-size:12px; color:#64748b; margin:0 0 12px; max-width:62ch; line-height:1.5; }
+  .pair { display:flex; gap:22px; flex-wrap:wrap; align-items:flex-start; }
+  .stage {
+    background:var(--bg); border-radius:14px; padding:22px;
+    border:1px solid rgba(15,23,42,.1); min-width:0;
+  }
+  .stagelabel {
+    font-size:10px; text-transform:uppercase; letter-spacing:.09em;
+    color:#94a3b8; margin:0 0 10px; font-weight:700;
+  }
+
+  /* ---------- the gate card ---------- */
+  .gate {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:16px; overflow:hidden; color:var(--text);
+  }
+  .ask { padding:34px 32px; display:flex; flex-direction:column; justify-content:center; min-width:0; }
+  .brand { display:flex; align-items:center; gap:8px; margin-bottom:22px; }
+  .mark {
+    width:22px; height:22px; border-radius:6px; background:var(--accent);
+    color:var(--on-fill); display:grid; place-items:center;
+    font-weight:800; font-size:12px; flex:none;
+  }
+  .wordmark { font-weight:700; font-size:13px; letter-spacing:-0.01em; }
+  .pill {
+    display:inline-block; align-self:flex-start;
+    background:var(--accent-bg); color:var(--accent-ink);
+    font-size:11px; font-weight:700; padding:4px 10px; border-radius:99px;
+    margin-bottom:14px;
+  }
+  .head { font-size:21px; line-height:1.25; font-weight:800; letter-spacing:-0.015em; margin:0 0 12px; }
+  .lede { font-size:13px; line-height:1.6; color:var(--muted); margin:0 0 22px; max-width:42ch; }
+  .gbtn {
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    min-height:44px; border:1px solid var(--border); border-radius:10px;
+    background:var(--surface); font-size:13px; font-weight:700; color:var(--text);
+    margin-bottom:12px;
+  }
+  .glogo { width:16px; height:16px; border-radius:50%; background:conic-gradient(#ea4335,#fbbc04,#34a853,#4285f4,#ea4335); flex:none; }
+  .emaillink { font-size:13px; font-weight:600; color:var(--accent-ink); text-decoration:underline; }
+  .foot {
+    margin-top:22px; padding-top:14px; border-top:1px solid var(--border);
+    font-size:11px; color:var(--dim); line-height:1.5;
+  }
+  .foot b { color:var(--muted); }
+
+  /* ---------- the preview half ---------- */
+  .prev { border-left:1px solid var(--border); background:var(--surface2); padding:28px 26px; min-width:0; }
+  .prevlabel {
+    font-size:10px; text-transform:uppercase; letter-spacing:.09em;
+    color:var(--dim); font-weight:700; margin:0 0 14px;
+  }
+  .pcard {
+    background:var(--surface); border:1px solid var(--border); border-radius:11px;
+    padding:12px 13px; margin-bottom:10px;
+  }
+  .ptag { font-size:10px; font-weight:800; letter-spacing:.04em; margin-bottom:5px; }
+  .ptag.accent { color:var(--accent-ink); }
+  .ptag.amber  { color:var(--amber-ink); }
+  .ptag.green  { color:var(--green-ink); }
+  .ptext { font-size:12.5px; font-weight:650; margin-bottom:4px; line-height:1.35; }
+  .phint { font-size:11px; color:var(--dim); line-height:1.5; }
+
+  .two { display:grid; grid-template-columns:minmax(0,46fr) minmax(0,54fr); }
+  .one { display:grid; grid-template-columns:minmax(0,1fr); }
+
+  /* the "current" stage reproduces the dead field around the card */
+  .deadfield { height:120px; }
+  .note { font-size:12px; color:#64748b; max-width:76ch; margin:16px 0 0; line-height:1.55; }
+  .bad { color:#991b1b; font-weight:700; }
+</style>
+</head>
+<body>
+
+<h1>Sign-in gate: the one-column case</h1>
+<p class="sub">
+  <code>/profile</code> renders the same <code>SignInRequiredPage</code> as every other gated
+  destination. That page is a two-column layout: the ask on the left, the destination
+  half-open on the right. The right half only appears when the destination supplies
+  <code>previewCards</code>. Only <code>/interview-prep</code> and <code>/my-resumes</code> do.
+  Everything else falls to <code>minmax(0,1fr)</code> and keeps the two-column padding, so the
+  card becomes a short strip of text inside a very wide box.
+</p>
+
+<div class="findings">
+  <h2>What is actually wrong</h2>
+  <ol>
+    <li><b>Three of five gated destinations have no preview.</b> <code>/profile</code>,
+      <code>/account</code> and the cover-letter view all collapse to one column. This is an
+      omission, not a decision: <code>/profile</code>'s entry was added so the gate would name
+      the destination, and the cards were never written.</li>
+    <li><b>The container does not narrow when the second column goes away.</b> A 46/54 grid
+      that loses its 54 keeps the full width, so a 42ch paragraph sits in a box twice that
+      wide with 52px of padding built for a taller layout.</li>
+    <li><b>There is no brand anywhere on the page.</b> A signed-out visitor sees a white card
+      on a grey field with no mark and no nav. It reads as an error page, not as a door.</li>
+    <li><b>Nothing fills the vertical.</b> The card is centred in the viewport, so on a laptop
+      there is roughly 370px of dead space above it and 200px below.</li>
+  </ol>
+</div>
+
+<!-- ============ CURRENT ============ -->
+<p class="caption">Current</p>
+<p class="why">What <code>/profile</code> renders today. The card is fine. Its surroundings are the problem.</p>
+<div class="pair">
+  <div class="stage t-light" style="flex:1 1 520px;">
+    <p class="stagelabel">Light</p>
+    <div class="deadfield"></div>
+    <div class="gate one">
+      <div class="ask">
+        <span class="pill">Profile</span>
+        <p class="head">Your plan, usage and referral activity in one place.</p>
+        <p class="lede">Sign in to see your plan and what you have left today, your referral
+          requests and rewards, and the career details your tailored résumés start from.</p>
+        <div class="gbtn"><span class="glogo"></span>Continue with Google</div>
+        <a class="emaillink">Continue with email instead</a>
+        <p class="foot">You'll land back on Profile, not the home page. · <b>Back to home</b></p>
+      </div>
+    </div>
+    <div class="deadfield"></div>
+  </div>
+</div>
+<p class="note"><span class="bad">The card is ~560px of content inside a full-width grid cell</span>,
+  with no brand and no second column. Nothing is broken; it just has nothing to sit against.</p>
+
+<!-- ============ DIRECTION A ============ -->
+<p class="caption">Direction A · give Profile the preview it was built for</p>
+<p class="why">
+  No new layout. <code>/profile</code> supplies three <code>previewCards</code> and the existing
+  46/54 grid does the rest, exactly as <code>/my-resumes</code> already does. Cheapest fix, and it
+  makes the page consistent with the two destinations that already look right.
+</p>
+<div class="pair">
+  <div class="stage t-light" style="flex:1 1 560px;">
+    <p class="stagelabel">Light</p>
+    <div class="gate two">
+      <div class="ask">
+        <div class="brand"><span class="mark">R</span><span class="wordmark">Resunova</span></div>
+        <span class="pill">Profile</span>
+        <p class="head">Your plan, usage and referral activity in one place.</p>
+        <p class="lede">Sign in to see your plan and what you have left today, your referral
+          requests and rewards, and the career details your tailored résumés start from.</p>
+        <div class="gbtn"><span class="glogo"></span>Continue with Google</div>
+        <a class="emaillink">Continue with email instead</a>
+        <p class="foot">You'll land back on Profile, not the home page. · <b>Back to home</b></p>
+      </div>
+      <div class="prev">
+        <p class="prevlabel">What's behind this</p>
+        <div class="pcard">
+          <p class="ptag accent">Plan</p>
+          <p class="ptext">Free · 2 of 3 scans left today</p>
+          <p class="phint">Your allowance and what it resets to, without opening billing.</p>
+        </div>
+        <div class="pcard">
+          <p class="ptag amber">Reviewing</p>
+          <p class="ptext">Referral request · Stripe</p>
+          <p class="phint">Every request you send and the step it reached.</p>
+        </div>
+        <div class="pcard">
+          <p class="ptag green">Saved</p>
+          <p class="ptext">Target roles · Data Analyst, Remote</p>
+          <p class="phint">The career details your tailored résumés start from.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage t-dark" style="flex:1 1 560px;">
+    <p class="stagelabel" style="color:#64748b">Dark</p>
+    <div class="gate two">
+      <div class="ask">
+        <div class="brand"><span class="mark">R</span><span class="wordmark">Resunova</span></div>
+        <span class="pill">Profile</span>
+        <p class="head">Your plan, usage and referral activity in one place.</p>
+        <p class="lede">Sign in to see your plan and what you have left today, your referral
+          requests and rewards, and the career details your tailored résumés start from.</p>
+        <div class="gbtn"><span class="glogo"></span>Continue with Google</div>
+        <a class="emaillink">Continue with email instead</a>
+        <p class="foot">You'll land back on Profile, not the home page. · <b>Back to home</b></p>
+      </div>
+      <div class="prev">
+        <p class="prevlabel">What's behind this</p>
+        <div class="pcard">
+          <p class="ptag accent">Plan</p>
+          <p class="ptext">Free · 2 of 3 scans left today</p>
+          <p class="phint">Your allowance and what it resets to, without opening billing.</p>
+        </div>
+        <div class="pcard">
+          <p class="ptag amber">Reviewing</p>
+          <p class="ptext">Referral request · Stripe</p>
+          <p class="phint">Every request you send and the step it reached.</p>
+        </div>
+        <div class="pcard">
+          <p class="ptag green">Saved</p>
+          <p class="ptext">Target roles · Data Analyst, Remote</p>
+          <p class="phint">The career details your tailored résumés start from.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note">
+  ⚠️ The cards illustrate the <i>shape</i> of the page and never claim to know the visitor.
+  The approved auth-gate comp once drew a hint reading "Your résumé has the Pub/Sub work" and
+  it was cut for exactly this reason: a personalised insight on the one surface where we
+  provably know nothing. "Free · 2 of 3 scans left today" sits under a "What's behind this"
+  label, the same framing <code>/my-resumes</code> uses for "Scored 84".
+</p>
+
+<!-- ============ DIRECTION B ============ -->
+<p class="caption">Direction B · a real one-column gate, for destinations with nothing to show</p>
+<p class="why">
+  <code>/account</code> is genuinely thin: a plan name and a billing button. Inventing a preview
+  for it would be decoration pretending to be information. Instead the one-column branch stops
+  being a wide grid that lost a column and becomes its own 420px card: brand on top, tighter
+  padding, and the field around it narrowed so it reads as placed rather than stranded.
+</p>
+<div class="pair">
+  <div class="stage t-light" style="flex:1 1 420px;">
+    <p class="stagelabel">Light</p>
+    <div class="gate one" style="max-width:420px; margin:0 auto;">
+      <div class="ask" style="padding:28px 26px;">
+        <div class="brand"><span class="mark">R</span><span class="wordmark">Resunova</span></div>
+        <span class="pill">Account</span>
+        <p class="head" style="font-size:19px;">Your plan and your scan allowance, in one place.</p>
+        <p class="lede">Sign in to see which plan you're on, how many scans you have left today,
+          and to manage billing.</p>
+        <div class="gbtn"><span class="glogo"></span>Continue with Google</div>
+        <a class="emaillink">Continue with email instead</a>
+        <p class="foot">You'll land back on Account, not the home page. · <b>Back to home</b></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage t-dark" style="flex:1 1 420px;">
+    <p class="stagelabel" style="color:#64748b">Dark</p>
+    <div class="gate one" style="max-width:420px; margin:0 auto;">
+      <div class="ask" style="padding:28px 26px;">
+        <div class="brand"><span class="mark">R</span><span class="wordmark">Resunova</span></div>
+        <span class="pill">Account</span>
+        <p class="head" style="font-size:19px;">Your plan and your scan allowance, in one place.</p>
+        <p class="lede">Sign in to see which plan you're on, how many scans you have left today,
+          and to manage billing.</p>
+        <div class="gbtn"><span class="glogo"></span>Continue with Google</div>
+        <a class="emaillink">Continue with email instead</a>
+        <p class="foot">You'll land back on Account, not the home page. · <b>Back to home</b></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note">
+  Recommendation: <b>both</b>. A gives <code>/profile</code> the layout the page was designed
+  around and costs about fifteen lines of data. B fixes <code>/account</code> and the
+  cover-letter view at the same time, so no gated destination can look stranded again
+  regardless of whether anyone writes cards for it later.
+</p>
+
+</body>
+</html>
