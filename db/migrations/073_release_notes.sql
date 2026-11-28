@@ -24,10 +24,8 @@
 --   * anon        — nothing. A public /changelog page would need its own
 --                   policy; add it then, not now.
 --
--- `audience` is TARGETING, NOT ACCESS CONTROL. user_profiles has no plan
--- column RLS could check, so the API filters by audience and the policy does
--- not. Any signed-in user can read every published note through the Supabase
--- client, so never put anything in a note that only some users may see.
+-- Every published note is for every signed-in user; there is no per-plan
+-- targeting. Never put anything in a note that only some users may see.
 --
 -- ⚠️ href IS AN IN-APP PATH ONLY: this is the fourth copy of the rule in
 -- 072 (database CHECK, resunova-api services/announcements.py, web
@@ -81,7 +79,6 @@ create table if not exists public.release_notes (
   image_alt     text,
   href          text,
   cta           text,
-  audience      text not null default 'all',
   -- A highlighted note also opens the first-visit-after-upgrade prompt; the
   -- rest only light the unread dot. Keep this for upgrades users would notice.
   highlight     boolean not null default false,
@@ -95,7 +92,6 @@ create table if not exists public.release_notes (
   constraint release_notes_summary_len   check (char_length(btrim(summary)) between 1 and 280),
   constraint release_notes_body_len      check (body is null or char_length(body) <= 4000),
   constraint release_notes_items_valid   check (public.release_note_items_valid(items)),
-  constraint release_notes_audience      check (audience in ('all', 'free', 'paid')),
   constraint release_notes_cta_len       check (cta is null or char_length(btrim(cta)) between 1 and 24),
   constraint release_notes_cta_needs_href check (cta is null or href is not null),
   constraint release_notes_alt_needs_img check (image_alt is null or image_url is not null),
