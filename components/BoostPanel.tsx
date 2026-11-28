@@ -40,6 +40,8 @@ import { resumeLayoutFromPreviewStyle, resumeLayoutCssVars, resumePageRootStyle,
 import { apiFetch } from "@/lib/apiClient";
 import { notifyResumeChanged } from "@/lib/resumeChange";
 import { acceptedBoostChanges, appliedBoostText, effectiveSuggested } from "@/lib/boostApplied";
+import { JOB_MATCH_WEIGHTING } from "@/lib/jobMatchCopy";
+import { skipReasonText, type BoostSkip } from "@/lib/boostSkipReasons";
 
 // ─── Boost API response ────────────────────────────────────────────────────
 // Contract mirrors resunova-api's /api/jobs/boost (docs/boost-frontend-spec.md).
@@ -54,11 +56,6 @@ type BoostSuggestion = GapFixSuggestion & {
   gainedRequirements?: string[];
 };
 
-type BoostSkip = {
-  keyword: string;
-  reason: string;   // not_keyword_shaped | over_limit | no_honest_bridge | validation_failed | no_score_flip
-  detail?: string;  // the model's own words for no_honest_bridge, when it gave one
-};
 
 type BoostResult = {
   company: string;
@@ -75,14 +72,6 @@ type BoostResult = {
   skipped?: BoostSkip[];      // per-keyword reasons (older backends omit this)
 };
 
-const SKIP_REASON_LABEL: Record<string, string> = {
-  not_keyword_shaped: "a full phrase, not a keyword",
-  over_limit: "over the per-run limit — boost again to cover it",
-  no_honest_bridge: "no honest match in your experience",
-  validation_failed: "the rewrite lost facts from your original bullet",
-  no_score_flip: "couldn't verifiably raise your match",
-  not_covered: "didn't make this run — boost again to cover it",
-};
 
 /** Per-keyword skip list with honest reasons; falls back to the legacy blanket
  *  list when the backend predates `skipped`. */
@@ -105,7 +94,7 @@ function SkippedKeywordList({ result }: { result: BoostResult }) {
         <span key={s.keyword} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
           <strong style={{ color: "var(--text)", fontWeight: 600 }}>{s.keyword}</strong>
           {" — "}
-          {s.reason === "no_honest_bridge" && s.detail ? s.detail : (SKIP_REASON_LABEL[s.reason] ?? "couldn't honestly support")}
+          {skipReasonText(s)}
         </span>
       ))}
     </div>
@@ -397,7 +386,7 @@ function Step1({ job, ready, onNext, onScanFirst }: {
         </div>
         {score != null && (
           <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
-            You match <strong style={{ color: "var(--text)" }}>{job.matchedCount}</strong> of <strong style={{ color: "var(--text)" }}>{job.totalRequirements}</strong> requirements for this role.
+            You match <strong style={{ color: "var(--text)" }}>{job.matchedCount}</strong> of <strong style={{ color: "var(--text)" }}>{job.totalRequirements}</strong> requirements for this role. {JOB_MATCH_WEIGHTING}
             {score < 25 && (
               <> This role is a weak fit for your résumé, so tailoring can only honestly add a few keywords — expect a modest jump, not a transformation.</>
             )}
