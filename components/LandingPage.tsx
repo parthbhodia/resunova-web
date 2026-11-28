@@ -511,11 +511,32 @@ export default function LandingPage() {
           </h1>
 
           <p style={{ fontSize: 19, color: C.ink, fontWeight: 500, lineHeight: 1.45, maxWidth: 460, margin: "0 0 26px" }}>
+            {/*
+              ⚠️ The limit is INTERPOLATED, never typed out. A hardcoded "3 scans
+              a day" becomes a lie in front of a paying user the day the cap moves.
+
+              The numbers here are ones the scan itself delivers: eight checks,
+              and the free daily cap.
+
+              ⚠️ CORRECTION, and the reason it is written down: this comment
+              first said the 280,000-posting corpus was held back because
+              JOBS_ENABLED was false. That was WRONG. The flag has been true
+              since 2026-11-23 and the in-app feed is live, so the corpus is a
+              legitimate claim to make here. The false premise came from the
+              api repo's CLAUDE.md, which still records the flag as off.
+              Measured 2026-11-28: 279,704 active US postings, 7,709 employers,
+              21,366 of them first seen in the last seven days. If the hero
+              grows a corpus figure, take it from a query, not from this
+              comment, because that number moves every day.
+
+              The short variant is genuinely shorter. Both spans previously held
+              byte-identical text, so the responsive swap did nothing at all.
+            */}
             <span className="lp-hero-sub-full">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on the résumé you have. See the lines costing you callbacks, then get a rewrite you could defend in the interview. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
             <span className="lp-hero-sub-short">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on your résumé. See what&rsquo;s costing you callbacks, then get a rewrite you could defend. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
           </p>
 

@@ -848,22 +848,158 @@ function RequestCard({
         />
       </div>
       {resumeError ? <p role="alert" style={{ margin: "8px 0 0", color: "var(--red-ink)", fontSize: 13 }}>{resumeError}</p> : null}
-      <label style={{ display: "block", marginTop: 12 }}>
-        <select
-          aria-label={`Status for ${row.candidateName}`}
-          value={row.status}
-          onChange={(e) => onStatus(e.target.value as ReferralRequestStatus)}
-          style={{ ...fieldStyle, width: "auto", padding: "8px 10px" }}
-        >
-          {REFERRAL_REQUEST_STATUSES.map((status) => (
-            <option key={status} value={status}>{REFERRAL_REQUEST_STATUS_LABELS[status]}</option>
-          ))}
-        </select>
-      </label>
+      <DecisionRow row={row} onStatus={onStatus} />
       <RemoveRequestButton onRemove={onRemove} />
     </div>
   );
 }
+
+/**
+ * The decision on a referral request.
+ *
+ * This replaced a bare `<select>` whose `<label>` wrapper held NO text, so the
+ * only thing naming it was an `aria-label`. A sighted referrer saw a dropdown
+ * showing the CURRENT status, with a Pill showing that same word a few lines
+ * above, and nothing on the card reading as an action: the four links beside it
+ * (View profile, LinkedIn, Open resume PDF, Copy referral note) are all ways to
+ * INSPECT the candidate. Field report was that people could not tell where to
+ * click to approve, which is exactly what you would expect from a card carrying
+ * zero verbs.
+ *
+ * ⚠️ EVERY TRANSITION THE SELECT ALLOWED IS STILL REACHABLE. A select offers
+ * any status from any status, so a referrer who mis-clicked could correct it.
+ * Buttons that only move forward would be a quiet capability loss, which is why
+ * a settled row reveals the same choices behind "Change" rather than going
+ * read-only.
+ *
+ * ⚠️ Replacing the select with buttons also dissolves a second defect rather
+ * than fixing it: at 14px the select tripped iOS into zooming the whole page
+ * when it took focus. That applies to focused form controls, not to buttons, so
+ * the 16px floor is no longer the binding constraint here. The 44px minimum
+ * still is, and is set explicitly below.
+ */
+function DecisionRow({
+  row,
+  onStatus,
+}: {
+  row: CompanyReferralRequest;
+  onStatus: (status: ReferralRequestStatus) => void | Promise<void>;
+}) {
+  const settled = row.status === "referred" || row.status === "declined";
+  const [changing, setChanging] = useState(false);
+  const choosing = !settled || changing;
+
+  const choose = (next: ReferralRequestStatus) => {
+    setChanging(false);
+    void onStatus(next);
+  };
+
+  if (!choosing) {
+    return (
+      <div style={decisionRowStyle}>
+        {/*
+          States the outcome rather than repeating the status Pill in the header.
+          "You referred this candidate" is a different sentence from a badge
+          reading "Referred"; printing the badge twice would be the redundant
+          severity DESIGN.md §3b warns about.
+        */}
+        <span style={{ fontSize: 13, color: "var(--muted)" }}>
+          {row.status === "referred"
+            ? "You referred this candidate."
+            : "You declined this request."}
+        </span>
+        <button
+          type="button"
+          onClick={() => setChanging(true)}
+          aria-label={`Change your decision on ${row.candidateName}`}
+          style={quietDecisionButtonStyle}
+        >
+          Change
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div style={decisionRowStyle}>
+      <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Your decision</span>
+      {/*
+        One primary, per DESIGN.md §3b. Referring is the action the desk exists
+        for; reviewing and declining are the quieter paths beside it.
+      */}
+      <button
+        type="button"
+        onClick={() => choose("referred")}
+        aria-label={`Refer ${row.candidateName}`}
+        style={primaryDecisionButtonStyle}
+      >
+        Refer this candidate
+      </button>
+      {row.status === "requested" ? (
+        <button
+          type="button"
+          onClick={() => choose("reviewing")}
+          aria-label={`Mark ${row.candidateName} as reviewing`}
+          style={secondaryDecisionButtonStyle}
+        >
+          Still reviewing
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => choose("declined")}
+        aria-label={`Decline ${row.candidateName}`}
+        style={quietDecisionButtonStyle}
+      >
+        Decline
+      </button>
+    </div>
+  );
+}
+
+const decisionRowStyle: CSSProperties = {
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 8,
+  marginTop: 12,
+  paddingTop: 12,
+  borderTop: "1px solid var(--border)",
+};
+
+/** 44px is the hit-area floor this repo sets on MUI Button/MenuItem; these are
+ *  hand-rolled, so it is set here rather than inherited. */
+const baseDecisionButtonStyle: CSSProperties = {
+  minHeight: 44,
+  padding: "0 16px",
+  borderRadius: 10,
+  fontSize: 14,
+  fontWeight: 700,
+  fontFamily: "inherit",
+  cursor: "pointer",
+};
+
+// ⚠️ --on-fill, never #fff: white on --accent measures 2.53:1 in dark mode.
+const primaryDecisionButtonStyle: CSSProperties = {
+  ...baseDecisionButtonStyle,
+  border: "1px solid var(--accent)",
+  background: "var(--accent)",
+  color: "var(--on-fill)",
+};
+
+const secondaryDecisionButtonStyle: CSSProperties = {
+  ...baseDecisionButtonStyle,
+  border: "1px solid var(--border)",
+  background: "var(--surface)",
+  color: "var(--text)",
+};
+
+const quietDecisionButtonStyle: CSSProperties = {
+  ...baseDecisionButtonStyle,
+  border: "1px solid transparent",
+  background: "none",
+  color: "var(--muted)",
+};
 
 function RemoveRequestButton({ onRemove }: { onRemove: () => void | Promise<void> }) {
   const [confirming, setConfirming] = useState(false);
