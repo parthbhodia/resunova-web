@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Site footer</title>
+<style>
+  .t-light {
+    --bg:#f7f9fc; --surface:#ffffff; --surface2:#eef3f8;
+    --border:rgba(15,23,42,0.14);
+    --text:#0f172a; --muted:#475569; --dim:#64748b;
+    --accent:#0969da; --accent-bg:rgba(9,105,218,0.11); --accent-ink:#0559c7;
+    --on-fill:#ffffff;
+  }
+  .t-dark {
+    --bg:#0d1117; --surface:#161b22; --surface2:#1e2329;
+    --border:rgba(230,237,243,0.12);
+    --text:#f0f6fc; --muted:rgba(240,246,252,0.74); --dim:rgba(240,246,252,0.54);
+    --accent:#58a6ff; --accent-bg:rgba(88,166,255,0.15); --accent-ink:#58a6ff;
+    --on-fill:#0d1117;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding:40px 28px 72px;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:#e8ecf2; color:#0f172a; -webkit-font-smoothing:antialiased;
+  }
+  h1 { font-size:24px; margin:0 0 6px; letter-spacing:-0.01em; }
+  .sub { color:#475569; margin:0 0 26px; max-width:76ch; font-size:13px; line-height:1.6; }
+  .findings { max-width:76ch; margin:0 0 30px; padding:16px 18px; background:#fff;
+              border:1px solid rgba(15,23,42,.1); border-radius:12px; }
+  .findings h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em;
+                 color:#64748b; margin:0 0 9px; }
+  .findings ol { margin:0; padding-left:20px; font-size:13px; line-height:1.65; color:#334155; }
+  .findings li { margin-bottom:7px; }
+  .findings b { color:#0f172a; }
+  .bad { color:#991b1b; font-weight:700; }
+  .caption { font-size:12px; font-weight:700; margin:26px 0 3px; }
+  .why { font-size:12px; color:#64748b; margin:0 0 12px; max-width:66ch; line-height:1.5; }
+  .stage { border-radius:14px; overflow:hidden; border:1px solid rgba(15,23,42,.1); margin-bottom:10px; }
+  .note { font-size:12px; color:#64748b; max-width:76ch; margin:14px 0 0; line-height:1.55; }
+
+  /* ---------- footer ---------- */
+  .ft { background:var(--surface); color:var(--text); border-top:1px solid var(--border);
+        padding:44px 40px 24px; }
+  .ftin { max-width:1200px; margin:0 auto; }
+
+  .cur-top { display:flex; justify-content:space-between; gap:32px; flex-wrap:wrap; margin-bottom:24px; }
+  .cur-links { display:flex; flex-wrap:wrap; gap:12px; align-items:center; max-width:640px; }
+
+  .grid { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(3, minmax(0,1fr)); gap:32px; }
+  .brandrow { display:flex; align-items:center; gap:10px; text-decoration:none; color:inherit; }
+  .mark { width:24px; height:24px; border-radius:7px; background:#c4793a; color:#fff;
+          display:grid; place-items:center; font-weight:800; font-size:13px; flex:none; }
+  .wm { font-size:16px; font-weight:700; letter-spacing:-0.02em; }
+  .tag { margin:12px 0 0; font-size:14px; line-height:1.55; color:var(--muted); max-width:34ch; }
+
+  .cta { display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+         padding:0 18px; border-radius:10px; background:var(--accent); color:var(--on-fill);
+         font-size:14px; font-weight:700; text-decoration:none; margin-top:16px; }
+
+  .colh { font-size:11px; text-transform:uppercase; letter-spacing:.08em; font-weight:700;
+          color:var(--dim); margin:0 0 12px; }
+  .col a { display:block; font-size:14px; color:var(--muted); text-decoration:none;
+           padding:7px 0; line-height:1.3; }
+  .col a:hover { color:var(--accent-ink); }
+
+  .base { display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap;
+          padding-top:20px; margin-top:28px; border-top:1px solid var(--border);
+          font-size:12px; color:var(--dim); }
+  .base nav { display:flex; gap:16px; flex-wrap:wrap; }
+  .base a { color:var(--dim); text-decoration:none; }
+  .lk { font-size:14px; color:var(--muted); text-decoration:none; }
+</style>
+</head>
+<body>
+
+<h1>Site footer</h1>
+<p class="sub">
+  The footer on every public page (<code>components/site/PublicSiteFrame.tsx</code>). Ten links
+  render from one flat <code>FOOTER</code> array into a single <code>flex-wrap</code>, so where a
+  row breaks is an accident of width rather than a grouping anyone chose.
+</p>
+
+<div class="findings">
+  <h2>What is wrong</h2>
+  <ol>
+    <li><span class="bad">The tagline is false.</span> <b>"free for students and job seekers"</b> is
+      on every public page, and Pro is $19/mo. What is actually free is three scans a day with no
+      card, which is a better offer to state than a vague one that is untrue. The repo already cut
+      "60 seconds" and "About 10 seconds" as unverifiable; this one is stronger than unverifiable,
+      it is wrong, and it slipped past the guard because that guard polices "no account needed"
+      claims, not "free" ones.</li>
+    <li><b>Ten links, no grouping.</b> A flat array wrapping 6 + 4 means "ATS Checker" sits beside
+      "Referrals" and "Privacy" sits beside "Terms" by coincidence. Nothing tells a visitor that
+      six of them are free tools worth clicking and two are legal boilerplate.</li>
+    <li><b>The footer asks for nothing.</b> It is the last thing a visitor sees before leaving,
+      and the only thing it offers is navigation. There is no CTA anywhere in it.</li>
+    <li><b>"www.resunova.io", bottom right.</b> The reader is on that domain. It is the one piece
+      of information they provably already have.</li>
+    <li><b>No pricing link.</b> <code>/pricing</code> exists and sells the only paid plan, and the
+      footer does not mention it. The marketing site's most commercial page is unreachable from
+      the element that appears on every page.</li>
+  </ol>
+</div>
+
+<p class="caption">Current</p>
+<p class="why">Brand pinned left, ten links crammed right, a wide dead gap between them.</p>
+<div class="stage t-light">
+  <div class="ft">
+    <div class="ftin">
+      <div class="cur-top">
+        <div style="max-width:320px">
+          <a class="brandrow" href="#"><span class="mark">R</span><span class="wm">Resunova</span></a>
+          <p class="tag">Résumé scoring and tailoring, free for students and job seekers.</p>
+        </div>
+        <nav class="cur-links">
+          <a class="lk" href="#">Blog</a><a class="lk" href="#">Resume Examples</a>
+          <a class="lk" href="#">Resume Templates</a><a class="lk" href="#">Skills for Resume</a>
+          <a class="lk" href="#">Cover Letter</a><a class="lk" href="#">ATS Checker</a>
+          <a class="lk" href="#">Referrals</a><a class="lk" href="#">Contact</a>
+          <a class="lk" href="#">Privacy</a><a class="lk" href="#">Terms</a>
+        </nav>
+      </div>
+      <div class="base">
+        <span>© 2026 Resunova. All rights reserved.</span>
+        <span>www.resunova.io</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="caption">Proposed</p>
+<p class="why">
+  Three named columns, a true tagline, one CTA, and legal moved to the base line where it belongs.
+  Teal groups its footer by category rather than running one flat list (Tools, Career Hub, Company);
+  ⚠️ I could not load their page from here, so treat that as the shape their site is organised
+  around rather than a quote of their footer.
+</p>
+
+<div class="stage t-light">
+  <div class="ft">
+    <div class="ftin">
+      <div class="grid">
+        <div>
+          <a class="brandrow" href="#"><span class="mark">R</span><span class="wm">Resunova</span></a>
+          <p class="tag">Score your résumé against the job you are actually applying for. Three free scans a day, no credit card.</p>
+          <a class="cta" href="#">Score my résumé</a>
+        </div>
+        <div class="col">
+          <p class="colh">Product</p>
+          <a href="#">Resume Templates</a>
+          <a href="#">Cover Letter</a>
+          <a href="#">Referrals</a>
+          <a href="#">Pricing</a>
+        </div>
+        <div class="col">
+          <p class="colh">Free tools</p>
+          <a href="#">ATS Checker</a>
+          <a href="#">Resume Examples</a>
+          <a href="#">Skills for Resume</a>
+        </div>
+        <div class="col">
+          <p class="colh">Company</p>
+          <a href="#">Blog</a>
+          <a href="#">Contact</a>
+        </div>
+      </div>
+      <div class="base">
+        <span>© 2026 Resunova</span>
+        <nav><a href="#">Privacy</a><a href="#">Terms</a></nav>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="stage t-dark">
+  <div class="ft">
+    <div class="ftin">
+      <div class="grid">
+        <div>
+          <a class="brandrow" href="#"><span class="mark">R</span><span class="wm">Resunova</span></a>
+          <p class="tag">Score your résumé against the job you are actually applying for. Three free scans a day, no credit card.</p>
+          <a class="cta" href="#">Score my résumé</a>
+        </div>
+        <div class="col">
+          <p class="colh">Product</p>
+          <a href="#">Resume Templates</a>
+          <a href="#">Cover Letter</a>
+          <a href="#">Referrals</a>
+          <a href="#">Pricing</a>
+        </div>
+        <div class="col">
+          <p class="colh">Free tools</p>
+          <a href="#">ATS Checker</a>
+          <a href="#">Resume Examples</a>
+          <a href="#">Skills for Resume</a>
+        </div>
+        <div class="col">
+          <p class="colh">Company</p>
+          <a href="#">Blog</a>
+          <a href="#">Contact</a>
+        </div>
+      </div>
+      <div class="base">
+        <span>© 2026 Resunova</span>
+        <nav><a href="#">Privacy</a><a href="#">Terms</a></nav>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="note">
+  ⚠️ The replacement tagline says only what is true and checkable: the daily cap would be
+  interpolated from <code>FREE_SCAN_DAILY_LIMIT</code>, not typed, so it cannot go stale the day
+  the cap moves. "No credit card" is kept because it is true on every surface, and the repo's own
+  copy guard already declares it so.
+</p>
+<p class="note">
+  Link rows are 14px with 7px of vertical padding, giving a ~30px row. That is deliberate for a
+  dense footer list and is below the 44px used for primary controls; the one control here that is
+  a real target, the CTA, is 44px.
+</p>
+
+</body>
+</html>
