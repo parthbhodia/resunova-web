@@ -511,11 +511,23 @@ export default function LandingPage() {
           </h1>
 
           <p style={{ fontSize: 19, color: C.ink, fontWeight: 500, lineHeight: 1.45, maxWidth: 460, margin: "0 0 26px" }}>
+            {/*
+              ⚠️ The limit is INTERPOLATED, never typed out. A hardcoded "3 scans
+              a day" becomes a lie in front of a paying user the day the cap moves.
+
+              ⚠️ The only numbers here are ones the scan itself delivers: eight
+              checks, and the free daily cap. The 280,000-posting corpus is real
+              and tempting, but JOBS_ENABLED is false, so quoting it on the hero
+              would sell a surface a signed-in user cannot open.
+
+              The short variant is genuinely shorter. Both spans previously held
+              byte-identical text, so the responsive swap did nothing at all.
+            */}
             <span className="lp-hero-sub-full">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on the résumé you have. See the lines costing you callbacks, then get a rewrite you could defend in the interview. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
             <span className="lp-hero-sub-short">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on your résumé. See what&rsquo;s costing you callbacks, then get a rewrite you could defend. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
           </p>
 
