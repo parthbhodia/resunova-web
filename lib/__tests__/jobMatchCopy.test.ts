@@ -40,6 +40,15 @@ describe("Optimize skip reasons", () => {
     expect(skipReasonText({ keyword: "Kafka", reason: "does_not_fit" })).toMatch(/bolted on/);
   });
 
+  it("a failed check does not claim a cause it cannot know", () => {
+    // validation_failed also covers a credential or an invented tool.
+    expect(skipReasonText({ keyword: "Secret clearance", reason: "validation_failed" })).not.toMatch(/lost facts/);
+  });
+
+  it("an honest-mode refusal says why", () => {
+    expect(skipReasonText({ keyword: "GraphQL", reason: "not_evidenced" })).toMatch(/honest mode/);
+  });
+
   it("an unknown reason still reads as a reason", () => {
     expect(skipReasonText({ keyword: "Kafka", reason: "something_new" })).toBe("couldn't honestly support");
   });

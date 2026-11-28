@@ -8,7 +8,7 @@
  */
 export type BoostSkip = {
   keyword: string;
-  reason: string;   // not_keyword_shaped | over_limit | no_honest_bridge | validation_failed | does_not_fit | no_score_flip | not_covered
+  reason: string;   // not_keyword_shaped | over_limit | not_evidenced | no_honest_bridge | validation_failed | does_not_fit | no_score_flip | not_covered
   detail?: string;  // the model's (no_honest_bridge) or the story-fit reviewer's (does_not_fit) own words
 };
 
@@ -16,7 +16,11 @@ export const SKIP_REASON_LABEL: Record<string, string> = {
   not_keyword_shaped: "a full phrase, not a keyword",
   over_limit: "over the per-run limit — boost again to cover it",
   no_honest_bridge: "no honest match in your experience",
-  validation_failed: "the rewrite lost facts from your original bullet",
+  // Not "lost facts": the same reason covers a rewrite that named a tool or a
+  // credential your résumé doesn't show, which the live run hit with a
+  // security clearance. Say what is true of all of them.
+  validation_failed: "no rewrite passed the accuracy checks",
+  not_evidenced: "your résumé doesn't mention it, and honest mode only adds what it shows",
   no_score_flip: "couldn't verifiably raise your match",
   does_not_fit: "no bullet of yours could carry it without reading as bolted on",
   not_covered: "didn't make this run — boost again to cover it",
