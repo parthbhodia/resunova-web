@@ -206,4 +206,37 @@ describe("the menu's shape", () => {
     const row = await screen.findByRole("menuitem", { name: /light mode/i });
     expect(row).toHaveAttribute("aria-pressed", "true");
   });
+
+  /**
+   * ⚠️ WHAT THIS CATCHES, and why the obvious version of it would not.
+   *
+   * A row that sets no size inherits shadcn's DropdownMenuItem, built on
+   * Tailwind rem utilities, against this app's 14px root rather than
+   * Tailwind's assumed 16px. The menu therefore shipped at roughly 24px rows
+   * and a FRACTIONAL 12.25px, a third shorter than the comp that was signed
+   * off, and nothing noticed because jsdom does no layout: an assertion about
+   * rendered height can never see this. Inline style can, which is why the
+   * metrics are set inline rather than by a class.
+   */
+  it("sizes every menu row explicitly instead of inheriting Tailwind's rem scale", async () => {
+    await renderMenu(statusBody({}));
+    const rows = await screen.findAllByRole("menuitem");
+    // The legal links (Contact / Terms / Privacy) are deliberately smaller and
+    // live in their own flex row, so they are excluded by name.
+    const navRows = rows.filter((r) => !/^(contact|terms|privacy)$/i.test(r.textContent?.trim() ?? ""));
+    expect(navRows.length).toBeGreaterThan(3);
+    for (const row of navRows) {
+      expect(row).toHaveStyle({ minHeight: "40px" });
+      // 13px, not the inherited 12.25px: a fractional size is banned outside
+      // the print surfaces, and nothing was declaring this one at all.
+      expect(row).toHaveStyle({ fontSize: "13px" });
+    }
+  });
+
+  it("gives the rows the comp's spacing, which the inherited utilities halved", async () => {
+    await renderMenu(statusBody({}));
+    const row = await screen.findByRole("menuitem", { name: /my résumés/i });
+    expect(row).toHaveStyle({ gap: "10px" });
+    expect(row).toHaveStyle({ paddingLeft: "9px", paddingRight: "9px" });
+  });
 });

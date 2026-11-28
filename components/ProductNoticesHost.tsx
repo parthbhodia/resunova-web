@@ -423,7 +423,9 @@ export function ProductNoticesHost() {
       {toastNotice ? (
         <FeedbackToastCard
           embedded
-          variant="info"
+          // Not "info": that draws an ⓘ, which says "system message" and is
+          // the glyph a reader has learned to dismiss. See FeedbackToastVariant.
+          variant="announcement"
           title={toastNotice.title}
           description={toastNotice.body}
           onDismiss={dismissNotice}

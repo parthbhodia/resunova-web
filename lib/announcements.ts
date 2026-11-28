@@ -44,7 +44,7 @@ function line(value: unknown, max: number): string | null {
   return text.length > 0 && text.length <= max ? text : null;
 }
 
-type AnnouncementRow = Partial<Record<"id" | "title" | "body" | "href" | "cta", unknown>>;
+type AnnouncementRow = Partial<Record<"id" | "title" | "body" | "href" | "cta" | "starts_at", unknown>>;
 
 /** One database row as a notice, or null when it is not safe and complete. */
 export function announcementToNotice(row: AnnouncementRow): ProductNotice | null {
@@ -53,7 +53,12 @@ export function announcementToNotice(row: AnnouncementRow): ProductNotice | null
   const body = line(row.body, ANNOUNCEMENT_LIMITS.body);
   const cta = line(row.cta, ANNOUNCEMENT_LIMITS.cta) ?? DEFAULT_CTA;
   if (!id || !title || !body || !isInAppPath(row.href)) return null;
-  return { id: `${ANNOUNCEMENT_ID_PREFIX}${id}`, title, body, href: row.href, cta };
+  // `starts_at` is what the bell dates the row by. It is NOT validated into
+  // existence: an unparseable or missing value leaves `at` undefined and the
+  // row renders with no time, which is the honest outcome. relativeTime() is
+  // the only thing that reads it and it refuses anything it cannot parse.
+  const at = typeof row.starts_at === "string" && row.starts_at.trim() ? row.starts_at : undefined;
+  return { id: `${ANNOUNCEMENT_ID_PREFIX}${id}`, title, body, href: row.href, cta, at };
 }
 
 /** Live announcements, newest first. Any failure or timeout is an empty list. */
@@ -63,7 +68,7 @@ export async function fetchLiveAnnouncements(): Promise<ProductNotice[]> {
     const db = getSupabaseClient();
     const read = db
       .from("announcements")
-      .select("id,title,body,href,cta")
+      .select("id,title,body,href,cta,starts_at")
       .order("starts_at", { ascending: false })
       .limit(10)
       .then(({ data, error }) => (error || !Array.isArray(data) ? [] : data as AnnouncementRow[]));

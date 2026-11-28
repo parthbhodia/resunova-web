@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -126,7 +126,7 @@ export function AppSidebarUser({
         />
 
         {anonMode ? (
-          <DropdownMenuItem closeOnClick onClick={() => onSignIn?.()}>
+          <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={() => onSignIn?.()}>
             <Glyph>{NAV_ICONS.lock}</Glyph>
             Sign in
           </DropdownMenuItem>
@@ -135,31 +135,31 @@ export function AppSidebarUser({
         )}
 
         <DropdownMenuSeparator />
-        <DropdownMenuItem closeOnClick onClick={onMyResumes}>
+        <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onMyResumes}>
           <Glyph>{NAV_ICONS.library}</Glyph>
           My Résumés
         </DropdownMenuItem>
-        <DropdownMenuItem closeOnClick onClick={onCoverLetter}>
+        <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onCoverLetter}>
           <Glyph>{NAV_ICONS.coverLetter}</Glyph>
           Cover letter
         </DropdownMenuItem>
-        <DropdownMenuItem closeOnClick onClick={onHistory}>
+        <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onHistory}>
           <Glyph>{NAV_ICONS.history}</Glyph>
           History
         </DropdownMenuItem>
         {advisorAllowed && !anonMode ? (
-          <DropdownMenuItem closeOnClick onClick={onAdvisor}>
+          <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onAdvisor}>
             <Glyph>{NAV_ICONS.advisor}</Glyph>
             Advisor
           </DropdownMenuItem>
         ) : null}
 
         <DropdownMenuSeparator />
-        <DropdownMenuItem closeOnClick onClick={onProfile}>
+        <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onProfile}>
           <Glyph>{NAV_ICONS.profile}</Glyph>
           Profile
         </DropdownMenuItem>
-        <DropdownMenuItem closeOnClick onClick={onAccount}>
+        <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={onAccount}>
           <Glyph>{NAV_ICONS.account}</Glyph>
           Account settings
         </DropdownMenuItem>
@@ -176,6 +176,7 @@ export function AppSidebarUser({
         */}
         <DropdownMenuItem
           closeOnClick={false}
+          style={MENU_ROW}
           onClick={onToggleTheme}
           aria-pressed={theme === "dark"}
         >
@@ -190,6 +191,7 @@ export function AppSidebarUser({
             <DropdownMenuItem
               variant="destructive"
               closeOnClick
+              style={MENU_ROW}
               onClick={() => {
                 void onSignOut();
               }}
@@ -220,6 +222,42 @@ export function AppSidebarUser({
     </DropdownMenu>
   );
 }
+
+/**
+ * The metrics every menu row sets explicitly.
+ *
+ * ⚠️ WHY THIS EXISTS, because "the base component already styles these" is the
+ * reasonable-sounding thing that made the menu wrong. A row that sets no size
+ * inherits shadcn's DropdownMenuItem, which is built on Tailwind rem
+ * utilities, and this app sets `html, body { font-size: 14px }` rather than
+ * Tailwind's assumed 16px. Every one of those utilities therefore renders
+ * 12.5% SMALLER than Tailwind intends:
+ *
+ *   text-sm   0.875rem -> 12.25px   (comp: 13px, and fractional sizes are
+ *                                    banned outside print surfaces)
+ *   py-1      0.25rem  -> 3.5px     (rows ~24px against the comp's 36px)
+ *   gap-1.5   0.375rem -> 5.25px    (comp: 10px)
+ *   px-1.5    0.375rem -> 5.25px    (comp: 9px)
+ *
+ * The approved comp was a standalone file with its own 16px root and explicit
+ * px values, so it really did render at the sizes it states. The shipped menu
+ * inherited a different measuring system for exactly the properties nobody
+ * set, which is why it reads as a third shorter than the thing that was
+ * signed off.
+ *
+ * 40px rather than the comp's 36: the comp was approved on a screen, and the
+ * founder's report after shipping was that it strains the eyes. 44 is the hit
+ * area this repo sets on MUI Button/MenuItem, and is the right number for a
+ * primary control; a dense menu list of nine rows is the case the floor was
+ * not written for, so this lands between the two deliberately.
+ */
+const MENU_ROW: CSSProperties = {
+  minHeight: 40,
+  fontSize: FS.body,
+  gap: 10,
+  paddingLeft: 9,
+  paddingRight: 9,
+};
 
 function Dot() {
   return (

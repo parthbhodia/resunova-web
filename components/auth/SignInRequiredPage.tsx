@@ -4,6 +4,7 @@ import Link from "next/link";
 import AuthMethods from "./AuthMethods";
 import GatePreview from "./GatePreview";
 import type { AppView } from "@/components/app-shell/nav-config";
+import { LogoMark } from "@/components/BrandLogo";
 import { gateContentFor, gateContentForView } from "./gateContent";
 
 /**
@@ -79,6 +80,27 @@ export default function SignInRequiredPage({
         }}
       >
         <div className="rn-gate-ask" style={{ padding: "52px 48px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+          {/*
+            ⚠️ THE BRAND MARK IS THE FIX FOR "THIS LOOKS LIKE AN ERROR PAGE".
+            A signed-out visitor met a bare card on a grey field with no mark
+            and no nav, so nothing on screen said which product was asking
+            them to sign in.
+
+            It is NOT a link. Every other route out of here is deliberate: the
+            footer already offers "Back to home", and a logo that navigates
+            would put an unlabelled escape hatch directly above the form the
+            page exists to get filled in.
+          */}
+          <span
+            aria-hidden
+            data-gate-brand
+            style={{ display: "inline-flex", alignItems: "center", gap: 9, alignSelf: "flex-start", marginBottom: 22 }}
+          >
+            <LogoMark size={24} />
+            <span style={{ fontSize: 15, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--text)" }}>
+              Resunova
+            </span>
+          </span>
           <span
             style={{
               display: "inline-flex",

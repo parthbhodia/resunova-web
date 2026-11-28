@@ -32,6 +32,13 @@ export type ProductNotice = {
   body: string;
   href: string;
   cta: string;
+  /**
+   * When it went live, ISO. Present for an announcement written in the admin
+   * dashboard (its `starts_at`); ABSENT for one written in code below, because
+   * "since the release that shipped this array" is not a time anyone means.
+   * Optional on purpose: the bell renders a timestamp only where one exists.
+   */
+  at?: string;
 };
 
 export const PRODUCT_NOTICES: ProductNotice[] = [
@@ -99,12 +106,63 @@ export function pendingToastNotice(
   return toastedIds.includes(bellNotice.id) ? null : bellNotice;
 }
 
+/**
+ * What SORT of thing a bell row is, which is the one question its words answer
+ * only after you have read them.
+ *
+ * Deliberately coarse. "Someone asked you for a referral" and "you were
+ * referred" are different directions, and their TITLES already say so — the
+ * icon's job is the altitude above that: is this product news, or is this about
+ * a referral. Splitting it finer would add a channel the words already carry.
+ */
+export type NotificationKind = "announcement" | "referral";
+
 export type AppNotification = {
   id: string;
   title: string;
   body: string;
   href: string;
+  kind: NotificationKind;
+  /**
+   * ISO, and absent wherever the source genuinely has no single time: a notice
+   * written in code, or the rewards row, which aggregates N awards. Never
+   * invented — a made-up timestamp on a notification is worse than none.
+   */
+  at?: string;
 };
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * "2h ago" for a bell row, or null when there is nothing honest to say.
+ *
+ * ⚠️ A ROW A FEW MINUTES IN THE FUTURE IS CLOCK SKEW, NOT A SCHEDULED ITEM.
+ * RLS only ever returns announcements that are live right now, so `starts_at`
+ * ahead of the browser's clock means the two clocks disagree; reading it as
+ * "in 3 minutes" would be the only wrong thing on the row. Further ahead than
+ * the tolerance and we say nothing rather than guess.
+ */
+export function relativeTime(iso: string | null | undefined, now: number = Date.now()): string | null {
+  if (typeof iso !== "string") return null;
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return null;
+  const delta = now - then;
+  if (delta < -5 * MINUTE_MS) return null;
+  if (delta < MINUTE_MS) return "Just now";
+  if (delta < HOUR_MS) return `${Math.floor(delta / MINUTE_MS)}m ago`;
+  if (delta < DAY_MS) return `${Math.floor(delta / HOUR_MS)}h ago`;
+  if (delta < 2 * DAY_MS) return "Yesterday";
+  if (delta < 7 * DAY_MS) return `${Math.floor(delta / DAY_MS)}d ago`;
+  return new Date(then).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The moment an inbox row is news: when it was nudged, else when it arrived. */
+function referralRowAt(row: CompanyReferralRequest, isNudge: boolean): string | undefined {
+  const at = isNudge ? row.lastNudgedAt || row.createdAt : row.createdAt;
+  return typeof at === "string" && at ? at : undefined;
+}
 
 export type NotificationFeed = {
   count: number;
@@ -153,13 +211,22 @@ export function notificationFeed(input: {
       title: input.notice.title,
       body: input.notice.body,
       href: input.notice.href,
+      kind: "announcement",
+      at: input.notice.at,
     });
   }
 
   const inboxRows = input.inboxRows ?? [];
   for (const row of inboxRows) {
-    const copy = inboxNotificationCopy(row, input.inboxCompany ?? "", isFreshReferralNudge(row, input.inboxLastSeenAt ?? null));
-    items.push({ id: `${REFERRAL_ITEM_PREFIX}inbox:${row.id}`, href: REFERRAL_HREF, ...copy });
+    const isNudge = isFreshReferralNudge(row, input.inboxLastSeenAt ?? null);
+    const copy = inboxNotificationCopy(row, input.inboxCompany ?? "", isNudge);
+    items.push({
+      id: `${REFERRAL_ITEM_PREFIX}inbox:${row.id}`,
+      href: REFERRAL_HREF,
+      kind: "referral",
+      at: referralRowAt(row, isNudge),
+      ...copy,
+    });
   }
 
   const outcomeRows = input.outcomeRows ?? [];
@@ -167,6 +234,8 @@ export function notificationFeed(input: {
     items.push({
       id: `${REFERRAL_ITEM_PREFIX}outcome:${row.id}:${row.status}`,
       href: REFERRAL_HREF,
+      kind: "referral",
+      at: row.updatedAt || row.createdAt || undefined,
       ...outcomeNotificationCopy(row),
     });
   }
@@ -184,6 +253,10 @@ export function notificationFeed(input: {
         ? `${rewardDaysLabel(days)} from referrals so far.`
         : "You earned Pro days by referring candidates.",
       href: REFERRAL_HREF,
+      kind: "referral",
+      // No `at` on purpose: this row stands for N awards, so there is no one
+      // moment it happened. Stamping it with the newest would date the row by
+      // its most recent member and read as the time of all of them.
     });
   }
 
