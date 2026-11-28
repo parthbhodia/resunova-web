@@ -12,6 +12,8 @@ export const LAST_SEEN_SENT_REFERRAL_KEY = "rn_last_seen_sent_referral_at_v1";
 export const TOASTED_REFERRAL_KEY = "rn_toasted_referral_ids_v1";
 export const TOASTED_SENT_REFERRAL_KEY = "rn_toasted_sent_referral_ids_v1";
 export const TOASTED_REWARD_KEY = "rn_toasted_reward_ids_v1";
+/** Notices whose toast already fired. NOT the same as dismissed: see readToastedNoticeIds. */
+export const TOASTED_NOTICE_KEY = "rn_toasted_notices_v1";
 export const REFERRAL_INBOX_POLL_MS = 60_000;
 
 /**
@@ -66,15 +68,35 @@ const inboxRefreshers = new Set<() => void>();
 const sentRefreshers = new Set<() => void>();
 
 /**
- * The one notice to show now: the first one this person has not dismissed.
- * Announcements from the admin dashboard come first (newest first, as read),
- * then the notices written in code above.
+ * The notice the BELL should carry: the first one this person has not
+ * dismissed. Announcements from the admin dashboard come first (newest first,
+ * as read), then the notices written in code above.
+ *
+ * ⚠️ Dismissal only. A notice whose toast has already fired still belongs in
+ * the inbox; see pendingToastNotice for the other half.
  */
 export function pendingProductNotice(
   dismissedIds: readonly string[],
   announcements: readonly ProductNotice[] = [],
 ): ProductNotice | null {
   return [...announcements, ...PRODUCT_NOTICES].find((notice) => !dismissedIds.includes(notice.id)) ?? null;
+}
+
+/**
+ * The notice the TOAST should interrupt with: the bell's notice, unless it has
+ * already interrupted this browser once.
+ *
+ * Deriving it from the bell's notice rather than scanning the list again keeps
+ * one ordering rule. A toast can never show something the bell is not also
+ * carrying, which is what makes "I saw a toast but the bell is empty"
+ * unexpressible.
+ */
+export function pendingToastNotice(
+  bellNotice: ProductNotice | null,
+  toastedIds: readonly string[],
+): ProductNotice | null {
+  if (!bellNotice) return null;
+  return toastedIds.includes(bellNotice.id) ? null : bellNotice;
 }
 
 export type AppNotification = {
@@ -585,6 +607,38 @@ export function rememberDismissedNotice(id: string): string[] {
   const next = Array.from(new Set([...readDismissedNoticeIds(), id]));
   try {
     window.localStorage.setItem(DISMISSED_NOTICES_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode */
+  }
+  return next;
+}
+
+/**
+ * Notices whose TOAST has already interrupted this reader.
+ *
+ * ⚠️ THIS IS NOT DISMISSAL, AND THE DIFFERENCE IS THE BUG IT FIXES. Closing a
+ * toast used to call persistDismissedNotice, the identical function the bell
+ * calls when you dismiss from the inbox, so shutting an interruption silently
+ * emptied the inbox of that item. A founder posted an announcement, closed its
+ * toast, and the bell was blank from then on: "the notification is not
+ * working."
+ *
+ * Referrals already had this split (TOASTED_REFERRAL_KEY and friends) and
+ * announcements never got it. Toasted = stop interrupting me. Dismissed =
+ * remove it from my inbox. Only the second is a decision about the item.
+ *
+ * Local only, like the other TOASTED_* keys: being interrupted is a property
+ * of this browser, not of the account.
+ */
+export function readToastedNoticeIds(): string[] {
+  if (typeof window === "undefined") return [];
+  return readStringList(window.localStorage, TOASTED_NOTICE_KEY);
+}
+
+export function rememberToastedNotice(id: string): string[] {
+  const next = Array.from(new Set([...readToastedNoticeIds(), id]));
+  try {
+    window.localStorage.setItem(TOASTED_NOTICE_KEY, JSON.stringify(next));
   } catch {
     /* private mode */
   }
