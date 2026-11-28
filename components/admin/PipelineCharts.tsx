@@ -226,7 +226,10 @@ const _cache = new Map<number, AdminPipelineResponse>();
 const POLL_MS = 120_000;
 
 export default function PipelineCharts({ days }: { days: number }) {
-  const [data, setData] = useState<AdminPipelineResponse | null>(() => _cache.get(days) ?? null);
+  // The latest response for the current window; until it arrives, the module cache (which
+  // survives tab flips) fills in, read during render rather than copied into state.
+  const [fetched, setFetched] = useState<{ days: number; data: AdminPipelineResponse } | null>(null);
+  const data = (fetched?.days === days ? fetched.data : null) ?? _cache.get(days) ?? null;
   const [error, setError] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -235,15 +238,13 @@ export default function PipelineCharts({ days }: { days: number }) {
 
   useEffect(() => {
     let alive = true;
-    const cached = _cache.get(days);
-    if (cached) setData(cached);
     async function load() {
       try {
         const resp = await apiFetch(`/api/admin/pipeline?days=${days}`);
         const json = await resp.json() as AdminPipelineResponse;
         if (!alive) return;
         if (!resp.ok || json.error) { setError(json.error || `HTTP ${resp.status}`); return; }
-        _cache.set(days, json); setData(json); setError(null);
+        _cache.set(days, json); setFetched({ days, data: json }); setError(null);
       } catch (e) {
         if (alive) setError(e instanceof Error ? e.message : String(e));
       }
