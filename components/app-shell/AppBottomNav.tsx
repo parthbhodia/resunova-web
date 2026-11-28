@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isPublicAppView } from "@/lib/anonScan";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { UnreadDot } from "@/components/WhatsNew";
+import { openWhatsNew } from "@/lib/releaseNotes";
 import { NAV_ICONS } from "./nav-icons";
 import { ScansRemainingRow, ScansTabBadge, scansTabAriaLabel } from "./ScansRemainingPill";
 import { useScansRemaining } from "./useScansRemaining";
@@ -119,6 +121,7 @@ export function AppBottomNav({
             {NAV_ICONS.more}
           </span>
           <ScansTabBadge />
+          {anonMode ? null : <UnreadDot className="top-1.5 right-[calc(50%-16px)]" />}
           <span>More</span>
         </button>
       </nav>
@@ -182,6 +185,13 @@ export function AppBottomNav({
               onClick={() => { setMoreOpen(false); router.push("/refer/"); }}
             />
             <Tile icon={NAV_ICONS.profile} label="Profile" onClick={() => gotoGated("profile")} />
+            {!anonMode ? (
+              <Tile
+                icon={NAV_ICONS.whatsNew}
+                label="What's new"
+                onClick={() => { setMoreOpen(false); openWhatsNew(); }}
+              />
+            ) : null}
             <Tile
               icon={NAV_ICONS.history}
               label="History"

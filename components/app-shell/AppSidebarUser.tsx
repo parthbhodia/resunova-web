@@ -14,6 +14,8 @@ import { FS, FW } from "@/lib/typography";
 import { NAV_ICONS } from "./nav-icons";
 import { useScansRemaining, type ScansRemainingState } from "./useScansRemaining";
 import { planName } from "@/lib/apiClient";
+import { openWhatsNew } from "@/lib/releaseNotes";
+import { UnreadDot, useReleaseNotes } from "@/components/WhatsNew";
 
 type Props = {
   initial: string;
@@ -84,13 +86,15 @@ export function AppSidebarUser({
   onSignOut,
 }: Props) {
   const { state: scans, retry: retryScans } = useScansRemaining();
+  const { unreadCount } = useReleaseNotes();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={anonMode ? "Account menu" : "Account"}
+        aria-label={anonMode ? "Account menu" : unreadCount > 0 ? `Account, ${unreadCount} new in What's new` : "Account"}
         className="md-state-layer flex min-h-[44px] w-full flex-col items-center justify-center gap-0.5 rounded-xl border-0 bg-transparent p-1 text-[var(--muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
       >
+        <span className="relative inline-flex">
         <Avatar className="size-8 bg-[var(--accent)] after:border-none">
           <AvatarFallback
             className="bg-[var(--accent)] font-semibold text-[var(--on-fill)]"
@@ -105,6 +109,8 @@ export function AppSidebarUser({
             )}
           </AvatarFallback>
         </Avatar>
+        {anonMode ? null : <UnreadDot className="-top-0.5 -right-0.5" />}
+        </span>
         {anonMode ? (
           <span style={{ fontSize: FS.caption, fontWeight: FW.semibold, lineHeight: 1.2 }}>
             Sign in
@@ -163,6 +169,20 @@ export function AppSidebarUser({
           <Glyph>{NAV_ICONS.account}</Glyph>
           Account settings
         </DropdownMenuItem>
+        {!anonMode ? (
+          <DropdownMenuItem closeOnClick onClick={openWhatsNew}>
+            <Glyph>{NAV_ICONS.whatsNew}</Glyph>
+            <span className="flex-1">What&apos;s new</span>
+            {unreadCount > 0 ? (
+              <span
+                className="rounded-full bg-[var(--accent)] px-1.5 font-mono text-[var(--on-fill)]"
+                style={{ fontSize: FS.micro, fontWeight: FW.semibold }}
+              >
+                {unreadCount}
+              </span>
+            ) : null}
+          </DropdownMenuItem>
+        ) : null}
         {/*
           ⚠️ `closeOnClick={false}` is EXPLICIT and has to be: base-ui's Item
           closes the menu by default, so leaving it off does the opposite of
