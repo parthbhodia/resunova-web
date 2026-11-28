@@ -1,8 +1,50 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { persistDismissedNotice, subscribeNotificationFeed, REFERRAL_ITEM_PREFIX, type AppNotification } from "@/lib/productNotices";
+import {
+  persistDismissedNotice,
+  relativeTime,
+  subscribeNotificationFeed,
+  REFERRAL_ITEM_PREFIX,
+  type AppNotification,
+  type NotificationKind,
+} from "@/lib/productNotices";
+
+/**
+ * What KIND of thing a row is, at a glance.
+ *
+ * ⚠️ NEITHER TINT CARRIES VALENCE, and the referral one is why this is not
+ * green. A green chip reads as good news, and "Referral declined" is one of
+ * the rows that would wear it — the worst news in the product with a reassuring
+ * glyph beside it. Red is out for the mirror reason. So: the accent tint for
+ * the product's own voice, a neutral chip for everything about a referral, and
+ * the row's TITLE keeps saying which way it went.
+ *
+ * `--accent-bg`/`--accent-ink` is a designed tint-and-ink pair and passes AA by
+ * construction. `bg-muted`/`text-foreground` is the maximal-contrast neutral;
+ * `text-muted-foreground` on `bg-muted` would be the --dim-on---surface2 trap
+ * this repo has already shipped once.
+ */
+const KIND_CHIP: Record<NotificationKind, { wrap: string; icon: ReactNode }> = {
+  announcement: {
+    wrap: "bg-[var(--accent-bg)] text-[var(--accent-ink)]",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M3 11l18-7-7 18-2.5-8L3 11Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      </svg>
+    ),
+  },
+  referral: {
+    wrap: "bg-muted text-foreground",
+    icon: (
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="8" r="3.2" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M5 19a7 7 0 0 1 14 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+};
 
 function BellIcon() {
   return (
@@ -70,13 +112,35 @@ export function NotificationBell() {
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="relative flex size-11 items-center justify-center rounded-full border border-black/10 bg-card text-foreground shadow-[var(--md-elevation-2)]"
+        /*
+          ⚠️ TWO FIXES HERE, BOTH MEASURED.
+
+          `border-border`, not `border-black/10`. That was a hardcoded black
+          hairline in BOTH themes: on a dark card it is black on near-black,
+          i.e. the border is there and nobody can see it. Same class as the
+          #fff-on-accent pairing DESIGN.md invariant 7 forbids, but quieter,
+          because a border nobody can see reads as a flat-looking component
+          rather than as a mistake.
+
+          size-[44px], not size-11. `html, body { font-size: 14px }` makes every
+          rem utility 12.5% small, so size-11 rendered 38.5px — under the hit
+          floor this repo holds elsewhere, on a control that floats over the
+          whole app on touch.
+        */
+        className="relative flex size-[44px] items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--md-elevation-2)]"
       >
         <BellIcon />
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ef4444] px-1 text-[10px] font-bold leading-none text-white"
+            /*
+              ⚠️ `--red-ink` + `--on-fill`, not #ef4444 + white. White on
+              #ef4444 measures 3.76:1, and 10px bold is not large text, so the
+              AA bar is 4.5. The token pair is 8.31:1 light and 10.03:1 dark,
+              because `--on-fill` exists precisely to be legible on a solid
+              hue fill in either theme.
+            */
+            className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--red-ink)] px-1 text-[10px] font-bold leading-none text-[var(--on-fill)]"
           >
             {badge}
           </span>
@@ -86,26 +150,63 @@ export function NotificationBell() {
         <div
           role="menu"
           aria-label="Notifications"
-          className="absolute top-12 right-0 w-[min(20rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-black/10 bg-card text-card-foreground shadow-[var(--md-elevation-4)]"
+          /*
+            320px, up from 20rem (= 280px here, not the 320 that unit looks
+            like). This is NOT a widening: the kind chip and its gap take 39px,
+            so at 280px the text column would have come out NARROWER than it is
+            today. Measured — text was 280 − 21 padding = 259px, and is now
+            320 − 21 − 28 − 11 = 260px. The chip is paid for by the frame.
+
+            `border-border` for the same reason as the button above.
+          */
+          className="absolute top-12 right-0 w-[min(320px,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-[var(--md-elevation-4)]"
         >
-          <div className="border-b border-border/70 px-3 py-2 text-[13px] font-semibold">Notifications</div>
+          <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2 text-[13px] font-semibold">
+            <span>Notifications</span>
+            {count > 0 ? (
+              <span className="rounded-full bg-[var(--accent-bg)] px-2 py-[3px] text-[11px] font-bold text-[var(--accent-ink)]">
+                {count > 99 ? "99+" : count} new
+              </span>
+            ) : null}
+          </div>
           {items.length === 0 ? (
             <p className="px-3 py-4 text-[13px] text-muted-foreground">You&apos;re all caught up.</p>
           ) : (
             <ul className="max-h-80 overflow-y-auto">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => openItem(item)}
-                    className="block w-full px-3 py-3 text-left hover:bg-muted/60"
-                  >
-                    <span className="block text-[14px] font-semibold">{item.title}</span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{item.body}</span>
-                  </button>
-                </li>
-              ))}
+              {items.map((item) => {
+                const chip = KIND_CHIP[item.kind] ?? KIND_CHIP.referral;
+                const when = relativeTime(item.at);
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => openItem(item)}
+                      className="flex min-h-[44px] w-full items-start gap-[11px] px-3 py-3 text-left hover:bg-muted/60"
+                    >
+                      <span
+                        aria-hidden
+                        className={`mt-[2px] flex size-[28px] shrink-0 items-center justify-center rounded-[8px] ${chip.wrap}`}
+                      >
+                        {chip.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-semibold">{item.title}</span>
+                        <span className="mt-0.5 block text-[12px] leading-snug text-muted-foreground">{item.body}</span>
+                        {/*
+                          Rendered ONLY when the row has a real time. A notice
+                          written in code and the rewards row (which stands for
+                          N awards) have none, and inventing one is the one
+                          thing on a notification that must not be made up.
+                        */}
+                        {when ? (
+                          <span className="mt-1 block text-[11px] text-muted-foreground">{when}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
