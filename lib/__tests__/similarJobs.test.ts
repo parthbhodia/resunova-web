@@ -128,6 +128,63 @@ describe("pickSimilarJobs", () => {
   });
 });
 
+describe("level words alone never make two roles similar", () => {
+  const meta = { industry: "Fintech", workModel: "hybrid", employmentType: "full_time" };
+  const role = (id: string, title: string) => job({ id, title, company: `Co ${id}`, ...meta });
+  const current = role("cur", "Senior AI Engineer");
+
+  it("drops the unrelated senior titles seen on a live Senior AI Engineer page", () => {
+    const pool = [
+      role("1", "Senior Director, Commercial Finance"),
+      role("2", "Senior Director, Revenue Strategy & Operations"),
+      role("3", "Senior Business Systems Analyst - Oracle Fusion Financials"),
+    ];
+    for (const candidate of pool) expect(scoreSimilarity(current, candidate)).toBe(0);
+    expect(pickSimilarJobs(current, pool)).toEqual([]);
+  });
+
+  it("still admits roles that share a role word, at any level", () => {
+    const pool = [role("1", "AI Engineer"), role("2", "Staff Data Engineer")];
+    expect(pickSimilarJobs(current, pool).map((j) => j.id)).toEqual(["1", "2"]);
+  });
+
+  it("lets a shared level order roles the role words already admitted", () => {
+    // The newer posting would win a tie, so the senior one must outscore it.
+    const plain = { ...role("plain", "AI Engineer"), postedAt: "2026-06-01T00:00:00Z" };
+    const senior = { ...role("senior", "Senior AI Engineer"), postedAt: "2026-01-01T00:00:00Z" };
+    expect(pickSimilarJobs(current, [plain, senior]).map((j) => j.id)).toEqual(["senior", "plain"]);
+  });
+
+  it("ranks a shared role word above a shared level", () => {
+    const pool = [role("level", "Senior Platform Engineer"), role("domain", "AI Research Engineer")];
+    expect(pickSimilarJobs(current, pool).map((j) => j.id)).toEqual(["domain", "level"]);
+  });
+
+  it.each([
+    ["Director, Finance", "Director, Marketing"],
+    ["Vice President, Sales", "Vice President, Engineering"],
+    ["Engineering Intern", "Finance Intern"],
+    ["Associate Product Manager", "Associate Attorney"],
+    ["Lead Designer", "Lead Accountant"],
+  ])("rejects %s against %s", (a, b) => {
+    expect(scoreSimilarity(role("a", a), role("b", b))).toBe(0);
+  });
+
+  it.each([
+    // "manager" is the role noun, not a level.
+    ["Product Manager", "Senior Product Manager"],
+    ["Product Manager", "Program Manager"],
+    // "associate" is the role when it does not open the title.
+    ["Sales Associate", "Retail Associate"],
+  ])("admits %s against %s", (a, b) => {
+    expect(scoreSimilarity(role("a", a), role("b", b))).toBeGreaterThan(0);
+  });
+
+  it("admits nothing for a title made only of level words, so the card hides", () => {
+    expect(pickSimilarJobs(role("a", "Chief of Staff"), [role("b", "Chief of Staff")])).toEqual([]);
+  });
+});
+
 describe("similarityReason", () => {
   it("states facts about the posting and never a match claim", () => {
     const row = job({ id: "a", title: "x", company: "y", location: "Remote (US)", workModel: "remote", employmentType: "full_time" });
