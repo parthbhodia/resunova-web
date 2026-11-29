@@ -170,7 +170,7 @@ export function AppSidebarUser({
           Account settings
         </DropdownMenuItem>
         {!anonMode ? (
-          <DropdownMenuItem closeOnClick onClick={openWhatsNew}>
+          <DropdownMenuItem closeOnClick style={MENU_ROW} onClick={openWhatsNew}>
             <Glyph>{NAV_ICONS.whatsNew}</Glyph>
             <span className="flex-1">What&apos;s new</span>
             {unreadCount > 0 ? (
