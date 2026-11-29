@@ -11,8 +11,9 @@
  * 1. SIMILARITY COMES FROM THE ROLE, NEVER FROM METADATA ALONE. A nursing post
  *    and a backend post can share "Full-time" and "Remote" and are not similar
  *    in any sense a reader would accept. A candidate must share at least one
- *    meaningful word with the current title or it is dropped outright, however
- *    much else it has in common. Metadata only ORDERS what the title admitted.
+ *    role word with the current title or it is dropped outright, however much
+ *    else it has in common. A level word ("Senior", "Director") is not a role
+ *    word. Level and metadata only ORDER what the role words admitted.
  *
  * 2. NOTHING HERE CLAIMS A MATCH. The reader is signed out and has uploaded no
  *    résumé, so any percentage would be invented. The card says why a posting
@@ -22,9 +23,12 @@
  * 3. A SHORT LIST IS WORSE THAN NO LIST. One lonely link under a heading reads
  *    as a broken section, so the caller renders nothing below MIN_SIMILAR.
  *
- * The pool is the public index (~1,000 freshest postings), not the whole
- * corpus, so this is "similar among what we publish". Do not describe it to a
- * reader as the best match across every job we hold.
+ * "Similar roles" asks the API for a posting's nearest neighbours by embedding
+ * first (`fetchSimilarJobs` in lib/publicJobs.ts). The title words here are the
+ * fallback: no stored vector, too few neighbours, or a failed call. Their pool
+ * is the public index (~1,000 freshest postings), not the whole corpus. Neither
+ * path is a ranking of every job we hold, and neither may be described to a
+ * reader as the best match.
  */
 import type { PublicJob } from "@/lib/publicJobs";
 
@@ -36,9 +40,9 @@ export const MAX_SIMILAR = 5;
 
 /**
  * Words that carry no role meaning. Deliberately SHORT: seniority words
- * ("senior", "staff", "lead") and domain words ("backend", "clinical") are
- * exactly the signal, so only true connectives and job-board filler belong
- * here. A long stoplist would strip titles down to nothing and let unrelated
+ * ("senior", "staff", "lead") and domain words ("backend", "clinical") still
+ * carry signal (see LEVEL_WORDS for what seniority may and may not do), so
+ * only true connectives and job-board filler belong here. A long stoplist would strip titles down to nothing and let unrelated
  * roles match on whatever survived.
  */
 const STOP = new Set([
@@ -46,6 +50,23 @@ const STOP = new Set([
   "job", "jobs", "role", "opening", "opportunity", "hiring", "new",
   "i", "ii", "iii", "iv", "sr", "jr",
 ]);
+
+/**
+ * Words that say how senior a posting is, not what the job is. They may order
+ * candidates but never admit one: "Senior AI Engineer" and "Senior Director,
+ * Commercial Finance" share a level and nothing else.
+ *
+ * "manager" is deliberately absent. In Product, Account or Program Manager it
+ * is the role itself.
+ */
+const LEVEL_WORDS = new Set([
+  "senior", "junior", "staff", "lead", "principal",
+  "director", "head", "chief", "vice", "president", "vp", "avp", "svp", "evp",
+  "intern", "internship", "entry", "mid", "level",
+]);
+
+/** Added when two titles share a level. Smaller than any metadata weight. */
+const SHARED_LEVEL_BONUS = 0.5;
 
 /** Meaningful lowercase words in a title. */
 export function titleTokens(title: string): Set<string> {
@@ -64,6 +85,31 @@ export function titleTokens(title: string): Set<string> {
 }
 
 /**
+ * Splits a title's words into what the job is and how senior it is.
+ *
+ * "associate" depends on position: it is a level when it opens the title
+ * ("Associate Product Manager") and the role when it does not ("Sales
+ * Associate").
+ */
+function splitTitle(title: string): { role: Set<string>; level: Set<string> } {
+  const role = new Set<string>();
+  const level = new Set<string>();
+  [...titleTokens(title)].forEach((word, i) => {
+    const isLevel = LEVEL_WORDS.has(word) || (word === "associate" && i === 0);
+    (isLevel ? level : role).add(word);
+  });
+  return { role, level };
+}
+
+/** Shared words over the smaller set, 0..1. */
+function overlapRatio(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const t of a) if (b.has(t)) shared += 1;
+  return shared / Math.min(a.size, b.size);
+}
+
+/**
  * How much two titles share, 0..1.
  *
  * Divides by the SMALLER set on purpose: "Software Engineer" inside "Senior
@@ -71,12 +117,7 @@ export function titleTokens(title: string): Set<string> {
  * should score 1, which dividing by the union would punish for being shorter.
  */
 export function titleOverlap(a: string, b: string): number {
-  const ta = titleTokens(a);
-  const tb = titleTokens(b);
-  if (ta.size === 0 || tb.size === 0) return 0;
-  let shared = 0;
-  for (const t of ta) if (tb.has(t)) shared += 1;
-  return shared / Math.min(ta.size, tb.size);
+  return overlapRatio(titleTokens(a), titleTokens(b));
 }
 
 function sameish(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -90,10 +131,15 @@ function identity(job: PublicJob): string {
 }
 
 export function scoreSimilarity(current: PublicJob, candidate: PublicJob): number {
-  const overlap = titleOverlap(current.title, candidate.title);
-  // Rule 1. No shared role word, no similarity, whatever the metadata says.
+  const a = splitTitle(current.title);
+  const b = splitTitle(candidate.title);
+  const overlap = overlapRatio(a.role, b.role);
+  // Rule 1. No shared role word, no similarity, whatever the level or the
+  // metadata says.
   if (overlap <= 0) return 0;
+  // Role words only, so a shared level counts once, in the bonus below.
   let score = overlap * 4;
+  if (overlapRatio(a.level, b.level) > 0) score += SHARED_LEVEL_BONUS;
   if (sameish(current.industry, candidate.industry)) score += 2;
   if (sameish(current.workModel, candidate.workModel)) score += 1.5;
   if (sameish(current.employmentType, candidate.employmentType)) score += 1;
@@ -165,7 +211,7 @@ export function pickMoreAtCompany(
  * nothing worth printing, which the caller renders as nothing rather than as
  * an empty separator run.
  */
-export function similarityReason(job: PublicJob, labels: {
+export function similarityReason(job: Pick<PublicJob, "location" | "workModel" | "employmentType">, labels: {
   workModel?: (v: string) => string | null;
   employmentType?: (v: string) => string | null;
 } = {}): string {

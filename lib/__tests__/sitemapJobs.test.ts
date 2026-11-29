@@ -11,10 +11,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PublicJob } from "@/lib/publicJobs";
 
-const fetchPublicJobIndex = vi.fn();
+const fetchSitemapJobs = vi.fn();
 vi.mock("@/lib/publicJobs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/publicJobs")>()),
-  fetchPublicJobIndex: () => fetchPublicJobIndex(),
+  fetchSitemapJobs: () => fetchSitemapJobs(),
 }));
 
 import sitemap from "@/app/sitemap";
@@ -38,11 +38,11 @@ const job = (id: string, postedAt: string | null): PublicJob => ({
   industry: null,
 });
 
-afterEach(() => fetchPublicJobIndex.mockReset());
+afterEach(() => fetchSitemapJobs.mockReset());
 
 describe("sitemap job entries", () => {
   it("lists every posting the API returned, with the trailing slash every indexed URL has", async () => {
-    fetchPublicJobIndex.mockResolvedValue({
+    fetchSitemapJobs.mockResolvedValue({
       jobs: [job("aaa-111", "2026-11-20T00:00:00+00:00"), job("bbb-222", "2026-11-21T00:00:00+00:00")],
       generatedAt: "2026-11-24T10:00:00+00:00",
     });
@@ -52,7 +52,7 @@ describe("sitemap job entries", () => {
   });
 
   it("dates a posting by when it was posted and falls back to when the list was generated", async () => {
-    fetchPublicJobIndex.mockResolvedValue({
+    fetchSitemapJobs.mockResolvedValue({
       jobs: [job("dated", "2026-11-20T00:00:00+00:00"), job("undated", null)],
       generatedAt: "2026-11-24T10:00:00+00:00",
     });
@@ -63,13 +63,13 @@ describe("sitemap job entries", () => {
   });
 
   it("dates the /jobs/ listing by when the API generated the list", async () => {
-    fetchPublicJobIndex.mockResolvedValue({ jobs: [], generatedAt: "2026-11-24T10:00:00+00:00" });
+    fetchSitemapJobs.mockResolvedValue({ jobs: [], generatedAt: "2026-11-24T10:00:00+00:00" });
     const listing = (await sitemap()).find((e) => e.url === "https://www.resunova.io/jobs/");
     expect(new Date(listing!.lastModified as Date).toISOString()).toBe("2026-11-24T10:00:00.000Z");
   });
 
   it("keeps every other page when there are no postings", async () => {
-    fetchPublicJobIndex.mockResolvedValue({ jobs: [], generatedAt: null });
+    fetchSitemapJobs.mockResolvedValue({ jobs: [], generatedAt: null });
     const urls = (await sitemap()).map((e) => e.url);
     expect(urls).toContain("https://www.resunova.io/");
     expect(urls).toContain("https://www.resunova.io/blog/");
@@ -77,7 +77,7 @@ describe("sitemap job entries", () => {
   });
 
   it("fails instead of returning a sitemap with no jobs when the API cannot answer", async () => {
-    fetchPublicJobIndex.mockRejectedValue(new Error("Public jobs unavailable: HTTP 502"));
+    fetchSitemapJobs.mockRejectedValue(new Error("Public jobs unavailable: HTTP 502"));
     await expect(sitemap()).rejects.toThrow(/unavailable/);
   });
 });
