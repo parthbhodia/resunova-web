@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import JsonLd from "@/components/seo/JsonLd";
 import SimilarJobsCards, { loadSimilarPool } from "@/components/seo/SimilarJobsCards";
-import { AccountAction, PublicApplyLink, ResumeCheckLink } from "@/components/seo/PublicJobActions";
+import { AccountAction, MatchResumeAction, PublicApplyLink, ReaderText } from "@/components/seo/PublicJobActions";
 import { JobChip, JobDescriptionBlocks, JobFact } from "@/components/jobs/JobPresentation";
 import { Card, CardContent } from "@/components/ui/card";
 import { SITE_URL } from "@/lib/brand";
@@ -52,6 +51,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     // a search index.
     robots: { index: isIndexablePosting(job), follow: true },
     openGraph: { type: "website", url: canonical, title: `${job.title} at ${job.company}`, description },
+  };
+}
+
+// Lets search show "Resunova › Jobs › <role>" in place of the bare URL. Only
+// on pages offered to the index, like the JobPosting block beside it.
+function breadcrumbSchema(job: PublicJob) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Jobs", item: `${SITE_URL}/jobs/` },
+      { "@type": "ListItem", position: 3, name: `${job.title} at ${job.company}`, item: canonicalFor(job.id) },
+    ],
   };
 }
 
@@ -147,7 +160,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
-      {isIndexablePosting(job) && <JsonLd data={jobPostingSchema(job)} />}
+      {isIndexablePosting(job) && <JsonLd data={[jobPostingSchema(job), breadcrumbSchema(job)]} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <article className="flex min-w-0 flex-col gap-5">
           {/* Header: title, company, place and work model, pay and type, apply */}
@@ -175,7 +188,14 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                 <PublicApplyLink job={applyJob} style={PRIMARY}>
                   Apply on company site <IconExternal />
                 </PublicApplyLink>
-                <Link href={inApp} style={SECONDARY}>Match your résumé</Link>
+                {/*
+                  Reader-aware, same as the rail's. A plain link reading "Match
+                  your résumé" was shown to everyone, so a signed-out visitor
+                  was told to match a résumé we do not have and sent to the
+                  in-app view — while the rail two inches down told the same
+                  person to upload one. One job, one page, two stories.
+                */}
+                <MatchResumeAction jd={job.description} inAppHref={inApp} style={SECONDARY} />
               </div>
               {posted && <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>Posted {posted}</p>}
             </CardContent>
@@ -222,10 +242,13 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                 ? `${requirements} requirement${requirements === 1 ? "" : "s"} extracted from this posting. Scan your résumé to see which ones you already cover.`
                 : "Scan your résumé to see how well it matches this role."}
             </p>
-            <p style={BODY}>Free with an account, {FREE_SCAN_DAILY_LIMIT} scans a day.</p>
-            <ResumeCheckLink jd={job.description} style={{ ...PRIMARY, width: "100%" }}>
-              Upload your résumé
-            </ResumeCheckLink>
+            {/* A pitch for the free tier is noise to somebody already on it. */}
+            <ReaderText style={BODY} signedOut={`Free with an account, ${FREE_SCAN_DAILY_LIMIT} scans a day.`} />
+            <MatchResumeAction
+              jd={job.description}
+              inAppHref={inApp}
+              style={{ ...PRIMARY, width: "100%" }}
+            />
             <PublicApplyLink job={applyJob} style={{ ...SECONDARY, width: "100%" }}>
               Apply on company site <IconExternal />
             </PublicApplyLink>
@@ -241,8 +264,17 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
           </RailCard>
 
           <RailCard title="Hiring contacts">
-            <p style={BODY}>Sign in to check for a recruiter or HR contact for this role.</p>
-            <AccountAction ask="contacts" signedInHref={inApp} style={{ ...SECONDARY, width: "100%" }}>
+            <ReaderText
+              style={BODY}
+              signedOut="Sign in to check for a recruiter or HR contact for this role."
+              signedIn="See whether we have a recruiter or HR contact for this role."
+            />
+            <AccountAction
+              ask="contacts"
+              signedInHref={inApp}
+              signedInLabel="View contacts"
+              style={{ ...SECONDARY, width: "100%" }}
+            >
               Sign in to view contacts
             </AccountAction>
           </RailCard>
