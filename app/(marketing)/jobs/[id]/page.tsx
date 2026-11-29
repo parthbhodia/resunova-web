@@ -57,6 +57,20 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
+// Lets search show "Resunova › Jobs › <role>" in place of the bare URL. Only
+// on pages offered to the index, like the JobPosting block beside it.
+function breadcrumbSchema(job: PublicJob) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: `${SITE_URL}/` },
+      { "@type": "ListItem", position: 2, name: "Jobs", item: `${SITE_URL}/jobs/` },
+      { "@type": "ListItem", position: 3, name: `${job.title} at ${job.company}`, item: canonicalFor(job.id) },
+    ],
+  };
+}
+
 function jobPostingSchema(job: PublicJob) {
   const domain = /^[a-z0-9.-]+$/i.test(job.companyDomain) ? `https://${job.companyDomain}` : undefined;
   const salaryPeriod = job.salaryPeriod?.toUpperCase();
@@ -140,7 +154,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
-      {isIndexablePosting(job) && <JsonLd data={jobPostingSchema(job)} />}
+      {isIndexablePosting(job) && <JsonLd data={[jobPostingSchema(job), breadcrumbSchema(job)]} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <article className="flex min-w-0 flex-col gap-5">
           {/* Header: title, company, place and work model, pay and type, apply */}
