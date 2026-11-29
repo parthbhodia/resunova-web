@@ -274,3 +274,48 @@ export async function fetchSitemapJobs(): Promise<SitemapJobs> {
   return { jobs, generatedAt: strOrNull((body as Record<string, unknown>).generatedAt) };
 }
 
+
+/** How many postings one /jobs/ page asks for. */
+export const JOBS_PER_PAGE = 50;
+
+export type ListedJob = Pick<PublicJob, "id" | "title" | "company" | "location" | "workModel">;
+export type JobListPage = { jobs: ListedJob[]; hasMore: boolean; generatedAt: string | null };
+
+/**
+ * One page of the public /jobs/ list.
+ *
+ * The rows carry no description, so the API decides which postings belong:
+ * `isIndexablePosting` would reject every one of them here.
+ */
+export async function fetchJobListPage(page: number): Promise<JobListPage> {
+  const path = `/api/seo/jobs-page?max_age_days=90&per_page=${JOBS_PER_PAGE}&page=${page}`;
+  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
+  // An API that has not deployed this route yet. Any other failure throws.
+  if (res.status === 404) {
+    const index = await fetchPublicJobIndex();
+    const start = (page - 1) * JOBS_PER_PAGE;
+    return {
+      jobs: index.jobs.slice(start, start + JOBS_PER_PAGE),
+      hasMore: index.jobs.length > start + JOBS_PER_PAGE,
+      generatedAt: index.generatedAt,
+    };
+  }
+  if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
+
+  const body = await readJson(res, path);
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  if (!Array.isArray(raw.jobs)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
+
+  const jobs = raw.jobs.flatMap((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const job = {
+      id: str(r.id),
+      title: str(r.title),
+      company: str(r.company),
+      location: str(r.location),
+      workModel: strOrNull(r.workModel),
+    };
+    return isPostingId(job.id) && job.title && job.company ? [job] : [];
+  });
+  return { jobs, hasMore: raw.hasMore === true, generatedAt: strOrNull(raw.generatedAt) };
+}

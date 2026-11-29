@@ -8,7 +8,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOB_REVALIDATE_SECONDS, PublicJobsUnavailableError, type PublicJob } from "@/lib/publicJobs";
 
 const fetchPublicJob = vi.fn();
@@ -19,7 +19,7 @@ vi.mock("@/lib/publicJobs", async (importOriginal) => ({
   fetchPublicJobIndex: () => fetchPublicJobIndex(),
 }));
 
-import JobsIndexPage from "@/app/(marketing)/jobs/page";
+import JobsIndexPage, { generateMetadata as generateListMetadata } from "@/app/(marketing)/jobs/page";
 import PublicJobPage, { generateMetadata, generateStaticParams } from "@/app/(marketing)/jobs/[id]/page";
 
 const ID = "3f2b1c9e-8a47-4d1e-9c55-0a1b2c3d4e5f";
@@ -210,26 +210,78 @@ describe("public job page: an API that cannot answer", () => {
 });
 
 describe("jobs listing", () => {
+  const fetchMock = vi.fn();
+  // The list reads the API itself, so it is answered at the network.
+  const answer = (status: number, body: unknown) =>
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify(body), { status }));
+  const listed = (id: string, title: string) => ({ id, title, company: "Acme", location: "Austin, TX", workModel: "remote" });
+  const at = (page?: string) => ({ searchParams: Promise.resolve(page === undefined ? {} : { page }) });
+  const hrefs = (c: HTMLElement) => Array.from(c.querySelectorAll("nav a")).map((a) => [a.textContent, a.getAttribute("href")]);
+  const digest = (p: Promise<unknown>) => p.then(() => "", (e: { digest?: string }) => e.digest ?? "");
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    fetchMock.mockReset();
+  });
+
   it("lists the postings the API returned, each linking to its own page", async () => {
-    fetchPublicJobIndex.mockResolvedValue({
-      jobs: [job({ id: "aaa-111", title: "Platform Engineer" }), job({ id: "bbb-222", title: "Data Analyst", company: "Acme" })],
+    answer(200, {
+      jobs: [listed("aaa-111", "Platform Engineer"), listed("bbb-222", "Data Analyst")],
+      hasMore: false,
       generatedAt: "2026-11-24T10:00:00+00:00",
     });
-    const { container } = render(await JobsIndexPage());
-    expect(container.querySelector('a[href="/jobs/aaa-111"]')?.textContent).toBe("Platform Engineer");
-    expect(container.querySelector('a[href="/jobs/bbb-222"]')?.textContent).toBe("Data Analyst");
+    const { container } = render(await JobsIndexPage(at()));
+    expect(container.querySelector('a[href^="/jobs/aaa-111"]')?.textContent).toBe("Platform Engineer");
+    expect(container.querySelector('a[href^="/jobs/bbb-222"]')?.textContent).toBe("Data Analyst");
     expect(container.textContent).toContain("Updated November 24, 2026");
+    expect(container.querySelector("nav")).toBeNull();
+  });
+
+  it("links the first page to the next one only", async () => {
+    answer(200, { jobs: [listed("aaa-111", "Platform Engineer")], hasMore: true });
+    const { container } = render(await JobsIndexPage(at()));
+    expect(hrefs(container)).toEqual([["Older jobs", expect.stringMatching(/^\/jobs\/?\?page=2$/)]]);
+  });
+
+  it("asks for the requested page and links both ways", async () => {
+    answer(200, { jobs: [listed("aaa-111", "Platform Engineer")], hasMore: true });
+    const { container } = render(await JobsIndexPage(at("3")));
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/seo/jobs-page?max_age_days=90&per_page=50&page=3");
+    expect(hrefs(container).map(([text]) => text)).toEqual(["Newer jobs", "Older jobs"]);
+    expect(container.textContent).toContain("Page 3");
+  });
+
+  it("gives each page its own canonical address", async () => {
+    expect((await generateListMetadata(at())).alternates?.canonical).toBe("https://www.resunova.io/jobs/");
+    const third = await generateListMetadata(at("3"));
+    expect(third.alternates?.canonical).toBe("https://www.resunova.io/jobs/?page=3");
+    expect(third.title).toContain("Page 3");
+  });
+
+  it.each(["1", "0", "-2", "abc", "2.5", "9999999"])("sends ?page=%s back to /jobs/", async (page) => {
+    expect(await digest(JobsIndexPage(at(page)))).toMatch(/NEXT_REDIRECT;.*;\/jobs\/;308/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("404s a page past the end instead of indexing an empty one", async () => {
+    answer(200, { jobs: [], hasMore: false });
+    expect(await digest(JobsIndexPage(at("900")))).toMatch(/404/);
   });
 
   it("says the board is being refreshed when a healthy API returns no postings", async () => {
-    fetchPublicJobIndex.mockResolvedValue({ jobs: [], generatedAt: null });
-    const { container } = render(await JobsIndexPage());
+    answer(200, { jobs: [], hasMore: false });
+    const { container } = render(await JobsIndexPage(at()));
     expect(container.textContent).toContain("being refreshed");
   });
 
   it("errors on an API outage instead of drawing an empty board", async () => {
-    fetchPublicJobIndex.mockRejectedValue(new PublicJobsUnavailableError("HTTP 502"));
-    await expect(JobsIndexPage()).rejects.toBeInstanceOf(PublicJobsUnavailableError);
+    answer(502, { jobs: [] });
+    await expect(JobsIndexPage(at())).rejects.toBeInstanceOf(PublicJobsUnavailableError);
   });
 });
 
@@ -265,9 +317,10 @@ describe("jobs listing route config", () => {
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "");
 
-  it("renders per request and reads the live index", () => {
+  it("renders per request and reads one live page of the list", () => {
     expect(src).toMatch(/export const dynamic = "force-dynamic"/);
     expect(src).not.toMatch(/force-static|jobsSeoData|PUBLIC_JOBS/);
-    expect(src).toMatch(/fetchPublicJobIndex/);
+    expect(src).toMatch(/fetchJobListPage/);
+    expect(src).not.toMatch(/fetchPublicJobIndex/);
   });
 });
