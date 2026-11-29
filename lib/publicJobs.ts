@@ -274,3 +274,93 @@ export async function fetchSitemapJobs(): Promise<SitemapJobs> {
   return { jobs, generatedAt: strOrNull((body as Record<string, unknown>).generatedAt) };
 }
 
+
+/** What one row of the "Similar roles" card needs. */
+export type SimilarJob = Pick<
+  PublicJob,
+  "id" | "title" | "company" | "companySlug" | "companyDomain" | "location" | "workModel" | "employmentType"
+>;
+
+/** The card is a side panel: it may not hold the page as long as the posting itself may. */
+export const SIMILAR_TIMEOUT_MS = 2500;
+
+/**
+ * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
+ * by their stored embeddings, closest first.
+ *
+ * Unlike the rest of this module it NEVER THROWS. The card has its own fallback
+ * (title words, lib/similarJobs.ts), so null here means "use that", whatever
+ * went wrong.
+ */
+export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  const path = `/api/seo/jobs/${encodeURIComponent(id)}/similar`;
+  try {
+    const res = await getFromApi(path, JOB_REVALIDATE_SECONDS, SIMILAR_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body = (await readJson(res, path)) as { jobs?: unknown };
+    if (!Array.isArray(body?.jobs)) return null;
+    return body.jobs
+      .map((raw): SimilarJob => {
+        const row = (raw ?? {}) as Record<string, unknown>;
+        return {
+          id: str(row.id),
+          title: str(row.title),
+          company: str(row.company),
+          companySlug: str(row.companySlug),
+          companyDomain: str(row.companyDomain),
+          location: str(row.location),
+          workModel: strOrNull(row.workModel),
+          employmentType: strOrNull(row.employmentType),
+        };
+      })
+      .filter((row) => isPostingId(row.id) && row.title !== "" && row.company !== "");
+  } catch {
+    return null;
+  }
+}
+
+/** How many postings one /jobs/ page asks for. */
+export const JOBS_PER_PAGE = 50;
+
+export type ListedJob = Pick<PublicJob, "id" | "title" | "company" | "location" | "workModel">;
+export type JobListPage = { jobs: ListedJob[]; hasMore: boolean; generatedAt: string | null };
+
+/**
+ * One page of the public /jobs/ list.
+ *
+ * The rows carry no description, so the API decides which postings belong:
+ * `isIndexablePosting` would reject every one of them here.
+ */
+export async function fetchJobListPage(page: number): Promise<JobListPage> {
+  const path = `/api/seo/jobs-page?max_age_days=90&per_page=${JOBS_PER_PAGE}&page=${page}`;
+  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
+  // An API that has not deployed this route yet. Any other failure throws.
+  if (res.status === 404) {
+    const index = await fetchPublicJobIndex();
+    const start = (page - 1) * JOBS_PER_PAGE;
+    return {
+      jobs: index.jobs.slice(start, start + JOBS_PER_PAGE),
+      hasMore: index.jobs.length > start + JOBS_PER_PAGE,
+      generatedAt: index.generatedAt,
+    };
+  }
+  if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
+
+  const body = await readJson(res, path);
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  if (!Array.isArray(raw.jobs)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
+
+  const jobs = raw.jobs.flatMap((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const job = {
+      id: str(r.id),
+      title: str(r.title),
+      company: str(r.company),
+      location: str(r.location),
+      workModel: strOrNull(r.workModel),
+    };
+    return isPostingId(job.id) && job.title && job.company ? [job] : [];
+  });
+  return { jobs, hasMore: raw.hasMore === true, generatedAt: strOrNull(raw.generatedAt) };
+}

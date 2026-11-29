@@ -11,7 +11,7 @@ import { SITE_URL } from "@/lib/brand";
 import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { schemaCountry, schemaEmploymentType } from "@/lib/jobSchema";
-import { fetchPublicJob, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
+import { fetchPublicJob, fetchSimilarJobs, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
 // Rendered when first asked for, then cached for an hour. Nothing is generated
 // at build time, so a deploy never depends on the API being up and never
@@ -142,7 +142,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
   const applyJob = { id: job.id, company: job.company, url: job.url, jd: job.description };
   const requirements = job.totalRequirements ?? 0;
   // Never throws: an unavailable index yields an empty pool and no card.
-  const similarPool = await loadSimilarPool();
+  const [similarPool, nearest] = await Promise.all([loadSimilarPool(), fetchSimilarJobs(job.id)]);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
@@ -274,7 +274,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             Renders nothing when the index is unavailable or too few postings
             are near this one. It must never be able to fail the page.
           */}
-          <SimilarJobsCards job={job} pool={similarPool} />
+          <SimilarJobsCards job={job} pool={similarPool} nearest={nearest} />
         </aside>
       </div>
     </div>
