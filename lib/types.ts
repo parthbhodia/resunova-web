@@ -372,6 +372,10 @@ export interface AdminAnalyticsJobsBlock {
     pending_extraction: number;
     old_pending_skipped?: number;
     extract_window_days?: number;
+    /** Counts inside the claim window; waiting excludes rows the worker cannot claim. */
+    window_extracted?: number;
+    window_waiting?: number;
+    window_unextractable?: number;
     posted_24h?: number;
     posted_7d?: number;
     us_active?: number;
