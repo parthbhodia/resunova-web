@@ -424,7 +424,9 @@ function JobsPipelineSection({
       {/* KPI strip */}
       <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10, marginBottom: 18 }}>
         <KPICard title="Active postings" value={fmtInt(jobs.postings.active)} sub={`${fmtInt(jobs.postings.total)} total`} />
-        <KPICard title="Extracted" value={fmtInt(jobs.postings.extracted)} sub={`${fmtInt(jobs.postings.pending_extraction)} pending`} />
+        {/* Same counts as the progress card, so the two cannot disagree. */}
+        <KPICard title="Extracted" value={fmtInt(jobs.postings.window_extracted ?? jobs.postings.extracted)}
+          sub={`${fmtInt(jobs.postings.window_waiting ?? jobs.postings.pending_extraction)} pending`} />
         <KPICard title="Apply clicks (window)" value={fmtInt(jobs.engagement.apply_clicks)} sub={`${fmtInt(jobs.engagement.unique_appliers)} unique users`} />
         <KPICard title="Extraction LLM tokens" value={extractionTool ? fmtK(extractionTool.tokens) : "0"}
           sub={extractionTool ? `${fmtInt(extractionTool.runs)} runs` : "no data"} />
