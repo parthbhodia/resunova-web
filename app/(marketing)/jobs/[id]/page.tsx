@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
@@ -175,7 +174,14 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                 <PublicApplyLink job={applyJob} style={PRIMARY}>
                   Apply on company site <IconExternal />
                 </PublicApplyLink>
-                <Link href={inApp} style={SECONDARY}>Match your résumé</Link>
+                {/*
+                  Reader-aware, same as the rail's. A plain link reading "Match
+                  your résumé" was shown to everyone, so a signed-out visitor
+                  was told to match a résumé we do not have and sent to the
+                  in-app view — while the rail two inches down told the same
+                  person to upload one. One job, one page, two stories.
+                */}
+                <MatchResumeAction jd={job.description} inAppHref={inApp} style={SECONDARY} />
               </div>
               {posted && <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>Posted {posted}</p>}
             </CardContent>
