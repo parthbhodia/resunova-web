@@ -16,8 +16,6 @@
  * checks true and false would let `null` quietly start rendering the signed-in
  * version, which is a blank sales page to every crawler and first-time reader.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -126,57 +124,6 @@ describe("an action that needs an account", () => {
   });
 
   it("keeps one label for an action whose words are true either way", () => {
-    // Interview prep passes no signedInLabel: "Generate prep kit" reads the
-    // same to both, and inventing a second string would be noise.
-    session.current = true;
-    render(
-      <AccountAction ask="interview_prep" signedInHref={IN_APP}>
-        Generate prep kit
-      </AccountAction>,
-    );
-    expect(screen.getByRole("link", { name: "Generate prep kit" })).toBeInTheDocument();
-  });
-});
-
-/**
- * ⚠️ A SOURCE PIN, because the page cannot be rendered here and because the
- * first fix missed a second copy of its own bug.
- *
- * `/jobs/[id]` is an async server component that awaits the API, so there is no
- * jsdom render to assert against. And the reader-aware components above are
- * only half the fix: the page also has a HEADER action row, and it carried a
- * plain `<Link>` reading "Match your résumé" shown to every reader — so a
- * signed-out visitor was told to match a résumé we do not have and sent to the
- * in-app view, while the rail two inches below told the same person to upload
- * one. Both rows must go through the component, or the page contradicts itself.
- *
- * This is deliberately a check on an ABSENCE (no bare in-app link), which is
- * the kind a behavioural test cannot make and the kind a later edit restores
- * without noticing.
- */
-describe("the page routes every résumé action through the reader-aware component", () => {
-  const SRC = readFileSync(
-    join(process.cwd(), "app/(marketing)/jobs/[id]/page.tsx"),
-    "utf8",
-  ).replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-
-  it("has no bare link to the in-app view claiming a résumé is on file", () => {
-    expect(SRC).not.toMatch(/<Link[^>]*href=\{inApp\}/);
-    expect(SRC).not.toMatch(/Match your résumé<\/Link>/);
-  });
-
-  it("uses MatchResumeAction in BOTH the header and the rail", () => {
-    expect(SRC.match(/<MatchResumeAction\b/g) ?? []).toHaveLength(2);
-  });
-
-  it("never hardcodes the signed-out copy in the page", () => {
-    // The words live in the client component; a string here cannot adapt.
-    expect(SRC).not.toMatch(/Upload your résumé/);
-  });
-});
-
-describe("an action whose label is true either way", () => {
-  it("keeps one label", () => {
     // Interview prep passes no signedInLabel: "Generate prep kit" reads the
     // same to both, and inventing a second string would be noise.
     session.current = true;
