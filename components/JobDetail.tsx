@@ -29,7 +29,10 @@ import { NOTIFICATION_BELL_SAFE_PX } from "@/components/NotificationBell";
 import { apiFetch } from "@/lib/apiClient";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { useResumeEpoch } from "@/hooks/useResumeEpoch";
-import { JobChip, JobDescriptionBlocks, JobFact } from "@/components/jobs/JobPresentation";
+import {
+  IconExternal, IconPin, JobChip, JobDescriptionBlocks, JobFact,
+  jobActionPrimary, jobActionSecondary, jobCardHeading, jobCardPad,
+} from "@/components/jobs/JobPresentation";
 import JobApplyLink from "@/components/jobs/JobApplyLink";
 import { SEN_LABEL, WM_LABEL, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
 
@@ -45,12 +48,6 @@ function formatApplicants(n: number | null): string {
 }
 
 // ── Small inline icons (no emoji — consistent 1.7 stroke) ────────────────────
-const IconPin = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}><path d="M12 21s7-5.4 7-11a7 7 0 10-14 0c0 5.6 7 11 7 11Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><circle cx="12" cy="10" r="2.4" stroke="currentColor" strokeWidth="1.7" /></svg>
-);
-const IconExternal = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}><path d="M14 5h5v5M19 5l-8 8M19 13v5a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-);
 const IconClose = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" /></svg>
 );
@@ -374,7 +371,7 @@ function JobBody({
       <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
         {/* Header — title → company → location·work-model → salary·type → apply */}
         <Card>
-          <CardContent style={{ padding: "26px 28px", display: "flex", flexDirection: "column", gap: 14 }}>
+          <CardContent style={{ ...jobCardPad, display: "flex", flexDirection: "column", gap: 14 }}>
             <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
               <CompanyLogo company={job.company} companyDomain={job.companyDomain} slug={job.companySlug} size={56} radius={12} />
               <div style={{ minWidth: 0, flex: 1 }}>
@@ -425,12 +422,7 @@ function JobBody({
             <ApplyLink
               job={job}
               signedIn={signedIn}
-              style={{
-                display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
-                alignSelf: "flex-start", padding: "11px 24px", borderRadius: 10,
-                background: "var(--accent)", color: "var(--on-fill)", fontSize: 14, fontWeight: 600,
-                textDecoration: "none", marginTop: 2,
-              }}
+              style={{ ...jobActionPrimary, alignSelf: "flex-start", marginTop: 2 }}
             >
               Apply on company site <IconExternal />
             </ApplyLink>
@@ -444,8 +436,8 @@ function JobBody({
 
         {/* Job details — labeled facts, Indeed-style chips */}
         <Card>
-          <CardContent style={{ padding: "22px 28px" }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text)", margin: "0 0 14px" }}>Job details</h2>
+          <CardContent style={jobCardPad}>
+            <h2 style={jobCardHeading}>Job details</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {salaryFull && (
                 <JobFact label="Pay">
@@ -496,8 +488,8 @@ function JobBody({
 
         {/* Full job description — parsed into headings, paragraphs, and bullet lists */}
         <Card>
-          <CardContent style={{ padding: "24px 28px" }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, color: "var(--text)", margin: "0 0 14px" }}>Full job description</h2>
+          <CardContent style={jobCardPad}>
+            <h2 style={jobCardHeading}>Full job description</h2>
             {/* Collapsed by default (Google/Indeed "Show full description") — a long
                 JD no longer makes a wall; the panel itself scrolls, so we avoid a
                 nested scroll region inside it. */}
@@ -913,7 +905,7 @@ function MatchPanel({ job, onBoost, signedIn }: { job: JobDetailData; onBoost: (
         <ApplyLink
           job={job}
           signedIn={signedIn}
-          style={{ width: "100%", padding: "12px 0", borderRadius: 10, border: "1px solid var(--border)", background: "var(--surface)", color: "var(--text)", fontSize: 14, fontWeight: 600, textAlign: "center", textDecoration: "none", boxSizing: "border-box", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7 }}
+          style={{ ...jobActionSecondary, width: "100%" }}
         >
           Apply on company site <IconExternal />
         </ApplyLink>
@@ -950,18 +942,18 @@ function PrepCard({
           onClick={onPrep}
           disabled={prepLaunching}
           style={{
+            ...jobActionPrimary,
             width: "100%",
-            padding: "12px 0",
-            borderRadius: 10,
-            display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8,
-            border: ready ? "1px solid color-mix(in srgb, var(--green-ink) 40%, transparent)" : "none",
-            background: ready ? "color-mix(in srgb, var(--green-ink) 12%, transparent)" : "var(--accent)",
-            color: ready ? "var(--green-ink)" : "var(--on-fill)",
-            fontSize: 14,
-            fontWeight: 600,
+            gap: 8,
+            // Ready reads as done, so it is the green tint with -ink text, not
+            // a second accent fill competing with Apply.
+            ...(ready ? {
+              border: "1px solid color-mix(in srgb, var(--green-ink) 40%, transparent)",
+              background: "color-mix(in srgb, var(--green-ink) 12%, transparent)",
+              color: "var(--green-ink)",
+            } : null),
             cursor: prepLaunching ? "wait" : "pointer",
             opacity: prepLaunching ? 0.7 : 1,
-            boxSizing: "border-box",
           }}
         >
           {prepLaunching ? "Opening…" : ready ? (<><IconMic /> Open prep kit <IconArrowR /></>) : (<><IconMic /> Generate prep kit</>)}
