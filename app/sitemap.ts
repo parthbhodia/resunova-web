@@ -3,17 +3,19 @@ import { SITE_URL } from "@/lib/brand";
 import { BLOG_LAST_MODIFIED, BLOG_POSTS } from "@/lib/atsBlogPosts";
 import { ROLE_RESUME_DATA, ROLE_DATA_LAST_UPDATED, roleResumeHref, skillsForResumeHref } from "@/lib/roleResumeData";
 import { COMPARISONS, comparisonHref } from "@/lib/competitorComparison";
-import { fetchPublicJobIndex, jobHref } from "@/lib/publicJobs";
+import { fetchSitemapJobs, jobHref } from "@/lib/publicJobs";
 import { IS_STORE_LIVE } from "@/lib/extensionContent";
 
 // Per request, so the job entries are today's postings and a build never needs
 // the API. The API response is cached for 15 minutes.
 export const dynamic = "force-dynamic";
+// A cold job list takes the API several seconds to assemble.
+export const maxDuration = 60;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Throws when the API cannot be reached. A sitemap that quietly dropped every
   // job on an outage would tell search the postings were gone.
-  const { jobs, generatedAt } = await fetchPublicJobIndex();
+  const { jobs, generatedAt } = await fetchSitemapJobs();
   const jobsGeneratedAt = generatedAt ? new Date(generatedAt) : new Date();
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -66,9 +68,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const jobPages: MetadataRoute.Sitemap = jobs.map((job) => ({
     url: `${SITE_URL}${jobHref(job.id)}/`,
+    // Address and date only: with thousands of jobs the file has to stay small,
+    // and Google ignores changefreq and priority.
     lastModified: job.postedAt ? new Date(job.postedAt) : jobsGeneratedAt,
-    changeFrequency: "daily" as const,
-    priority: 0.7,
   }));
 
   return [...staticPages, ...blogPages, ...roleExamplePages, ...skillsPages, ...comparePages, ...jobPages];

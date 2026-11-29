@@ -53,6 +53,25 @@ describe("ExtractionProgressWidget", () => {
     expect(screen.getByText(/12,000 older pending/)).toBeInTheDocument();
   });
 
+  it("counts only the claim window when the API sends window counts", () => {
+    render(
+      <ExtractionProgressWidget
+        jobs={jobsFixture({
+          extracted: 129263,
+          pending_extraction: 236,
+          extract_window_days: 10,
+          window_extracted: 52138,
+          window_waiting: 0,
+          window_unextractable: 236,
+        })}
+      />,
+    );
+    expect(screen.getByText(/10-day claim window/)).toBeInTheDocument();
+    expect(screen.getByText(/52,138 extracted · 0 pending/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByText(/236 in the window cannot be extracted/)).toBeInTheDocument();
+  });
+
   it("shows live extractor count from claim leases", () => {
     render(
       <ExtractionProgressWidget
