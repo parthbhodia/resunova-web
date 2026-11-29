@@ -166,6 +166,15 @@ Supabase session; the other four authenticate inside the handler against `extens
 because the extension presents a non-Supabase token that the central gate would reject. Both
 tables are service-role only, RLS on, with no browser grants (migration 053).
 
+## Public job page
+
+### `GET /api/seo/jobs/{posting_id}/similar`
+
+Public. `{ jobs: [{ id, title, company, companySlug, companyDomain, location, workModel, employmentType }] }`,
+at most five, closest first, one per employer, never the posting's own employer. No score on purpose.
+An empty list (no stored vector) or any error means the page uses its title-word list (`lib/similarJobs.ts`).
+`400` for an id that is not a UUID, `502`/`503` when the database read fails.
+
 ## Types to keep in sync
 
 When the API changes these fields, update:
