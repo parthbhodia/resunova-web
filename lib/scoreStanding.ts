@@ -56,9 +56,17 @@ export function standingFrom(raw: unknown): ScoreStanding | null {
   return { percentile, sampleSize, median };
 }
 
-/** `GET /api/score-standing?score=NN`. Resolves null when there is nothing to say. */
-export async function fetchScoreStanding(score: number, signal?: AbortSignal): Promise<ScoreStanding | null> {
-  const res = await apiFetch(`/api/score-standing?score=${Math.round(score)}`, { signal });
+/**
+ * `GET /api/score-standing?score=NN&method=...`. Resolves null when there is
+ * nothing to say.
+ *
+ * `method` is how the score was produced. The population is scores counted
+ * from the text, so the API answers only a score counted the same way; a
+ * model's number ranked against them would be a percentile of nothing.
+ */
+export async function fetchScoreStanding(score: number, method: string, signal?: AbortSignal): Promise<ScoreStanding | null> {
+  const query = `score=${Math.round(score)}&method=${encodeURIComponent(method)}`;
+  const res = await apiFetch(`/api/score-standing?${query}`, { signal });
   if (!res.ok) throw new Error(`score-standing failed (${res.status})`);
   const body = (await res.json()) as { standing?: unknown };
   return standingFrom(body?.standing);

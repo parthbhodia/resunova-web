@@ -15,8 +15,11 @@
 export type ScoreProgressEntry = {
   score: number;
   createdAt: string;
-  /** 'estimate' = deterministic save-edits projection; 'llm'/null = measured. */
+  /** 'estimate' = deterministic save-edits projection; anything else = measured. */
   scoreSource?: string | null;
+  /** How the score was produced ('checks_v1' = counted from the text; absent
+   *  = a model's reading, from before scores were counted). */
+  scoreMethod?: string | null;
 };
 
 export type ScoreProgress = {
@@ -32,7 +35,7 @@ export type ScoreProgress = {
  * Movement between a user's first and latest **measured** score, or `null`
  * when there is nothing honest to say.
  *
- * Three rules, each of which is a claim about honesty rather than formatting:
+ * Four rules, each of which is a claim about honesty rather than formatting:
  *
  * 1. **Estimates are excluded.** `scoreSource === 'estimate'` is the
  *    deterministic projection shown while edits are pending, not a score the
@@ -44,6 +47,12 @@ export type ScoreProgress = {
  * 3. **A regression is returned, not suppressed.** If the score went down the
  *    user is entitled to know; the renderer's job is to say so without
  *    scolding, not to hide it.
+ * 4. **Only scores produced the same way are compared.** A scan from before
+ *    scores were counted carries a model's reading, which ran about 8 points
+ *    under the counted score on the same résumés. "Up 14" across that line
+ *    would be the change of method, not the person's work. The arc is drawn
+ *    over the scans scored the way the latest one was, and starts again from
+ *    the first of those.
  *
  * Order-independent: entries are sorted by date rather than trusting the
  * caller's ordering (`azHistory` is newest-first, but that is the store's
@@ -52,19 +61,21 @@ export type ScoreProgress = {
 export function computeScoreProgress(entries: readonly ScoreProgressEntry[]): ScoreProgress | null {
   const measured = entries
     .filter((e) => e.scoreSource !== "estimate" && Number.isFinite(e.score))
-    .map((e) => ({ score: e.score, createdAt: e.createdAt, at: Date.parse(e.createdAt) }))
+    .map((e) => ({ score: e.score, createdAt: e.createdAt, at: Date.parse(e.createdAt), method: e.scoreMethod || null }))
     .filter((e) => Number.isFinite(e.at));
 
   if (measured.length < 2) return null;
 
   measured.sort((a, b) => a.at - b.at);
-  const first = measured[0];
   const latest = measured[measured.length - 1];
+  const comparable = measured.filter((e) => e.method === latest.method);
+  if (comparable.length < 2) return null;
+  const first = comparable[0];
 
   return {
     delta: Math.round(latest.score - first.score),
     firstAt: first.createdAt,
-    runs: measured.length,
+    runs: comparable.length,
   };
 }
 

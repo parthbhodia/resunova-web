@@ -86,7 +86,7 @@ export function AnalyzeSidebarPinned({
           {formatScoreProgress(progress)}
         </div>
       ) : (
-        <ScoreStandingLine score={result.overallScore} />
+        <ScoreStandingLine score={result.overallScore} method={result.scoreMethod} />
       )}
       {onEditResume && (
         <button

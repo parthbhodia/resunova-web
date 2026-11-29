@@ -19,7 +19,12 @@ import {
 } from "@/lib/analysisCategoryMatch";
 import { patchAppliedEditsIntoResume } from "@/lib/analyzeRescore";
 import { hiddenBulletTextsFromStructured } from "@/components/AnalyzeLiveResumeBody";
-import { estimateScoreAfterFixes } from "@/lib/analyzeScoreEstimate";
+import { estimateScoreAfterFixes, type ScoreEstimate } from "@/lib/analyzeScoreEstimate";
+import {
+  COUNTED_SCORE_SOURCE, categoryHasFailingCheck, checksForCategory, isCountedResult, withCountedScore,
+} from "@/lib/countedScore";
+import { countedScoreOrNull, useCountedScoreForEdits } from "@/hooks/useCountedScoreForEdits";
+import CategoryChecks from "./analyze/CategoryChecks";
 import { resumeFileClientError } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 import { isMissingLinkedInFlag, resumeShowsLinkedInProfile } from "@/lib/resumeLinkedIn";
@@ -165,6 +170,10 @@ export default function AnalyzeResume() {
   const clearEditsStore = useResumeAnalyzeStore((s) => s.clearEdits);
   const migrateEdits = useResumeAnalyzeStore((s) => s.migrateEdits);
   const summaryOverride = useResumeAnalyzeStore((s) => s.summaryOverride);
+  const hiddenPaths = useResumeAnalyzeStore((s) => s.hiddenPaths);
+  const storeExtractedText = useResumeAnalyzeStore((s) => s.extractedText);
+  const storeStructuredResume = useResumeAnalyzeStore((s) => s.structuredResume);
+  const storeAnalysisBullets = useResumeAnalyzeStore((s) => s.analysisBullets);
   const setSummaryOverride = useResumeAnalyzeStore((s) => s.setSummaryOverride);
   const clearSummaryOverride = useResumeAnalyzeStore((s) => s.clearSummaryOverride);
 
@@ -226,6 +235,7 @@ export default function AnalyzeResume() {
       version:   res.analysisVersion,
       rootId:    res.analysisRootId ?? null,
       scoreSource: res.analysisScoreSource ?? null,
+      scoreMethod: res.scoreMethod ?? null,
       result:    res,
     };
     // Optimistic update — show instantly
@@ -251,85 +261,6 @@ export default function AnalyzeResume() {
       }
     } catch { /* DB save failed — localStorage copy is still intact */ }
   }, [userId, azHistory]);
-
-  // ── Update score: re-run the analysis with applied fixes baked in ──────────
-  // Patches the applied bullet rewrites + summary override into the extracted
-  // text AND the structured résumé, re-runs the comprehensive analysis, and
-  // persists the result as a NEW analysis row. That row becomes the latest, so
-  // the Jobs feed / Boost immediately rank against the fixed résumé, and
-  // reopening from the Resume Hub restores the fixed version with fresh scores.
-  const [rescoring, setRescoring] = useState(false);
-  const handleRescore = useCallback(async () => {
-    if (rescoring) return;
-    const st = useResumeAnalyzeStore.getState();
-    // The analysis being rescored is the current head; chain the verified
-    // re-score as its child version (skip a not-yet-persisted local draft).
-    const parentAnalysisId = activeEditDraftId && !activeEditDraftId.startsWith("local_")
-      ? activeEditDraftId
-      : undefined;
-    const patch = patchAppliedEditsIntoResume({
-      extractedText: st.extractedText,
-      structuredResume: st.structuredResume,
-      analysisBullets: st.analysisBullets,
-      lineOverrides: st.lineOverrides,
-      summaryOverride: st.summaryOverride,
-      hiddenBulletTexts: hiddenBulletTextsFromStructured(st.structuredResume, st.hiddenPaths),
-    });
-    if (patch.appliedCount === 0) {
-      setFeedbackToast("Apply at least one fix to the preview first, then update the score.");
-      return;
-    }
-    setRescoring(true);
-    setError(null);
-    try {
-      const supabase = getSupabaseClient();
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) {
-        setFeedbackToast("Sign in to update your score — the rescored report is saved to your history.");
-        return;
-      }
-      const resp = await apiFetch("/api/analyze-rescore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          resume_text: patch.patchedText,
-          structured_resume: patch.patchedStructured ?? undefined,
-          parent_analysis_id: parentAnalysisId,
-        }),
-      });
-      const json = await resp.json();
-      if (!resp.ok) {
-        const refusal = refusalFrom(resp.status, json);
-        if (refusal?.remedy === "sign_in") {
-          setFeedbackToast("Sign in to update your score. The rescored report is saved to your history.");
-          openSignIn({ ask: "rescore" });
-          return;
-        }
-        if (refusal) {
-          setFeedbackToast("Daily scan limit reached. Updating the score counts as a scan, so try again tomorrow.");
-          openUpgrade(json);
-          return;
-        }
-        throw new Error(json?.error || "Rescore failed");
-      }
-      const res = mergeAnalyzeApiJson(json as Record<string, unknown>) as unknown as AnalysisResult;
-      const resWithMeta: AnalysisResult = { ...res, libraryFolder: null };
-      const draftId = `local_${Date.now()}`;
-      setExpandedBullets({});
-      setSelectedBulletIndex(null);
-      setHistoryRestoreActive(false);
-      setActiveEditDraftId(draftId);
-      setResult(resWithMeta);
-      if (res.scanLimitStatus) setScansRemaining(res.scanLimitStatus.remaining);
-      setFeedbackToast("Score updated — your fixes are saved and future job matching uses the fixed résumé.");
-      const candidateName = res.resumeHeader?.[0]?.trim() || res.structuredResume?.full_name?.trim();
-      void persistResult(candidateName || "Updated résumé", resWithMeta, draftId);
-    } catch (e: unknown) {
-      setError(toUserFriendlyErrorMessage(e instanceof Error ? e.message : "Unknown error"));
-    } finally {
-      setRescoring(false);
-    }
-  }, [rescoring, persistResult, activeEditDraftId, azHistory]);
 
   // Restore a stashed anonymous scan if one exists.
   //
@@ -876,9 +807,36 @@ export default function AnalyzeResume() {
     return { jdKeywords: kw };
   }, [result]);
 
-  // Instant deterministic score estimate as fixes are applied — the real,
-  // persisted number still comes from the "Update score" LLM pass.
-  const scoreEstimate = useMemo(
+  // The résumé text with the applied fixes in it: what a save would store.
+  // Null while nothing is applied.
+  const editedText = useMemo(() => {
+    if (!result) return null;
+    const patch = patchAppliedEditsIntoResume({
+      extractedText: storeExtractedText,
+      structuredResume: storeStructuredResume,
+      analysisBullets: storeAnalysisBullets,
+      lineOverrides: previewLineOverrides,
+      summaryOverride,
+      hiddenBulletTexts: hiddenBulletTextsFromStructured(storeStructuredResume, hiddenPaths),
+    });
+    return patch.appliedCount > 0 ? patch.patchedText : null;
+  }, [result, storeExtractedText, storeStructuredResume, storeAnalysisBullets, previewLineOverrides, summaryOverride, hiddenPaths]);
+
+  // The score is counted from the text (lib/countedScore.ts), so the score of
+  // the edited text can be asked for as fixes are applied. It is exact, it
+  // uses no scan, and it is the number a save stores. A scan from before
+  // scores were counted has both of its texts counted, so the two numbers on
+  // the chip are always the same kind of number.
+  const liveScore = useCountedScoreForEdits({
+    baseText: storeExtractedText,
+    editedText,
+    knownBaseScore: result && isCountedResult(result) ? result.overallScore : null,
+  });
+
+  // What the chip shows. The exact counted pair when the recount answered; the
+  // web's own projection (marked as an estimate) only when it could not be
+  // reached, so an older API or a dropped connection still shows something.
+  const fallbackEstimate = useMemo(
     () =>
       result
         ? estimateScoreAfterFixes({
@@ -891,6 +849,19 @@ export default function AnalyzeResume() {
         : null,
     [result, previewLineOverrides, categoryAssignmentOpts],
   );
+  const scoreEstimate = useMemo<ScoreEstimate | null>(() => {
+    if (liveScore.status === "ready") {
+      return {
+        current: liveScore.before,
+        projected: liveScore.after,
+        resolvedCount: Object.keys(previewLineOverrides).length,
+        exact: true,
+        pending: liveScore.pending,
+      };
+    }
+    if (liveScore.status === "unavailable") return fallbackEstimate;
+    return null;
+  }, [liveScore, fallbackEstimate, previewLineOverrides]);
 
   // ── Edit at the moment of score (M2) ───────────────────────────────────────
   // The edit affordances (inline preview edits + fix cards) predate this button;
@@ -908,7 +879,7 @@ export default function AnalyzeResume() {
     setImprovementPlanVisible(true);
     if ((result.bulletAnalysis?.length ?? 0) > 0) setSelectedBulletIndex(0);
     setFeedbackToast(
-      "Click any line in your résumé preview to edit it — the score estimate updates as you fix things, and Save keeps the edits in your history.",
+      "Click any line in your résumé preview to edit it — the score updates as you fix things, and Save keeps the edits in your history.",
     );
   }, [result, userId, activeEditDraftId, openSignIn]);
 
@@ -1121,6 +1092,9 @@ export default function AnalyzeResume() {
       categoryAssignmentOpts,
     );
     if (bullets.length > 0) return true;
+    // A failing check is something to do, with or without a flagged bullet:
+    // "No phone number was found" has no bullet to point at.
+    if (categoryHasFailingCheck(result, key)) return true;
     const related = result.topIssues.filter(
       (issue) => isLlmTopIssue(issue) && issueCategoryOf(issue) === key,
     );
@@ -1256,6 +1230,11 @@ export default function AnalyzeResume() {
   const activeCategoryNeedsExplanation =
     typeof activeCategoryScore === "number"
     && activeCategoryScore < SCORE_NEEDS_EXPLANATION;
+  // The checks behind this category's score, when the score was counted.
+  const activeCategoryChecks = useMemo(
+    () => (activeCategory && result ? checksForCategory(result, activeCategory) : []),
+    [activeCategory, result],
+  );
 
   const patchBulletRewrite = useCallback((index: number, value: string | null) => {
     patchRewrite(index, value);
@@ -1401,10 +1380,11 @@ export default function AnalyzeResume() {
       return;
     }
 
-    // Bake the applied edits into an immutable version snapshot. No LLM call —
-    // the score is the deterministic estimate the preview already shows. The
-    // parent row is never mutated (resume_analyses has no UPDATE policy), so
-    // every save is an append-only child version, git-commit style.
+    // Bake the applied edits into an immutable version snapshot. No LLM call:
+    // the score is counted from the saved text itself, so it is the same
+    // number the chip shows and the same number a scan of this text would
+    // give. The parent row is never mutated (resume_analyses has no UPDATE
+    // policy), so every save is an append-only child version, git-commit style.
     setSavingVersion(true);
     try {
       const st = useResumeAnalyzeStore.getState();
@@ -1420,17 +1400,27 @@ export default function AnalyzeResume() {
         setEditDraftStatus("Make an edit in the preview first, then save a version.");
         return;
       }
-      const versionResult: AnalysisResult = {
+      const edited: AnalysisResult = {
         ...result,
         extractedText: patch.patchedText,
         ...(patch.patchedStructured ? { structuredResume: patch.patchedStructured } : {}),
-        ...(typeof scoreEstimate?.projected === "number"
-          ? { overallScore: scoreEstimate.projected }
-          : {}),
       };
+      // Counted from exactly the text being saved. If the recount cannot be
+      // reached the save still goes through with the web's projection, marked
+      // as an estimate, as it always was.
+      const counted = await countedScoreOrNull(patch.patchedText);
+      const versionResult: AnalysisResult = counted
+        ? withCountedScore(edited, counted)
+        : {
+            ...edited,
+            ...(typeof fallbackEstimate?.projected === "number"
+              ? { overallScore: fallbackEstimate.projected }
+              : {}),
+          };
       const created = await createAnalysisVersion(
         { id: parent.id, version: parent.version, rootId: parent.rootId, label: parent.label },
         versionResult,
+        { scoreSource: counted ? COUNTED_SCORE_SOURCE : "estimate" },
       );
       if (!created) {
         setEditDraftStatus("Saved preview edits in this browser.");
@@ -1463,7 +1453,7 @@ export default function AnalyzeResume() {
     } finally {
       setSavingVersion(false);
     }
-  }, [activeEditDraftId, result, userId, azHistory, scoreEstimate, persistEdits, clearEditsStore, migrateEdits, setAzHistory]);
+  }, [activeEditDraftId, result, userId, azHistory, fallbackEstimate, persistEdits, clearEditsStore, migrateEdits, setAzHistory]);
 
   const clearLocalPreviewDraft = useCallback(() => {
     if (!activeEditDraftId || !result) return;
@@ -2324,8 +2314,6 @@ export default function AnalyzeResume() {
               presentationOnly
               restoredResumeNoPdfHint={historyRestoreActive}
               categoryAssignmentOpts={categoryAssignmentOpts}
-              onRescore={handleRescore}
-              rescoring={rescoring}
               scoreEstimate={scoreEstimate}
             />
             </div>
@@ -2429,7 +2417,31 @@ export default function AnalyzeResume() {
                     ? "Recruiters skim the summary first. Aim for 25-75 words leading with role + years + domain, with specifics instead of filler. Apply the rewrite below or edit it, and it updates the preview and PDF."
                     : CATEGORY_DESCRIPTIONS[activeCategory] ?? ""}
                 </p>
-                {activeCategoryNeedsExplanation && (
+                {activeCategoryChecks.length > 0 ? (
+                  // The score was counted: show the checks themselves, passing
+                  // ones included, at every score. This is what a fix flips.
+                  <div
+                    data-testid="category-checks"
+                    style={{
+                      marginTop: 12,
+                      padding: "12px 14px",
+                      borderRadius: 8,
+                      background: "var(--surface2)",
+                    }}
+                  >
+                    <div style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      textTransform: "uppercase",
+                      letterSpacing: 0.45,
+                      color: "var(--muted)",
+                      marginBottom: 10,
+                    }}>
+                      What was counted
+                    </div>
+                    <CategoryChecks checks={activeCategoryChecks} />
+                  </div>
+                ) : activeCategoryNeedsExplanation && (
                   <div style={{
                     marginTop: 12,
                     padding: "10px 12px",

@@ -131,12 +131,53 @@ interface Props {
   /** Bullet-level structural ops (drag-reorder / add / delete) — pass-through
    *  to AnalyzeLiveResumeBody; parent owns the structured doc mutation. */
   onBulletOp?: (op: StructuredBulletOp) => void;
-  /** Re-run the analysis with applied fixes baked in; persists a new analysis row. */
-  onRescore?: () => void;
-  /** True while the rescore round-trip is in flight. */
-  rescoring?: boolean;
-  /** Deterministic projected score from applied fixes (null = nothing to show). */
+  /** The score before and after the applied fixes (null = nothing to show).
+   *  `exact` when both were counted from the text; otherwise an estimate. */
   scoreEstimate?: ScoreEstimate | null;
+}
+
+/**
+ * The score before and after the applied fixes.
+ *
+ * `exact`: both numbers were counted from the résumé text by the API, so the
+ * second one is what a save stores. There is no "update" step to run: the
+ * count is the score. Without `exact` the pair is the web's own projection,
+ * shown only when the count could not be reached, and labelled as one.
+ */
+export function ScoreChangeChip({ estimate }: { estimate: ScoreEstimate }) {
+  const exact = estimate.exact === true;
+  const moved = estimate.projected - estimate.current;
+  const title = exact
+    ? "Counted from your résumé with these edits in it. This is the score saved with your edits; it uses no scan."
+    : "An estimate from your applied fixes. The exact score could not be counted just now.";
+  return (
+    <span
+      data-testid="score-change-chip"
+      data-exact={exact ? "true" : "false"}
+      aria-live="polite"
+      title={title}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        fontSize: 11,
+        fontWeight: 700,
+        padding: "6px 10px",
+        borderRadius: 8,
+        border: exact ? "1px solid var(--border-h)" : "1px dashed var(--border-h)",
+        background: exact ? "var(--surface3)" : "transparent",
+        color: moved > 0 ? "var(--green-ink, #047857)" : moved < 0 ? "var(--amber-ink, #b45309)" : "var(--text)",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        opacity: estimate.pending ? 0.6 : 1,
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {exact
+        ? `Score ${estimate.current} → ${estimate.projected}`
+        : `Est. ${estimate.current} → ~${estimate.projected}`}
+    </span>
+  );
 }
 
 function scoreColor(score: number): string {
@@ -501,8 +542,6 @@ export default function AnnotatedResumePanel({
   hiddenPaths,
   onToggleBulletHidden,
   onBulletOp,
-  onRescore,
-  rescoring = false,
   scoreEstimate = null,
 }: Props) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -1303,50 +1342,7 @@ export default function AnnotatedResumePanel({
                   {exportingResume ? "Exporting…" : "Export DOCX"}
                 </button>
               ) : null}
-              {scoreEstimate ? (
-                <span
-                  title="Deterministic estimate from your applied fixes. Real scoring needs the full analysis: click Update score to run it and save."
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: "6px 10px",
-                    borderRadius: 8,
-                    border: "1px dashed rgba(52,211,153,0.45)",
-                    background: "transparent",
-                    color: "var(--green-ink, #047857)",
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                  }}
-                >
-                  Est. {scoreEstimate.current} → ~{scoreEstimate.projected}
-                </span>
-              ) : null}
-              {onRescore && (resolvedBulletIndices.size > 0 || (summaryOverride ?? "").trim()) ? (
-                <button
-                  type="button"
-                  disabled={rescoring}
-                  onClick={onRescore}
-                  title="Re-run the analysis with your applied fixes baked in. Updates your score, saves a new report to your history, and future job matching uses the fixed résumé. Counts as one scan."
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: "6px 12px",
-                    borderRadius: 8,
-                    border: "1px solid rgba(52,211,153,0.5)",
-                    background: "rgba(52,211,153,0.12)",
-                    color: "var(--green-ink, #047857)",
-                    cursor: rescoring ? "wait" : "pointer",
-                    fontFamily: "inherit",
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {rescoring ? "Rescoring…" : "Update score"}
-                </button>
-              ) : null}
+              {scoreEstimate ? <ScoreChangeChip estimate={scoreEstimate} /> : null}
             </div>
           ) : null}
           </div>
