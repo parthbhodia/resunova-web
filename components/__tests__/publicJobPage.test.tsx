@@ -76,6 +76,21 @@ describe("public job page: an open posting", () => {
     expect(ld).not.toHaveProperty("validThrough");
   });
 
+  it("states the employment type and country in the values Google accepts", async () => {
+    fetchPublicJob.mockResolvedValue(job({ employmentType: "internship", location: "Austin, TX" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.employmentType).toBe("INTERN");
+    expect(ld.jobLocation.address.addressCountry).toBe("US");
+  });
+
+  it("names no country when the location does not say one", async () => {
+    fetchPublicJob.mockResolvedValue(job({ location: "Giza" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.jobLocation.address).toEqual({ "@type": "PostalAddress", addressLocality: "Giza" });
+  });
+
   it("is offered to search, with its own canonical address", async () => {
     fetchPublicJob.mockResolvedValue(job());
     const meta = await generateMetadata(params());
