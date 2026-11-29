@@ -44,6 +44,10 @@ const US_PATTERNS = [
   /^(New York|New York City|New York, N\.Y\.|San Francisco|Los Angeles)$/,
 ];
 
+// Found in live postings: TN is also Tunisia, and "Vancouver, BC OR Bay Area, CA"
+// names two countries.
+const NOT_ONLY_US = /\b(Tunisie|Tunisia)\b| OR /;
+
 /** "US" only when every place named in the location reads as American. */
 export function schemaCountry(location: string): "US" | undefined {
   const places = location
@@ -52,6 +56,8 @@ export function schemaCountry(location: string): "US" | undefined {
     .map((p) => p.replace(/(\s*\|\s*-?\d+\.\d+){2}\s*$/, "").trim())
     .filter(Boolean);
   // "Spain (Remote), UK (Remote), USA (Remote)" lists several countries.
-  if (!places.length || places.some((p) => p.split("(Remote)").length > 2)) return undefined;
+  if (!places.length || places.some((p) => NOT_ONLY_US.test(p) || p.split("(Remote)").length > 2)) {
+    return undefined;
+  }
   return places.every((p) => US_PATTERNS.some((re) => re.test(p))) ? "US" : undefined;
 }

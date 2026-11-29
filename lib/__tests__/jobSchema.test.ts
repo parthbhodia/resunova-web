@@ -51,6 +51,8 @@ describe("schemaCountry", () => {
     "Remote, Serbia",
     "Madrid, MD, Spain",
     "Simcoe, ON",
+    "Tunisie, TN",
+    "Vancouver, BC OR Bay Area, CA",
     "(CAN) ON BRANTFORD 03005 WM SUPERCENTER",
     "Bengaluru, IN",
     "Berlin, DE",
