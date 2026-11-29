@@ -14,6 +14,7 @@ import {
   PublicJobsUnavailableError,
   fetchPublicJob,
   fetchPublicJobIndex,
+  fetchSitemapJobs,
   isIndexablePosting,
   jobHref,
   type PublicJob,
@@ -333,3 +334,28 @@ describe("jobHref", () => {
     expect(jobHref("a b")).toBe("/jobs/a%20b");
   });
 });
+
+describe("fetchSitemapJobs", () => {
+  it("returns the id and date of each posting from the light list", async () => {
+    fetchMock.mockReturnValue(
+      respond(200, { jobs: [{ id: ID, postedAt: "2026-11-20T00:00:00+00:00" }, { id: "not an id" }], generatedAt: "2026-11-24T10:00:00+00:00" }),
+    );
+    expect(await fetchSitemapJobs()).toEqual({
+      jobs: [{ id: ID, postedAt: "2026-11-20T00:00:00+00:00" }],
+      generatedAt: "2026-11-24T10:00:00+00:00",
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/api/seo/job-urls?max_age_days=90&max_urls=20000`);
+  });
+
+  it("uses the older list while the API does not have the new route", async () => {
+    fetchMock.mockReturnValueOnce(respond(404, "Not Found")).mockReturnValueOnce(respond(200, { jobs: [] }));
+    expect((await fetchSitemapJobs()).jobs).toEqual([]);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/seo/jobs?");
+  });
+
+  it("throws on any other failure, so jobs are not silently dropped", async () => {
+    fetchMock.mockReturnValue(respond(502, { jobs: [] }));
+    await expect(fetchSitemapJobs()).rejects.toBeInstanceOf(PublicJobsUnavailableError);
+  });
+});
+

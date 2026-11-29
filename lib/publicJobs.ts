@@ -98,13 +98,13 @@ function apiBase(): string {
   return "http://localhost:8765";
 }
 
-async function getFromApi(path: string, revalidate: number): Promise<Response> {
+async function getFromApi(path: string, revalidate: number, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
   const url = `${apiBase()}${path}`;
   try {
     return await fetch(url, {
       headers: { accept: "application/json" },
       next: { revalidate },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -242,3 +242,35 @@ export const fetchPublicJobIndex = cache(async (): Promise<PublicJobIndex> => {
   const generatedAt = strOrNull((body as Record<string, unknown>).generatedAt);
   return { jobs, generatedAt };
 });
+
+export type SitemapJobs = { jobs: { id: string; postedAt: string | null }[]; generatedAt: string | null };
+
+/**
+ * The API reads this list from the database 1,000 rows at a time: 10.7 s for
+ * 20,000 when timed from a developer machine. Only the sitemap waits for it.
+ */
+export const SITEMAP_TIMEOUT_MS = 30_000;
+
+/**
+ * Postings for the sitemap. Separate from the index above because that one
+ * carries full descriptions, which keeps it to about 1,000 postings.
+ */
+export async function fetchSitemapJobs(): Promise<SitemapJobs> {
+  const path = "/api/seo/job-urls?max_age_days=90&max_urls=20000";
+  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS, SITEMAP_TIMEOUT_MS);
+  // An API that has not deployed this route yet. Any other failure throws.
+  if (res.status === 404) return fetchPublicJobIndex();
+  if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
+
+  const body = await readJson(res, path);
+  const rows = body && typeof body === "object" ? (body as Record<string, unknown>).jobs : undefined;
+  if (!Array.isArray(rows)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
+
+  const jobs = rows.flatMap((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const id = str(r.id);
+    return isPostingId(id) ? [{ id, postedAt: strOrNull(r.postedAt) }] : [];
+  });
+  return { jobs, generatedAt: strOrNull((body as Record<string, unknown>).generatedAt) };
+}
+
