@@ -155,6 +155,11 @@ describe("level words alone never make two roles similar", () => {
     expect(pickSimilarJobs(current, [plain, senior]).map((j) => j.id)).toEqual(["senior", "plain"]);
   });
 
+  it("ranks a shared role word above a shared level", () => {
+    const pool = [role("level", "Senior Platform Engineer"), role("domain", "AI Research Engineer")];
+    expect(pickSimilarJobs(current, pool).map((j) => j.id)).toEqual(["domain", "level"]);
+  });
+
   it.each([
     ["Director, Finance", "Director, Marketing"],
     ["Vice President, Sales", "Vice President, Engineering"],

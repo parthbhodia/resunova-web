@@ -98,9 +98,12 @@ function splitTitle(title: string): { role: Set<string>; level: Set<string> } {
   return { role, level };
 }
 
-function intersects(a: Set<string>, b: Set<string>): boolean {
-  for (const t of a) if (b.has(t)) return true;
-  return false;
+/** Shared words over the smaller set, 0..1. */
+function overlapRatio(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const t of a) if (b.has(t)) shared += 1;
+  return shared / Math.min(a.size, b.size);
 }
 
 /**
@@ -111,12 +114,7 @@ function intersects(a: Set<string>, b: Set<string>): boolean {
  * should score 1, which dividing by the union would punish for being shorter.
  */
 export function titleOverlap(a: string, b: string): number {
-  const ta = titleTokens(a);
-  const tb = titleTokens(b);
-  if (ta.size === 0 || tb.size === 0) return 0;
-  let shared = 0;
-  for (const t of ta) if (tb.has(t)) shared += 1;
-  return shared / Math.min(ta.size, tb.size);
+  return overlapRatio(titleTokens(a), titleTokens(b));
 }
 
 function sameish(a: string | null | undefined, b: string | null | undefined): boolean {
@@ -132,13 +130,13 @@ function identity(job: PublicJob): string {
 export function scoreSimilarity(current: PublicJob, candidate: PublicJob): number {
   const a = splitTitle(current.title);
   const b = splitTitle(candidate.title);
+  const overlap = overlapRatio(a.role, b.role);
   // Rule 1. No shared role word, no similarity, whatever the level or the
   // metadata says.
-  if (!intersects(a.role, b.role)) return 0;
-  let score = titleOverlap(current.title, candidate.title) * 4;
-  // The overlap divides by the shorter title, so "AI Engineer" ties with
-  // "Senior AI Engineer" against a senior posting. This breaks that tie.
-  if (intersects(a.level, b.level)) score += SHARED_LEVEL_BONUS;
+  if (overlap <= 0) return 0;
+  // Role words only, so a shared level counts once, in the bonus below.
+  let score = overlap * 4;
+  if (overlapRatio(a.level, b.level) > 0) score += SHARED_LEVEL_BONUS;
   if (sameish(current.industry, candidate.industry)) score += 2;
   if (sameish(current.workModel, candidate.workModel)) score += 1.5;
   if (sameish(current.employmentType, candidate.employmentType)) score += 1;
