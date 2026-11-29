@@ -1,6 +1,9 @@
 /**
  * "Similar roles" and "More roles at X" on a public job page.
  *
+ * "Similar roles" shows the API's embedding neighbours (`nearest`) when there
+ * are enough of them, and otherwise ranks the public index by title words.
+ *
  * ⚠️ THE INDEX FETCH THROWS. `fetchPublicJobIndex` raises when the API cannot
  * be reached, deliberately, so an outage is never cached as "the board is
  * empty". That is right for `/jobs/`, whose whole job is the list, and fatal
@@ -19,8 +22,8 @@ import type { CSSProperties } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import { Card, CardContent } from "@/components/ui/card";
 import { WM_LABEL, employmentTypeLabel } from "@/lib/jobFacts";
-import { fetchPublicJobIndex, jobHref, type PublicJob } from "@/lib/publicJobs";
-import { MIN_SIMILAR, pickMoreAtCompany, pickSimilarJobs, similarityReason } from "@/lib/similarJobs";
+import { fetchPublicJobIndex, jobHref, type PublicJob, type SimilarJob } from "@/lib/publicJobs";
+import { MAX_SIMILAR, MIN_SIMILAR, pickMoreAtCompany, pickSimilarJobs, similarityReason } from "@/lib/similarJobs";
 
 const CARD: CSSProperties = { padding: "22px 24px", display: "flex", flexDirection: "column", gap: 12 };
 const HEAD: CSSProperties = { fontSize: 15, fontWeight: 700, color: "var(--text)", margin: 0 };
@@ -38,7 +41,7 @@ const LABELS = {
   employmentType: (v: string) => employmentTypeLabel(v),
 };
 
-function JobRow({ job }: { job: PublicJob }) {
+function JobRow({ job }: { job: SimilarJob }) {
   const reason = similarityReason(job, LABELS);
   return (
     <Link href={`${jobHref(job.id)}/`} style={ROW}>
@@ -77,8 +80,14 @@ export async function loadSimilarPool(): Promise<PublicJob[]> {
   }
 }
 
-export default function SimilarJobsCards({ job, pool }: { job: PublicJob; pool: readonly PublicJob[] }) {
-  const similar = pickSimilarJobs(job, pool);
+export default function SimilarJobsCards({ job, pool, nearest }: {
+  job: PublicJob;
+  pool: readonly PublicJob[];
+  /** From `fetchSimilarJobs`, closest first; null or absent when there is no answer. */
+  nearest?: readonly SimilarJob[] | null;
+}) {
+  const neighbours = (nearest ?? []).filter((row) => row.id !== job.id).slice(0, MAX_SIMILAR);
+  const similar = neighbours.length >= MIN_SIMILAR ? neighbours : pickSimilarJobs(job, pool);
   const atCompany = pickMoreAtCompany(job, pool);
 
   // A heading over one link reads as a section that failed to load.

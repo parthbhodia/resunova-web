@@ -274,3 +274,48 @@ export async function fetchSitemapJobs(): Promise<SitemapJobs> {
   return { jobs, generatedAt: strOrNull((body as Record<string, unknown>).generatedAt) };
 }
 
+
+/** What one row of the "Similar roles" card needs. */
+export type SimilarJob = Pick<
+  PublicJob,
+  "id" | "title" | "company" | "companySlug" | "companyDomain" | "location" | "workModel" | "employmentType"
+>;
+
+/** The card is a side panel: it may not hold the page as long as the posting itself may. */
+export const SIMILAR_TIMEOUT_MS = 2500;
+
+/**
+ * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
+ * by their stored embeddings, closest first.
+ *
+ * Unlike the rest of this module it NEVER THROWS. The card has its own fallback
+ * (title words, lib/similarJobs.ts), so null here means "use that", whatever
+ * went wrong.
+ */
+export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  const path = `/api/seo/jobs/${encodeURIComponent(id)}/similar`;
+  try {
+    const res = await getFromApi(path, JOB_REVALIDATE_SECONDS, SIMILAR_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body = (await readJson(res, path)) as { jobs?: unknown };
+    if (!Array.isArray(body?.jobs)) return null;
+    return body.jobs
+      .map((raw): SimilarJob => {
+        const row = (raw ?? {}) as Record<string, unknown>;
+        return {
+          id: str(row.id),
+          title: str(row.title),
+          company: str(row.company),
+          companySlug: str(row.companySlug),
+          companyDomain: str(row.companyDomain),
+          location: str(row.location),
+          workModel: strOrNull(row.workModel),
+          employmentType: strOrNull(row.employmentType),
+        };
+      })
+      .filter((row) => isPostingId(row.id) && row.title !== "" && row.company !== "");
+  } catch {
+    return null;
+  }
+}
