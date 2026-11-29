@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import JsonLd from "@/components/seo/JsonLd";
+import SimilarJobsCards, { loadSimilarPool } from "@/components/seo/SimilarJobsCards";
 import { AccountAction, PublicApplyLink, ResumeCheckLink } from "@/components/seo/PublicJobActions";
 import { JobChip, JobDescriptionBlocks, JobFact } from "@/components/jobs/JobPresentation";
 import { Card, CardContent } from "@/components/ui/card";
 import { SITE_URL } from "@/lib/brand";
-import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
+import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull, validThroughFor } from "@/lib/jobFacts";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { fetchPublicJob, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
@@ -66,6 +67,7 @@ function jobPostingSchema(job: PublicJob) {
     title: job.title,
     description: job.description,
     datePosted: job.postedAt,
+    validThrough: validThroughFor(job.postedAt),
     directApply: false,
     employmentType: job.employmentType?.replace(/[^a-z0-9]+/gi, "_").toUpperCase() || undefined,
     hiringOrganization: { "@type": "Organization", name: job.company, sameAs: domain },
@@ -137,6 +139,8 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
   const inApp = `/?view=jobs&job=${encodeURIComponent(job.id)}`;
   const applyJob = { id: job.id, company: job.company, url: job.url, jd: job.description };
   const requirements = job.totalRequirements ?? 0;
+  // Never throws: an unavailable index yields an empty pool and no card.
+  const similarPool = await loadSimilarPool();
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
@@ -239,6 +243,17 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
               Sign in to view contacts
             </AccountAction>
           </RailCard>
+
+          {/*
+            A visitor arriving from search has two exits, and both leave the
+            site: apply on the company's page, or sign up. This is a third that
+            stays. It also interlinks pages that are otherwise near-orphans in
+            the sitemap, which is arguably the larger win.
+
+            Renders nothing when the index is unavailable or too few postings
+            are near this one. It must never be able to fail the page.
+          */}
+          <SimilarJobsCards job={job} pool={similarPool} />
         </aside>
       </div>
     </div>

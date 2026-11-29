@@ -282,11 +282,11 @@ describe("fetchPublicJobIndex", () => {
     expect(index.generatedAt).toBe("2026-11-24T10:00:00+00:00");
   });
 
-  it("asks for the same window the snapshot used, with a revalidate window", async () => {
+  it("asks for the API's own max window and cap, with a revalidate window", async () => {
     fetchMock.mockReturnValue(respond(200, { jobs: [] }));
     await fetchPublicJobIndex();
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${BASE}/api/seo/jobs?max_age_days=30&max_postings=1000`);
+    expect(url).toBe(`${BASE}/api/seo/jobs?max_age_days=90&max_postings=5000`);
     expect(init.next).toEqual({ revalidate: INDEX_REVALIDATE_SECONDS });
   });
 

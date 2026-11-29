@@ -10,7 +10,18 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export type FeedbackToastVariant = "info" | "success" | "warning" | "error";
+/**
+ * ⚠️ `announcement` EXISTS BECAUSE `info` DRAWS AN ⓘ, which says "system
+ * message". That is right for "Sign in required" and wrong for product news:
+ * the same glyph for both means the one worth reading looks like the one people
+ * learned to dismiss. It is otherwise identical to `info` — same tint, same
+ * layout, a bell instead of the circle.
+ *
+ * The referral toasts still pass `info` and have the same complaint. Left
+ * alone deliberately: that is a different surface and nobody has looked at a
+ * comp of it.
+ */
+export type FeedbackToastVariant = "info" | "announcement" | "success" | "warning" | "error";
 
 /** Heuristic title/variant for free-form string toasts (Analyze / Tailor). */
 export function feedbackToastMeta(msg: string): {
@@ -63,6 +74,20 @@ const VARIANT_STYLES: Record<
         <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.75" />
         <path d="M12 11v5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         <circle cx="12" cy="8" r="1" fill="currentColor" />
+      </svg>
+    ),
+  },
+  announcement: {
+    iconWrap: "bg-primary/10 text-primary",
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M18 16v-5a6 6 0 1 0-12 0v5l-1.5 2.5h15L18 16Z"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinejoin="round"
+        />
+        <path d="M10 20.5a2 2 0 0 0 4 0" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
       </svg>
     ),
   },
@@ -161,7 +186,19 @@ export function FeedbackToastCard({
                   type="button"
                   onClick={onDismiss}
                   aria-label="Dismiss"
-                  className="md-state-layer -mr-1 -mt-1 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                  /*
+                    ⚠️ size-[44px], NOT size-11. This app sets `html, body
+                    { font-size: 14px }`, so every Tailwind rem utility renders
+                    12.5% smaller than Tailwind intends: size-11 is 38.5px and
+                    the size-8 this replaces was 28px, not the 32 it looks like.
+                    A hit-area floor has to be written in px or it is not the
+                    number you think it is.
+
+                    The negative margins are recomputed so the GLYPH DOES NOT
+                    MOVE: it sat 10.5px inside the padding edge (28/2 − 3.5) and
+                    now sits 10px (44/2 − 12). Bigger target, same position.
+                  */
+                  className="md-state-layer -mr-[12px] -mt-[12px] flex size-[44px] shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />

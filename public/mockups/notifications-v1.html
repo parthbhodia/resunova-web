@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notifications</title>
+<style>
+  .t-light{
+    --bg:#f7f9fc;--surface:#ffffff;--surface2:#eef3f8;
+    --border:rgba(15,23,42,0.14);
+    --text:#0f172a;--muted:#475569;--dim:#64748b;
+    --accent:#0969da;--accent-bg:rgba(9,105,218,0.11);--accent-ink:#0559c7;
+    --on-fill:#ffffff;--red-ink:#991b1b;
+    --amber-bg:rgba(180,83,9,0.12);--amber-ink:#92400e;
+    --green-bg:rgba(5,150,105,0.12);--green-ink:#047857;
+    --elev4:0 8px 28px rgba(15,23,42,.14);
+  }
+  .t-dark{
+    --bg:#0d1117;--surface:#161b22;--surface2:#1e2329;
+    --border:rgba(230,237,243,0.12);
+    --text:#f0f6fc;--muted:rgba(240,246,252,0.74);--dim:rgba(240,246,252,0.54);
+    --accent:#58a6ff;--accent-bg:rgba(88,166,255,0.15);--accent-ink:#58a6ff;
+    --on-fill:#0d1117;--red-ink:#fca5a5;
+    --amber-bg:rgba(245,158,11,0.16);--amber-ink:#fbbf24;
+    --green-bg:rgba(52,211,153,0.16);--green-ink:#6ee7b7;
+    --elev4:0 8px 28px rgba(0,0,0,.6);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px 28px 72px;background:#e8ecf2;color:#0f172a;
+       font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:#475569;margin:0 0 26px;max-width:76ch;font-size:13px;line-height:1.6}
+  .findings{max-width:76ch;margin:0 0 30px;padding:16px 18px;background:#fff;
+            border:1px solid rgba(15,23,42,.1);border-radius:12px}
+  .findings h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#64748b;margin:0 0 9px}
+  .findings ol{margin:0;padding-left:20px;font-size:13px;line-height:1.65;color:#334155}
+  .findings li{margin-bottom:7px}
+  .findings b{color:#0f172a}
+  .bad{color:#991b1b;font-weight:700}
+  .caption{font-size:12px;font-weight:700;margin:26px 0 3px}
+  .why{font-size:12px;color:#64748b;margin:0 0 12px;max-width:66ch;line-height:1.5}
+  .pair{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .stage{background:var(--bg);border-radius:14px;padding:26px;border:1px solid rgba(15,23,42,.1);min-width:0}
+  .lbl{font-size:10px;text-transform:uppercase;letter-spacing:.09em;color:#94a3b8;margin:0 0 12px;font-weight:700}
+  .note{font-size:12px;color:#64748b;max-width:76ch;margin:14px 0 0;line-height:1.55}
+
+  /* ---------- toast ---------- */
+  .toast{width:360px;border-radius:12px;overflow:hidden;background:var(--surface);
+         color:var(--text);box-shadow:var(--elev4);border:1px solid var(--border)}
+  .trow{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 12px}
+  .tbadge{width:36px;height:36px;border-radius:999px;flex:none;display:grid;place-items:center;
+          background:var(--accent-bg);color:var(--accent-ink);margin-top:2px}
+  .tmain{min-width:0;flex:1}
+  .thead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+  .ttitle{font-size:15px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0}
+  .tbody{margin:4px 0 0;font-size:13px;line-height:1.55;color:var(--muted)}
+  .tx{width:44px;height:44px;margin:-10px -10px 0 0;border:none;background:none;border-radius:999px;
+      color:var(--dim);display:grid;place-items:center;cursor:pointer;flex:none}
+  .tx.small{width:32px;height:32px;margin:-4px -4px 0 0}
+  .tfoot{display:flex;justify-content:flex-end;gap:8px;padding:10px 12px;
+         border-top:1px solid var(--border);background:var(--surface2)}
+  .btn{min-height:40px;padding:0 14px;border-radius:9px;font-size:13px;font-weight:650;
+       font-family:inherit;cursor:pointer;border:1px solid transparent;background:none;color:var(--muted)}
+  .btn.primary{background:var(--accent);color:var(--on-fill);border-color:var(--accent)}
+
+  /* ---------- bell ---------- */
+  .bellwrap{position:relative;display:inline-block}
+  .bell{width:44px;height:44px;border-radius:999px;display:grid;place-items:center;
+        background:var(--surface);color:var(--text);box-shadow:0 2px 8px rgba(15,23,42,.10);
+        border:1px solid var(--border);position:relative}
+  .bell.old{border:1px solid rgba(0,0,0,0.10)}
+  .dot{position:absolute;top:-2px;right:-2px;height:18px;min-width:18px;padding:0 5px;
+       border-radius:999px;display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1}
+  .dot.old{background:#ef4444;color:#fff}
+  .dot.new{background:var(--red-ink);color:var(--on-fill)}
+
+  .panel{width:320px;border-radius:12px;overflow:hidden;background:var(--surface);color:var(--text);
+         box-shadow:var(--elev4);border:1px solid var(--border);margin-top:12px}
+  .panel.old{border:1px solid rgba(0,0,0,0.10)}
+  .phead{display:flex;align-items:center;justify-content:space-between;gap:8px;
+         padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;font-weight:700}
+  .pcount{font-size:11px;font-weight:700;color:var(--accent-ink);background:var(--accent-bg);
+          border-radius:999px;padding:3px 8px}
+  .item{display:flex;gap:11px;align-items:flex-start;padding:12px 14px;min-height:44px;
+        text-decoration:none;color:inherit;border-bottom:1px solid var(--border)}
+  .item:last-child{border-bottom:none}
+  .item.old{display:block;padding:12px 12px}
+  .ibadge{width:28px;height:28px;border-radius:8px;flex:none;display:grid;place-items:center}
+  .ibadge.ann{background:var(--accent-bg);color:var(--accent-ink)}
+  .ibadge.ref{background:var(--green-bg);color:var(--green-ink)}
+  .ititle{font-size:13px;font-weight:650;line-height:1.35;margin:0}
+  .ibody{margin:2px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
+  .itime{margin:4px 0 0;font-size:11px;color:var(--dim)}
+  .ititle.old{font-size:14px;font-weight:700}
+  .ibody.old{font-size:12px;color:var(--muted)}
+  .pempty{padding:16px 14px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<h1>Notification toast and bell</h1>
+<p class="sub">
+  The toast is a real piece of design already: 360px, Material elevation 4, a hairline ring, a
+  36px tinted icon badge, and its actions on their own shelf. The changes below are narrow. The
+  bell has two defects that are not taste.
+</p>
+
+<div class="findings">
+  <h2>What is actually wrong</h2>
+  <ol>
+    <li><span class="bad">The bell's border is hardcoded black in both themes.</span>
+      <code>border-black/10</code> on the button and on the panel. On a dark card that is a black
+      line on near-black: invisible. The same class of bug as the <code>#fff</code>-on-accent
+      pairing DESIGN.md already records, just quieter, because a missing border reads as a
+      flat-looking component rather than as a mistake.</li>
+    <li><span class="bad">The unread badge fails AA.</span> <code>bg-[#ef4444]</code> with
+      <code>text-white</code> at 10px bold measures about <b>3.3:1</b>. 10px bold is not large
+      text, so the bar is 4.5. The token pair <code>--red-ink</code> + <code>--on-fill</code>
+      passes in both themes by construction, which is what those tokens exist for.</li>
+    <li><b>The toast's icon says "system message", not "news".</b> <code>variant="info"</code>
+      draws an ⓘ, which is right for "Sign in required" and wrong for product news. The same
+      glyph for both means the one a reader should care about looks like the one they learned to
+      dismiss.</li>
+    <li><b>The dismiss control is 32px</b>, under the 44px target this repo holds elsewhere.</li>
+    <li><b>Bell rows carry no type and no time.</b> Every row is title over body, so an
+      announcement and a referral request are visually identical, and nothing says whether a row
+      is from an hour ago or last month.</li>
+  </ol>
+</div>
+
+<!-- ============ TOAST ============ -->
+<p class="caption">Toast</p>
+<p class="why">Current on the left, proposed on the right. Icon, dismiss size, nothing else.</p>
+<div class="pair">
+  <div class="stage t-light">
+    <p class="lbl">Current · light</p>
+    <div class="toast">
+      <div class="trow">
+        <span class="tbadge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.75"/><path d="M12 11v5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/><circle cx="12" cy="8" r="1" fill="currentColor"/></svg>
+        </span>
+        <div class="tmain">
+          <div class="thead">
+            <p class="ttitle">Daily job alerts</p>
+            <button class="tx small"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </div>
+          <p class="tbody">Up to 20 matched jobs in one email a day. Off until you turn it on.</p>
+        </div>
+      </div>
+      <div class="tfoot">
+        <button class="btn">Dismiss</button>
+        <button class="btn primary">Turn it on</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage t-light">
+    <p class="lbl">Proposed · light</p>
+    <div class="toast">
+      <div class="trow">
+        <span class="tbadge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 16v-5a6 6 0 10-12 0v5l-1.5 2.5h15L18 16Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 004 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </span>
+        <div class="tmain">
+          <div class="thead">
+            <p class="ttitle">Daily job alerts</p>
+            <button class="tx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </div>
+          <p class="tbody">Up to 20 matched jobs in one email a day. Off until you turn it on.</p>
+        </div>
+      </div>
+      <div class="tfoot">
+        <button class="btn">Dismiss</button>
+        <button class="btn primary">Turn it on</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage t-dark">
+    <p class="lbl" style="color:#64748b">Proposed · dark</p>
+    <div class="toast">
+      <div class="trow">
+        <span class="tbadge">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 16v-5a6 6 0 10-12 0v5l-1.5 2.5h15L18 16Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 004 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </span>
+        <div class="tmain">
+          <div class="thead">
+            <p class="ttitle">Daily job alerts</p>
+            <button class="tx"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></button>
+          </div>
+          <p class="tbody">Up to 20 matched jobs in one email a day. Off until you turn it on.</p>
+        </div>
+      </div>
+      <div class="tfoot">
+        <button class="btn">Dismiss</button>
+        <button class="btn primary">Turn it on</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ BELL ============ -->
+<p class="caption">Bell</p>
+<p class="why">
+  The border and badge changes are corrections, not preferences. The row layout adds the two
+  things a notification list needs and this one lacks: what kind of thing it is, and when.
+</p>
+<div class="pair">
+  <div class="stage t-dark">
+    <p class="lbl" style="color:#64748b">Current · dark (the border is there, and you cannot see it)</p>
+    <div class="bellwrap">
+      <span class="bell old">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M18 16v-5a6 6 0 10-12 0v5l-1.5 2.5h15L18 16Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 004 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span class="dot old">2</span>
+      </span>
+    </div>
+    <div class="panel old">
+      <div class="phead">Notifications</div>
+      <a class="item old">
+        <span class="ititle old">Daily job alerts</span>
+        <span class="ibody old" style="display:block;margin-top:2px">Up to 20 matched jobs in one email a day. Off until you turn it on.</span>
+      </a>
+      <a class="item old">
+        <span class="ititle old">Alex Kim asked you for a referral</span>
+        <span class="ibody old" style="display:block;margin-top:2px">At Acme. Open your referral desk to decide.</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="stage t-dark">
+    <p class="lbl" style="color:#64748b">Proposed · dark</p>
+    <div class="bellwrap">
+      <span class="bell">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M18 16v-5a6 6 0 10-12 0v5l-1.5 2.5h15L18 16Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 004 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span class="dot new">2</span>
+      </span>
+    </div>
+    <div class="panel">
+      <div class="phead"><span>Notifications</span><span class="pcount">2 new</span></div>
+      <a class="item">
+        <span class="ibadge ann"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 11l18-7-7 18-2.5-8L3 11Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span style="min-width:0">
+          <span class="ititle" style="display:block">Daily job alerts</span>
+          <span class="ibody" style="display:block">Up to 20 matched jobs in one email a day.</span>
+          <span class="itime" style="display:block">Yesterday</span>
+        </span>
+      </a>
+      <a class="item">
+        <span class="ibadge ref"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M5 19a7 7 0 0114 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span style="min-width:0">
+          <span class="ititle" style="display:block">Alex Kim asked you for a referral</span>
+          <span class="ibody" style="display:block">At Acme. Open your desk to decide.</span>
+          <span class="itime" style="display:block">2 hours ago</span>
+        </span>
+      </a>
+    </div>
+  </div>
+
+  <div class="stage t-light">
+    <p class="lbl">Proposed · light</p>
+    <div class="bellwrap">
+      <span class="bell">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M18 16v-5a6 6 0 10-12 0v5l-1.5 2.5h15L18 16Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 004 0" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span class="dot new">2</span>
+      </span>
+    </div>
+    <div class="panel">
+      <div class="phead"><span>Notifications</span><span class="pcount">2 new</span></div>
+      <a class="item">
+        <span class="ibadge ann"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M3 11l18-7-7 18-2.5-8L3 11Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>
+        <span style="min-width:0">
+          <span class="ititle" style="display:block">Daily job alerts</span>
+          <span class="ibody" style="display:block">Up to 20 matched jobs in one email a day.</span>
+          <span class="itime" style="display:block">Yesterday</span>
+        </span>
+      </a>
+      <a class="item">
+        <span class="ibadge ref"><svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.2" stroke="currentColor" stroke-width="1.8"/><path d="M5 19a7 7 0 0114 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+        <span style="min-width:0">
+          <span class="ititle" style="display:block">Alex Kim asked you for a referral</span>
+          <span class="ibody" style="display:block">At Acme. Open your desk to decide.</span>
+          <span class="itime" style="display:block">2 hours ago</span>
+        </span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<p class="note">
+  ⚠️ The row icon is a KIND marker, not severity. An announcement and a referral are different
+  sorts of thing, not different urgencies, so they get different glyphs in different tints and
+  neither is red. DESIGN.md §3b: before adding a per-row accent, ask which channel it adds that
+  the grouping and the words do not. Here it adds "what is this", which the words alone give you
+  only after you read them.
+</p>
+<p class="note">
+  ⚠️ The time is the one piece of information a notification list cannot do without and this one
+  has never had. It is also the thing that makes a stale item obviously stale rather than
+  mysteriously present.
+</p>
+<p class="note">
+  Not proposed: a "mark all read" control. There is no read state, only dismissal, and adding a
+  control that implies one would be the kind of claim this product keeps having to walk back.
+</p>
+
+</body>
+</html>

@@ -68,8 +68,20 @@ export const INDEX_REVALIDATE_SECONDS = 900;
 /** Give up on a hung API well inside the platform's function limit. */
 export const FETCH_TIMEOUT_MS = 8000;
 
-/** Same window and cap the build-time snapshot used, so the listing is the same size. */
-const INDEX_QUERY = "max_age_days=30&max_postings=1000";
+/**
+ * The widest window and cap `GET /api/seo/jobs` will serve: its own
+ * `_int_param` clamps `max_age_days` to 90 and `max_postings` to 5000
+ * (resunova-api `resume_gui/routes/seo.py`), deliberately, so the sitemap and
+ * listing stay "a useful, fresh subset rather than hundreds of thousands of
+ * thin or expired documents." This used to ask for 30/1000 — the same window
+ * a retired build-time snapshot generator used — which left the sitemap
+ * surfacing a small fraction of what the API would actually serve once job
+ * pages started rendering on demand for any id (see `fetchPublicJob`). Asking
+ * for the API's real ceiling is the most this endpoint will ever discover;
+ * raising discovery further means raising the API's own cap, a deliberate
+ * product choice made there, not here.
+ */
+const INDEX_QUERY = "max_age_days=90&max_postings=5000";
 
 export function jobHref(id: string): string {
   return `/jobs/${encodeURIComponent(id)}`;

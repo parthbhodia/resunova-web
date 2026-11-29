@@ -19,11 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchJobDetail, peekJobDetail, scoreLabel, trackJobEvent, type JobDetail as JobDetailData } from "@/lib/jobsApi";
+import { jobMatchCountLine, jobMatchMissingLine } from "@/lib/jobMatchCopy";
 import { fetchJobPrepStatuses, getSupabaseClient, type JobPrepStatus } from "@/lib/supabase";
 import { goToFreeScan, stashAnalyzeJd } from "@/lib/anonScan";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
 import BoostPanel from "@/components/BoostPanel";
 import CompanyLogo from "@/components/CompanyLogo";
+import { NOTIFICATION_BELL_SAFE_PX } from "@/components/NotificationBell";
 import { apiFetch } from "@/lib/apiClient";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { useResumeEpoch } from "@/hooks/useResumeEpoch";
@@ -205,7 +207,17 @@ export default function JobDetail({ jobId, embedded = false }: { jobId: string; 
       {/* Embedded (split view): the list rail is alongside, so offer a compact
           close instead of a back breadcrumb. Standalone: full back breadcrumb. */}
       {embedded ? (
-        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10, paddingRight: NOTIFICATION_BELL_SAFE_PX }}>
+          {/*
+            ⚠️ The paddingRight above clears the notification bell. This row
+            sits at the viewport's top-right in split view, which is exactly
+            where the bell floats: it covered about 39px of a ~70px button, so
+            "Close" read as "Clo". A fixed overlay reserves no layout space, so
+            nothing catches this at build time — the two only meet on screen.
+
+            The number comes from the bell, which owns its own footprint,
+            rather than being measured back from this pane's ancestors.
+          */}
           <button
             onClick={backToFeed}
             aria-label="Close job detail"
@@ -779,7 +791,7 @@ function MatchPanel({ job, onBoost, signedIn }: { job: JobDetailData; onBoost: (
         <div style={{ fontSize: 13, color: "var(--muted)", textAlign: "center" }}>
           {score == null
             ? "Scan your résumé to see how you match this role."
-            : `Your résumé matches ${job.matchedCount} of ${job.totalRequirements} extracted requirements`}
+            : jobMatchCountLine(job.matchedCount, job.totalRequirements)}
         </div>
 
         {job.locationMismatch && (
@@ -811,9 +823,7 @@ function MatchPanel({ job, onBoost, signedIn }: { job: JobDetailData; onBoost: (
               <div style={{ height: "100%", width: `${matchPct}%`, background: AMBER, borderRadius: 999, transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
             </div>
             <div style={{ width: "100%", fontSize: 12, lineHeight: 1.45, color: "var(--muted)" }}>
-              {job.missing.length === 0
-                ? "Every requirement covered. You're ready to apply."
-                : `You're ${matchPct}% there. Add a few below to stand out.`}
+              {jobMatchMissingLine(job.missing.length)}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%" }}>
               {visibleReqs.map((r) => (
