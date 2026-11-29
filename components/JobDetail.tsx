@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchJobDetail, peekJobDetail, scoreLabel, trackJobEvent, type JobDetail as JobDetailData } from "@/lib/jobsApi";
+import { jobMatchCountLine, jobMatchMissingLine } from "@/lib/jobMatchCopy";
 import { fetchJobPrepStatuses, getSupabaseClient, type JobPrepStatus } from "@/lib/supabase";
 import { goToFreeScan, stashAnalyzeJd } from "@/lib/anonScan";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
@@ -790,7 +791,7 @@ function MatchPanel({ job, onBoost, signedIn }: { job: JobDetailData; onBoost: (
         <div style={{ fontSize: 13, color: "var(--muted)", textAlign: "center" }}>
           {score == null
             ? "Scan your résumé to see how you match this role."
-            : `Your résumé matches ${job.matchedCount} of ${job.totalRequirements} extracted requirements`}
+            : jobMatchCountLine(job.matchedCount, job.totalRequirements)}
         </div>
 
         {job.locationMismatch && (
@@ -822,9 +823,7 @@ function MatchPanel({ job, onBoost, signedIn }: { job: JobDetailData; onBoost: (
               <div style={{ height: "100%", width: `${matchPct}%`, background: AMBER, borderRadius: 999, transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
             </div>
             <div style={{ width: "100%", fontSize: 12, lineHeight: 1.45, color: "var(--muted)" }}>
-              {job.missing.length === 0
-                ? "Every requirement covered. You're ready to apply."
-                : `You're ${matchPct}% there. Add a few below to stand out.`}
+              {jobMatchMissingLine(job.missing.length)}
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, width: "100%" }}>
               {visibleReqs.map((r) => (

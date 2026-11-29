@@ -37,7 +37,22 @@ export function gapFixEmptyError(emptyReason: string | undefined): string | null
     // again, a fresh pass usually will" was a promise the user found false.
     return "We made several attempts at this one and none passed our accuracy checks yet. One more try sometimes clears it, or add it in your own words.";
   }
+  if (emptyReason === "credential") {
+    // The requirement is a degree, license, certification or clearance. The
+    // server refuses these in every mode, before any rewrite is tried, so the
+    // "tell us what you did" form would send the same request to the same
+    // refusal. Protector's voice, and where to put it if they hold it.
+    return GAP_FIX_CREDENTIAL_MESSAGE;
+  }
   return null;
+}
+
+export const GAP_FIX_CREDENTIAL_MESSAGE =
+  "This one is a credential, and employers verify those, so we never write one in for you. If you hold it, add it under Education or Certifications in your own words.";
+
+/** A failure that asking again cannot change. */
+export function gapFixFailureIsFinal(emptyReason: string | undefined): boolean {
+  return emptyReason === "credential";
 }
 
 /**
@@ -46,17 +61,18 @@ export function gapFixEmptyError(emptyReason: string | undefined): string | null
  * leave on to the users"). A RETRYABLE empty — `failure` non-null, meaning
  * no_llm_output or all_filtered per the map above — earns exactly one more
  * fresh attempt before anything reaches a screen. A verdict empty
- * (`failure` null: none_proposed / not_evidenced) is never re-argued, and a
- * bound exists because some gaps genuinely cannot pass (a credential, a
- * refused tech) and an unbounded loop would spin on them forever.
+ * (`failure` null: none_proposed / not_evidenced) is never re-argued, a
+ * FINAL failure (`final`: the requirement is a credential) is not asked
+ * again either, and a bound exists because some gaps genuinely cannot pass
+ * and an unbounded loop would spin on them forever.
  *
  * Lives here, not inline in a 6,000-line component, so deleting the retry
  * turns a test red instead of nothing.
  */
-export async function withOneRetryOnFailure<T extends { failure: string | null }>(
+export async function withOneRetryOnFailure<T extends { failure: string | null; final?: boolean }>(
   attempt: () => Promise<T>,
 ): Promise<T> {
   let out = await attempt();
-  if (out.failure) out = await attempt();
+  if (out.failure && !out.final) out = await attempt();
   return out;
 }
