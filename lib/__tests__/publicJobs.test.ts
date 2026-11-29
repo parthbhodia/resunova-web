@@ -12,6 +12,7 @@ import {
   INDEX_REVALIDATE_SECONDS,
   JOB_REVALIDATE_SECONDS,
   PublicJobsUnavailableError,
+  fetchJobListPage,
   fetchPublicJob,
   fetchPublicJobIndex,
   fetchSitemapJobs,
@@ -359,3 +360,28 @@ describe("fetchSitemapJobs", () => {
   });
 });
 
+
+describe("fetchJobListPage", () => {
+  const row = { id: ID, title: "Backend Engineer", company: "Stripe", location: "New York, NY", workModel: "hybrid" };
+
+  it("keeps rows that carry no description", async () => {
+    fetchMock.mockReturnValue(respond(200, { jobs: [row, { id: "not an id" }], hasMore: true, generatedAt: null }));
+    expect(await fetchJobListPage(1)).toEqual({ jobs: [row], hasMore: true, generatedAt: null });
+  });
+
+  it("slices the older list while the API does not have the new route", async () => {
+    const older = Array.from({ length: 60 }, (_, i) => ({ ...detail(), description: "Build payment systems.", id: `0000000${i}-8a47-4d1e-9c55-0a1b2c3d4e5f` }));
+    fetchMock.mockImplementation((url: unknown) =>
+      String(url).includes("/api/seo/jobs-page") ? respond(404, "Not Found") : respond(200, { jobs: older }),
+    );
+    const first = await fetchJobListPage(1);
+    const second = await fetchJobListPage(2);
+    expect([first.jobs.length, first.hasMore]).toEqual([50, true]);
+    expect([second.jobs.length, second.hasMore]).toEqual([10, false]);
+  });
+
+  it("throws on any other failure, so an outage is not an empty board", async () => {
+    fetchMock.mockReturnValue(respond(502, { jobs: [] }));
+    await expect(fetchJobListPage(1)).rejects.toBeInstanceOf(PublicJobsUnavailableError);
+  });
+});
