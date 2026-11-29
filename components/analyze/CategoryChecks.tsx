@@ -23,7 +23,7 @@ export default function CategoryChecks({ checks }: { checks: readonly ScoreCheck
   return (
     <ul
       aria-label="What was counted"
-      style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}
+      style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 14 }}
     >
       {ordered.map((check) => (
         <li key={check.id} data-check={check.id} data-passed={check.passed ? "true" : "false"}>
@@ -48,12 +48,12 @@ export default function CategoryChecks({ checks }: { checks: readonly ScoreCheck
             </span>
           </div>
           {check.detail ? (
-            <p style={{ margin: "3px 0 0 24px", fontSize: FS.body, color: "var(--muted)", lineHeight: 1.55 }}>
+            <p style={{ margin: "2px 0 0 24px", fontSize: FS.body, color: "var(--muted)", lineHeight: 1.55, textWrap: "pretty" }}>
               {check.detail}
             </p>
           ) : null}
           {!check.passed && check.examples.length > 0 ? (
-            <ul style={{ margin: "6px 0 0 24px", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 4 }}>
+            <ul style={{ margin: "8px 0 0 24px", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 6 }}>
               {check.examples.map((line, i) => (
                 <li
                   key={`${check.id}-${i}`}
@@ -61,9 +61,9 @@ export default function CategoryChecks({ checks }: { checks: readonly ScoreCheck
                     fontSize: FS.caption,
                     color: "var(--text)",
                     lineHeight: 1.5,
-                    padding: "4px 8px",
+                    padding: "6px 10px",
                     borderRadius: 6,
-                    background: "var(--surface3)",
+                    background: "var(--surface2)",
                     overflowWrap: "anywhere",
                   }}
                 >

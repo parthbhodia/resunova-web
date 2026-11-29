@@ -101,6 +101,12 @@ describe("the panel follows the edits", () => {
     expect(analyze).toContain("{activeCategoryCounted.score}/100");
   });
 
+  it("the checks sit under the tile and the title, at the card's full width", () => {
+    // Inside the title's own column the panel was 230px wide: every sentence
+    // wrapped three times and the space under the score tile sat empty.
+    expect(analyze).toMatch(/<\/p>\s*<\/div>\s*<\/div>\s*\{activeCategoryChecks\.length > 0 \?/);
+  });
+
   it("the save card no longer calls the stored score an estimate", () => {
     const plan = read("components", "analyze", "AnalyzeImprovementPlan.tsx");
     expect(plan).not.toMatch(/estimated score/i);

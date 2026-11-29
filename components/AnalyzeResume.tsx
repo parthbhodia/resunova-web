@@ -2374,7 +2374,7 @@ export default function AnalyzeResume() {
             {/* Hero card. "summary" is a pseudo-category with no categoryScores
                 entry — show word count instead of a bogus "–/100" score. */}
             <div style={{
-              display: "flex", alignItems: "flex-start", gap: 16,
+              display: "flex", flexDirection: "column", gap: 16,
               padding: "22px 24px",
               background: "var(--surface)",
               border: `1px solid ${activeCategory === "summary"
@@ -2386,6 +2386,7 @@ export default function AnalyzeResume() {
                     : "rgba(248,113,113,0.3)"}`,
               borderRadius: 16,
             }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 16 }}>
               <div style={{
                 width: 72, height: 72, borderRadius: 16, flexShrink: 0,
                 background: activeCategory === "summary"
@@ -2426,16 +2427,19 @@ export default function AnalyzeResume() {
                     ? "Recruiters skim the summary first. Aim for 25-75 words leading with role + years + domain, with specifics instead of filler. Apply the rewrite below or edit it, and it updates the preview and PDF."
                     : CATEGORY_DESCRIPTIONS[activeCategory] ?? ""}
                 </p>
+              </div>
+              </div>
                 {activeCategoryChecks.length > 0 ? (
                   // The score was counted: show the checks themselves, passing
                   // ones included, at every score. This is what a fix flips.
+                  // Full width of the card, under the tile and the title: in
+                  // the title's own column every sentence wrapped three times
+                  // and the space under the tile sat empty.
                   <div
                     data-testid="category-checks"
                     style={{
-                      marginTop: 12,
-                      padding: "12px 14px",
-                      borderRadius: 8,
-                      background: "var(--surface2)",
+                      paddingTop: 16,
+                      borderTop: "1px solid var(--border)",
                     }}
                   >
                     <div style={{
@@ -2457,7 +2461,6 @@ export default function AnalyzeResume() {
                   </div>
                 ) : activeCategoryNeedsExplanation && (
                   <div style={{
-                    marginTop: 12,
                     padding: "10px 12px",
                     borderRadius: 8,
                     background: "var(--surface2)",
@@ -2502,7 +2505,6 @@ export default function AnalyzeResume() {
                     ) : null}
                   </div>
                 )}
-              </div>
             </div>
 
             {activeCategory !== "summary" && result.bulletAnalysis.length > 0 && (
