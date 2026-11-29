@@ -77,6 +77,17 @@ describe("public job page: an open posting", () => {
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
   });
 
+  it("carries a Home › Jobs › posting breadcrumb trail", async () => {
+    fetchPublicJob.mockResolvedValue(job());
+    const { container } = render(await PublicJobPage(params()));
+    const crumbs = ldBlocks(container).find((b) => b["@type"] === "BreadcrumbList");
+    expect(crumbs?.itemListElement.map((i: { position: number; name: string; item: string }) => [i.position, i.name, i.item])).toEqual([
+      [1, "Home", "https://www.resunova.io/"],
+      [2, "Jobs", "https://www.resunova.io/jobs/"],
+      [3, "Backend Engineer at Stripe", `https://www.resunova.io/jobs/${ID}/`],
+    ]);
+  });
+
   it("claims no expiry date, however long ago the job was posted", async () => {
     fetchPublicJob.mockResolvedValue(job({ postedAt: "2020-01-01T00:00:00+00:00" }));
     const { container } = render(await PublicJobPage(params()));
