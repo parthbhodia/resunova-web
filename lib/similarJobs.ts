@@ -23,9 +23,12 @@
  * 3. A SHORT LIST IS WORSE THAN NO LIST. One lonely link under a heading reads
  *    as a broken section, so the caller renders nothing below MIN_SIMILAR.
  *
- * The pool is the public index (~1,000 freshest postings), not the whole
- * corpus, so this is "similar among what we publish". Do not describe it to a
- * reader as the best match across every job we hold.
+ * "Similar roles" asks the API for a posting's nearest neighbours by embedding
+ * first (`fetchSimilarJobs` in lib/publicJobs.ts). The title words here are the
+ * fallback: no stored vector, too few neighbours, or a failed call. Their pool
+ * is the public index (~1,000 freshest postings), not the whole corpus. Neither
+ * path is a ranking of every job we hold, and neither may be described to a
+ * reader as the best match.
  */
 import type { PublicJob } from "@/lib/publicJobs";
 
@@ -208,7 +211,7 @@ export function pickMoreAtCompany(
  * nothing worth printing, which the caller renders as nothing rather than as
  * an empty separator run.
  */
-export function similarityReason(job: PublicJob, labels: {
+export function similarityReason(job: Pick<PublicJob, "location" | "workModel" | "employmentType">, labels: {
   workModel?: (v: string) => string | null;
   employmentType?: (v: string) => string | null;
 } = {}): string {
