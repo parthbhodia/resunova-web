@@ -92,8 +92,17 @@ function RailButton({
       className={cn(
         "flex w-full min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-xl border-0 bg-transparent px-1 py-1.5 font-inherit",
         ITEM_MOTION,
+        // The active item states a fact the reader already knows, so it is a
+        // tint and not a shout. It used to be `bg-[var(--text)]` with an
+        // elevation-2 shadow: a near-white slab measuring 17.4:1 against the
+        // rail, louder than the brand mark above it and than anything in the
+        // workspace to its right. `--accent-ink` on `--accent-bg` is the
+        // tint-and-ink pair (5.3:1 dark, 5.5:1 light), which is still the
+        // clearest thing in the column without competing with the page.
+        // Geometry is deliberately untouched — the rail needs 629px of its
+        // 760px and has no room to spend on air.
         active
-          ? "bg-[var(--text)] text-[var(--bg)] shadow-[var(--md-elevation-2)]"
+          ? "bg-[var(--accent-bg)] text-[var(--accent-ink)]"
           : "md-state-layer text-[var(--muted)]",
       )}
     >
