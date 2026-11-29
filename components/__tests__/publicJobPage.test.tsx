@@ -19,6 +19,14 @@ vi.mock("@/lib/publicJobs", async (importOriginal) => ({
   fetchPublicJobIndex: () => fetchPublicJobIndex(),
 }));
 
+/**
+ * Who is reading. Defaults to `null`, which is what the real hook returns on a
+ * first render anyway (and in a test env with no Supabase), so every other test
+ * in this file behaves exactly as it did before this mock existed.
+ */
+const reader: { signedIn: boolean | null } = { signedIn: null };
+vi.mock("@/hooks/useReaderSignedIn", () => ({ useReaderSignedIn: () => reader.signedIn }));
+
 import JobsIndexPage, { generateMetadata as generateListMetadata } from "@/app/(marketing)/jobs/page";
 import PublicJobPage, { generateMetadata, generateStaticParams } from "@/app/(marketing)/jobs/[id]/page";
 
@@ -51,6 +59,7 @@ afterEach(() => {
   cleanup();
   fetchPublicJob.mockReset();
   fetchPublicJobIndex.mockReset();
+  reader.signedIn = null;
 });
 
 describe("public job page: an open posting", () => {
@@ -139,13 +148,51 @@ describe("public job page: laid out like the job inside the app", () => {
     expect(Array.from(c.querySelectorAll("li")).map((li) => li.textContent)).toEqual(["5 years of Go", "Postgres"]);
   });
 
-  it("offers Apply in the header and the rail, and a way into the app's match", async () => {
+  it("offers Apply in the header and the rail", async () => {
     const c = await rendered();
     expect(c.querySelectorAll('a[href="https://stripe.com/jobs/1"]').length).toBe(2);
-    // By attribute, not a selector: jsdom's engine misreads "?" and "&" inside one.
-    const link = (href: string) => Array.from(c.querySelectorAll("a")).find((a) => a.getAttribute("href") === href);
-    expect(link(`/?view=jobs&job=${ID}`)?.textContent).toBe("Match your résumé");
-    expect(link("/?view=analyze")?.textContent).toBe("Upload your résumé");
+  });
+
+  /*
+   * ⚠️ THIS PAIR REPLACED A TEST THAT ASSERTED THE BUG.
+   *
+   * It read: the header links to `/?view=jobs&job=<id>` saying "Match your
+   * résumé", AND the rail links to `/?view=analyze` saying "Upload your
+   * résumé". Both were true, which was the defect: one posting, one page, two
+   * different stories, decided by which button the reader happened to press.
+   * A signed-out visitor pressing the header was told to match a résumé we do
+   * not have, and landed in the in-app view, which asks them to sign in; the
+   * rail, two inches below, correctly offered them a free scan.
+   *
+   * Both rows go through `MatchResumeAction` now, so the page has ONE answer
+   * per reader. These two cases are what make that a behavioural claim rather
+   * than a shape one: assert only the signed-out state and a header hardcoded
+   * to Analyze would pass.
+   */
+  // By attribute, not a selector: jsdom's engine misreads "?" and "&" inside one.
+  const hrefs = (c: HTMLElement, href: string) =>
+    Array.from(c.querySelectorAll("a")).filter((a) => a.getAttribute("href") === href);
+
+  it("offers a signed-out reader a scan, in both rows, and never claims a résumé is on file", async () => {
+    reader.signedIn = false;
+    const c = await rendered();
+    expect(hrefs(c, "/?view=analyze").map((a) => a.textContent)).toEqual([
+      "Upload your résumé",
+      "Upload your résumé",
+    ]);
+    expect(hrefs(c, `/?view=jobs&job=${ID}`)).toHaveLength(0);
+  });
+
+  it("sends a signed-in reader to the match against the résumé they already have", async () => {
+    reader.signedIn = true;
+    const c = await rendered();
+    // Three: both résumé rows plus the interview-prep action, which opens the
+    // same job in the app.
+    const inApp = hrefs(c, `/?view=jobs&job=${ID}`);
+    expect(inApp.filter((a) => a.textContent === "Match your résumé")).toHaveLength(2);
+    expect(inApp.length).toBeGreaterThanOrEqual(2);
+    expect(hrefs(c, "/?view=analyze")).toHaveLength(0);
+    expect(c.textContent).not.toContain("Upload your résumé");
   });
 
   it("names the extracted requirement count when there is one, and does not claim one when there is not", async () => {
