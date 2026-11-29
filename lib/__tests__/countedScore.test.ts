@@ -12,6 +12,7 @@ import {
   COUNTED_SCORE_METHOD,
   categoryHasFailingCheck,
   checksForCategory,
+  checksToShow,
   fetchCountedScore,
   isCountedResult,
   parseCountedScore,
@@ -226,5 +227,58 @@ describe("the checks behind a category", () => {
     expect(checksForCategory({}, "quantification")).toEqual([]);
     expect(checksForCategory(null, "quantification")).toEqual([]);
     expect(categoryHasFailingCheck({ scoreChecks: "junk" }, "quantification")).toBe(false);
+  });
+});
+
+describe("which checks a category's panel lists", () => {
+  const scan = { scoreChecks: payload().scoreChecks };
+  const edited = parseCountedScore(payload({
+    overallScore: 84,
+    categoryScores: { quantification: 75, atsCompatibility: 100 },
+    scoreChecks: [
+      check({ score: 75, found: 3, detail: "3 of 5 bullets state a measurable result. Aim for 4.", examples: [] }),
+      check({ id: "email", category: "atsCompatibility", label: "Email address", passed: true, score: 100, examples: [] }),
+    ],
+  })) as CountedScore;
+
+  it("the scan's own checks when nothing has been recounted", () => {
+    const shown = checksToShow(scan, null, "quantification");
+    expect(shown.withEdits).toBe(false);
+    expect(shown.score).toBeNull();
+    expect(shown.checks[0].detail).toBe("2 of 5 bullets state a measurable result. Aim for 4.");
+  });
+
+  it("the edited text's checks and that category's score once the recount is in hand", () => {
+    const shown = checksToShow(scan, edited, "quantification");
+    expect(shown.withEdits).toBe(true);
+    expect(shown.score).toBe(75);
+    expect(shown.checks.map((c) => c.detail)).toEqual(["3 of 5 bullets state a measurable result. Aim for 4."]);
+    // The line that was fixed is no longer listed.
+    expect(shown.checks[0].examples).toEqual([]);
+  });
+
+  it("only that category's checks, from the edited text too", () => {
+    expect(checksToShow(scan, edited, "atsCompatibility").checks.map((c) => c.id)).toEqual(["email"]);
+  });
+
+  it("a scan from before scores were counted gets a panel as soon as its edits are counted", () => {
+    const shown = checksToShow({}, edited, "quantification");
+    expect(shown.withEdits).toBe(true);
+    expect(shown.checks).toHaveLength(1);
+  });
+
+  it("falls back to the scan's checks for a category the recount says nothing about", () => {
+    const partial = { ...edited, scoreChecks: edited.scoreChecks.filter((c) => c.category !== "quantification") };
+    const shown = checksToShow(scan, partial, "quantification");
+    expect(shown.withEdits).toBe(false);
+    expect(shown.score).toBeNull();
+    expect(shown.checks[0].found).toBe(2);
+  });
+
+  it("shows no second score when the recount has none for the category", () => {
+    const noScore = { ...edited, categoryScores: { atsCompatibility: 100 } };
+    const shown = checksToShow(scan, noScore, "quantification");
+    expect(shown.withEdits).toBe(true);
+    expect(shown.score).toBeNull();
   });
 });

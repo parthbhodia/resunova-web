@@ -1493,7 +1493,7 @@ export default function AnnotatedResumePanel({
           flexShrink: 0,
           background: "var(--green-bg)",
         }}>
-          No sample bullets flagged for {categoryLabel} — the category score reflects overall résumé quality.
+          No sample bullets flagged for {categoryLabel}. The category score covers the whole résumé.
         </div>
       )}
 

@@ -179,6 +179,29 @@ export function checksForCategory(result: { scoreChecks?: unknown } | null | und
   return scoreChecksFrom(result?.scoreChecks).filter((c) => c.category === category);
 }
 
+/**
+ * The checks to list for a category.
+ *
+ * With a recount of the edited text in hand, these are the edited text's
+ * checks and the category's score with the edits in it: a person who applies
+ * a fix sees the line leave the list and the number move, without saving.
+ * Otherwise they are the scan's own, and there is no second score to show.
+ */
+export function checksToShow(
+  result: { scoreChecks?: unknown } | null | undefined,
+  edited: CountedScore | null | undefined,
+  category: string,
+): { checks: ScoreCheck[]; withEdits: boolean; score: number | null } {
+  if (edited) {
+    const checks = edited.scoreChecks.filter((c) => c.category === category);
+    if (checks.length > 0) {
+      const score = edited.categoryScores[category];
+      return { checks, withEdits: true, score: typeof score === "number" ? score : null };
+    }
+  }
+  return { checks: checksForCategory(result, category), withEdits: false, score: null };
+}
+
 /** A category has something to act on when one of its checks fails. */
 export function categoryHasFailingCheck(result: { scoreChecks?: unknown } | null | undefined, category: string): boolean {
   return checksForCategory(result, category).some((c) => !c.passed);

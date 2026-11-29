@@ -21,7 +21,11 @@ import { patchAppliedEditsIntoResume } from "@/lib/analyzeRescore";
 import { hiddenBulletTextsFromStructured } from "@/components/AnalyzeLiveResumeBody";
 import { estimateScoreAfterFixes, type ScoreEstimate } from "@/lib/analyzeScoreEstimate";
 import {
-  COUNTED_SCORE_SOURCE, categoryHasFailingCheck, checksForCategory, isCountedResult, withCountedScore,
+  COUNTED_SCORE_SOURCE,
+  categoryHasFailingCheck,
+  isCountedResult,
+  withCountedScore,
+  checksToShow,
 } from "@/lib/countedScore";
 import { countedScoreOrNull, useCountedScoreForEdits } from "@/hooks/useCountedScoreForEdits";
 import CategoryChecks from "./analyze/CategoryChecks";
@@ -1230,11 +1234,16 @@ export default function AnalyzeResume() {
   const activeCategoryNeedsExplanation =
     typeof activeCategoryScore === "number"
     && activeCategoryScore < SCORE_NEEDS_EXPLANATION;
-  // The checks behind this category's score, when the score was counted.
-  const activeCategoryChecks = useMemo(
-    () => (activeCategory && result ? checksForCategory(result, activeCategory) : []),
-    [activeCategory, result],
+  // The checks behind this category's score, when the score was counted. With
+  // fixes applied and their recount in hand, the edited text's checks.
+  const liveCounted = liveScore.status === "ready" ? liveScore.counted : null;
+  const activeCategoryCounted = useMemo(
+    () => (activeCategory && result
+      ? checksToShow(result, liveCounted, activeCategory)
+      : { checks: [], withEdits: false, score: null }),
+    [activeCategory, result, liveCounted],
   );
+  const activeCategoryChecks = activeCategoryCounted.checks;
 
   const patchBulletRewrite = useCallback((index: number, value: string | null) => {
     patchRewrite(index, value);
@@ -2437,7 +2446,12 @@ export default function AnalyzeResume() {
                       color: "var(--muted)",
                       marginBottom: 10,
                     }}>
-                      What was counted
+                      {activeCategoryCounted.withEdits ? "What was counted, with your edits" : "What was counted"}
+                      {activeCategoryCounted.withEdits && activeCategoryCounted.score !== null && (
+                        <span data-testid="category-score-with-edits" style={{ marginLeft: 8, color: "var(--text)" }}>
+                          {activeCategoryCounted.score}/100
+                        </span>
+                      )}
                     </div>
                     <CategoryChecks checks={activeCategoryChecks} />
                   </div>

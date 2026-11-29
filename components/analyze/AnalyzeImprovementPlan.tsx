@@ -81,7 +81,7 @@ export default function AnalyzeImprovementPlan({
                 Save a version
               </div>
               <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.45, marginBottom: 10 }}>
-                Saves your applied edits as a new version in this résumé&rsquo;s history, with the updated estimated score. Restore any earlier version from history anytime.
+                Saves your applied edits as a new version in this résumé&rsquo;s history, with its updated score. Restore any earlier version from history anytime.
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <button

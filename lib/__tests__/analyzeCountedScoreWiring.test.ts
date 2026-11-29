@@ -84,9 +84,26 @@ describe("a failing check is something to act on", () => {
   });
 
   it("draws the checks on the category panel when the score was counted", () => {
-    expect(analyze).toContain("checksForCategory(result, activeCategory)");
+    expect(analyze).toContain("checksToShow(result, liveCounted, activeCategory)");
     expect(analyze).toMatch(/activeCategoryChecks\.length > 0 \?/);
     expect(analyze).toContain("<CategoryChecks checks={activeCategoryChecks} />");
+  });
+});
+
+describe("the panel follows the edits", () => {
+  it("lists the edited text's checks once its recount is ready, and only then", () => {
+    expect(analyze).toMatch(/const liveCounted = liveScore\.status === "ready" \? liveScore\.counted : null;/);
+  });
+
+  it("says the list is for the edited text and shows that category's score beside it", () => {
+    expect(analyze).toContain('activeCategoryCounted.withEdits ? "What was counted, with your edits" : "What was counted"');
+    expect(analyze).toMatch(/activeCategoryCounted\.withEdits && activeCategoryCounted\.score !== null &&/);
+    expect(analyze).toContain("{activeCategoryCounted.score}/100");
+  });
+
+  it("the save card no longer calls the stored score an estimate", () => {
+    const plan = read("components", "analyze", "AnalyzeImprovementPlan.tsx");
+    expect(plan).not.toMatch(/estimated score/i);
   });
 });
 
