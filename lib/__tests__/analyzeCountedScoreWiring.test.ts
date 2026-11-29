@@ -95,10 +95,22 @@ describe("the panel follows the edits", () => {
     expect(analyze).toMatch(/const liveCounted = liveScore\.status === "ready" \? liveScore\.counted : null;/);
   });
 
-  it("says the list is for the edited text and shows that category's score beside it", () => {
+  it("says the list is for the edited text", () => {
     expect(analyze).toContain('activeCategoryCounted.withEdits ? "What was counted, with your edits" : "What was counted"');
-    expect(analyze).toMatch(/activeCategoryCounted\.withEdits && activeCategoryCounted\.score !== null &&/);
-    expect(analyze).toContain("{activeCategoryCounted.score}/100");
+  });
+
+  it("the tile shows the category's score with the edits in it, and what it was", () => {
+    expect(analyze).toMatch(/const tileScore = activeCategoryCounted\.withEdits && activeCategoryCounted\.score !== null\s*\? activeCategoryCounted\.score\s*: activeCategoryScore;/);
+    expect(analyze).toContain("{tileScore ?? \"–\"}");
+    expect(analyze).toContain("was {tileScoreWas}");
+    // "was" is only said when the number actually changed.
+    expect(analyze).toMatch(/activeCategoryCounted\.score !== activeCategoryScore\s*\? activeCategoryScore\s*: null;/);
+  });
+
+  it("a résumé the checks could not count says so under the score, ahead of the other two lines", () => {
+    const sidebar = read("components", "analyze", "AnalyzeSidebar.tsx");
+    expect(sidebar).toContain("const notCountedNote = scoreNotCountedNote(result);");
+    expect(sidebar).toMatch(/\{notCountedNote \? \([\s\S]*?\) : progress \? \(/);
   });
 
   it("the checks sit under the tile and the title, at the card's full width", () => {

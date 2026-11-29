@@ -25,6 +25,7 @@ import {
   type ScoreProgressEntry,
 } from "./scoreProgress";
 import ScoreStandingLine from "./ScoreStandingLine";
+import { scoreNotCountedNote } from "@/lib/countedScore";
 
 /** Pinned (non-scrolling) sidebar header. Before an analysis: a "Recent
  * Analyses" label. After: the overall score ring + label + tenure chip, plus
@@ -55,6 +56,7 @@ export function AnalyzeSidebarPinned({
       </>
     );
   }
+  const notCountedNote = scoreNotCountedNote(result);
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingBottom: 2 }}>
       <div style={{ fontSize: 10, fontWeight: 800, color: "#78909c", textTransform: "uppercase", letterSpacing: 1.15, marginBottom: 10, fontFamily: "system-ui, -apple-system, sans-serif" }}>
@@ -72,7 +74,25 @@ export function AnalyzeSidebarPinned({
           scans once and never returns, so the percentile takes the slot.
           Deliberately quiet either way: a second bold figure here would compete
           with the ring for the same glance, and the ring is the reading. */}
-      {progress ? (
+      {notCountedNote ? (
+        // A score the checks could not count is the model's reading. Saying so
+        // outranks both lines below: neither a trend nor a ranking means much
+        // for a number that moves on its own.
+        <div
+          data-testid="score-not-counted-note"
+          style={{
+            marginTop: 6,
+            fontSize: FS.caption,
+            fontWeight: FW.medium,
+            color: "var(--muted)",
+            textAlign: "center",
+            lineHeight: 1.45,
+            textWrap: "pretty",
+          }}
+        >
+          {notCountedNote}
+        </div>
+      ) : progress ? (
         <div
           style={{
             marginTop: 4,

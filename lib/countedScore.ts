@@ -126,6 +126,23 @@ export function isCountedResult(result: { scoreMethod?: unknown } | null | undef
 }
 
 /**
+ * The sentence to show when the API could not count this résumé, or null.
+ *
+ * The checks read English. A résumé in another language keeps the model's
+ * score, and that score can differ between two scans of the same text. The
+ * person is told so: a number that looks counted and is not would be the one
+ * claim this module exists to stop making.
+ */
+export function scoreNotCountedNote(result: { scoreNotCounted?: unknown } | null | undefined): string | null {
+  const reason = result?.scoreNotCounted;
+  if (typeof reason !== "string" || !reason.trim()) return null;
+  if (reason === "language") {
+    return "This résumé isn't in English, so this score is our model's reading and can vary between scans.";
+  }
+  return "This score is our model's reading and can vary between scans.";
+}
+
+/**
  * `POST /api/analyze-recount`. Throws when the endpoint is missing, refuses,
  * or answers with something that is not a counted score, so the caller can
  * fall back instead of showing a number.

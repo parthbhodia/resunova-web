@@ -17,6 +17,7 @@ import {
   isCountedResult,
   parseCountedScore,
   scoreChecksFrom,
+  scoreNotCountedNote,
   withCountedScore,
   type CountedScore,
 } from "@/lib/countedScore";
@@ -280,5 +281,32 @@ describe("which checks a category's panel lists", () => {
     const shown = checksToShow(scan, noScore, "quantification");
     expect(shown.withEdits).toBe(true);
     expect(shown.score).toBeNull();
+  });
+});
+
+
+describe("a résumé the checks could not count", () => {
+  it("says the score is the model's reading when the résumé is not in English", () => {
+    const note = scoreNotCountedNote({ scoreNotCounted: "language" });
+    expect(note).toMatch(/isn't in English/);
+    expect(note).toMatch(/can vary between scans/);
+  });
+
+  it("says nothing for a counted result", () => {
+    expect(scoreNotCountedNote({})).toBeNull();
+    expect(scoreNotCountedNote({ scoreNotCounted: "" })).toBeNull();
+    expect(scoreNotCountedNote({ scoreNotCounted: null })).toBeNull();
+    expect(scoreNotCountedNote(null)).toBeNull();
+  });
+
+  it("still says the score can vary for a reason this build does not know", () => {
+    const note = scoreNotCountedNote({ scoreNotCounted: "something_new" });
+    expect(note).toMatch(/can vary between scans/);
+    expect(note).not.toMatch(/English/);
+  });
+
+  it("is not fooled by a value that is not a reason", () => {
+    expect(scoreNotCountedNote({ scoreNotCounted: true })).toBeNull();
+    expect(scoreNotCountedNote({ scoreNotCounted: 1 })).toBeNull();
   });
 });

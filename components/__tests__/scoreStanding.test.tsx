@@ -214,4 +214,29 @@ describe("which line the sidebar carries", () => {
     expect(screen.queryByText(/since/)).not.toBeInTheDocument();
     expect(requested[0]).toContain("method=checks_v1");
   });
+
+  it("says the score is the model's reading when the résumé could not be counted, and shows nothing else", async () => {
+    // A résumé that is not in English keeps the model's score. Two model
+    // scans would otherwise draw "Up 12 since Jun 10" over a number that moves
+    // on its own between two reads of the same text.
+    const notCounted = { overallScore: 84, scoreNotCounted: "language" } as never;
+    apiResponse.mockReturnValue({ body: { standing: standing() } });
+    render(
+      <AnalyzeSidebarPinned
+        result={notCounted}
+        history={[{ score: 72, createdAt: at(10) }, { score: 84, createdAt: at(20) }]}
+      />,
+    );
+    expect(screen.getByTestId("score-not-counted-note")).toHaveTextContent(/isn't in English/);
+    expect(screen.getByTestId("score-not-counted-note")).toHaveTextContent(/can vary between scans/);
+    expect(screen.queryByText(/since/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Stronger than/)).not.toBeInTheDocument());
+    expect(apiResponse).not.toHaveBeenCalled();
+  });
+
+  it("a counted result carries no such note", () => {
+    apiResponse.mockReturnValue({ body: { standing: standing() } });
+    render(<AnalyzeSidebarPinned result={RESULT} history={[run(84, 20)]} />);
+    expect(screen.queryByTestId("score-not-counted-note")).not.toBeInTheDocument();
+  });
 });

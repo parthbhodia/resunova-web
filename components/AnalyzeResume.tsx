@@ -1244,6 +1244,18 @@ export default function AnalyzeResume() {
     [activeCategory, result, liveCounted],
   );
   const activeCategoryChecks = activeCategoryCounted.checks;
+  // The tile shows the category's score with the applied fixes in it as soon
+  // as that has been counted, and says what it was. A fix that leaves the big
+  // number where it was reads as a fix that did nothing.
+  const tileScore = activeCategoryCounted.withEdits && activeCategoryCounted.score !== null
+    ? activeCategoryCounted.score
+    : activeCategoryScore;
+  const tileScoreWas = activeCategoryCounted.withEdits
+    && activeCategoryCounted.score !== null
+    && typeof activeCategoryScore === "number"
+    && activeCategoryCounted.score !== activeCategoryScore
+    ? activeCategoryScore
+    : null;
 
   const patchBulletRewrite = useCallback((index: number, value: string | null) => {
     patchRewrite(index, value);
@@ -2379,9 +2391,9 @@ export default function AnalyzeResume() {
               background: "var(--surface)",
               border: `1px solid ${activeCategory === "summary"
                 ? "rgba(245,158,11,0.4)"
-                : (activeCategoryScore ?? 0) >= 80
+                : (tileScore ?? 0) >= 80
                   ? "rgba(52,211,153,0.3)"
-                  : (activeCategoryScore ?? 0) >= 60
+                  : (tileScore ?? 0) >= 60
                     ? "rgba(251,191,36,0.35)"
                     : "rgba(248,113,113,0.3)"}`,
               borderRadius: 16,
@@ -2391,9 +2403,9 @@ export default function AnalyzeResume() {
                 width: 72, height: 72, borderRadius: 16, flexShrink: 0,
                 background: activeCategory === "summary"
                   ? "rgba(245,158,11,0.12)"
-                  : (activeCategoryScore ?? 0) >= 80
+                  : (tileScore ?? 0) >= 80
                     ? "rgba(52,211,153,0.10)"
-                    : (activeCategoryScore ?? 0) >= 60
+                    : (tileScore ?? 0) >= 60
                       ? "rgba(251,191,36,0.12)"
                       : "rgba(248,113,113,0.10)",
                 display: "flex", alignItems: "center", justifyContent: "center",
@@ -2408,13 +2420,21 @@ export default function AnalyzeResume() {
                   </>
                 ) : (
                   <>
-                    <span style={{
-                      fontSize: 22, fontWeight: 800, lineHeight: 1,
-                      color: scoreColor(activeCategoryScore ?? 0),
-                    }}>
-                      {activeCategoryScore ?? "–"}
+                    <span
+                      data-testid="category-tile-score"
+                      style={{
+                        fontSize: 22, fontWeight: 800, lineHeight: 1,
+                        color: scoreColor(tileScore ?? 0),
+                      }}
+                    >
+                      {tileScore ?? "–"}
                     </span>
                     <span style={{ fontSize: 9, fontWeight: 600, color: "var(--dim)", textTransform: "uppercase", letterSpacing: 0.4 }}>/100</span>
+                    {tileScoreWas !== null && (
+                      <span data-testid="category-tile-was" style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}>
+                        was {tileScoreWas}
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -2451,11 +2471,6 @@ export default function AnalyzeResume() {
                       marginBottom: 10,
                     }}>
                       {activeCategoryCounted.withEdits ? "What was counted, with your edits" : "What was counted"}
-                      {activeCategoryCounted.withEdits && activeCategoryCounted.score !== null && (
-                        <span data-testid="category-score-with-edits" style={{ marginLeft: 8, color: "var(--text)" }}>
-                          {activeCategoryCounted.score}/100
-                        </span>
-                      )}
                     </div>
                     <CategoryChecks checks={activeCategoryChecks} />
                   </div>

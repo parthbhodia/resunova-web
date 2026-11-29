@@ -59,6 +59,8 @@ export interface AnalysisResult {
   scoreMethod?: string;
   /** Every check behind the counted scores, with what each one counted. */
   scoreChecks?: ScoreCheck[];
+  /** Set by the API when the checks could not read this résumé (e.g. "language"). The score is then the model's. */
+  scoreNotCounted?: string;
   summary: string;
   topStrengths: string[];
   topIssues: Array<{
