@@ -49,6 +49,20 @@ describe("Optimize skip reasons", () => {
     expect(skipReasonText({ keyword: "GraphQL", reason: "not_evidenced" })).toMatch(/honest mode/);
   });
 
+  it("a keyword the job never asks for says where the word came from", () => {
+    const text = skipReasonText({ keyword: "CNN", reason: "not_asked" });
+    expect(text).toMatch(/among its customers or awards/);
+    expect(text).toMatch(/doesn't ask you for it/);
+    // Not the catch-all: that one reads as a verdict about the person.
+    expect(text).not.toBe("couldn't honestly support");
+  });
+
+  it("the posting's own phrasing is named as that, and never as a missing skill", () => {
+    const text = skipReasonText({ keyword: "learn our systems", reason: "employer_wording" });
+    expect(text).toMatch(/posting's own phrasing/);
+    expect(text).not.toMatch(/your experience|honest/);
+  });
+
   it("an unknown reason still reads as a reason", () => {
     expect(skipReasonText({ keyword: "Kafka", reason: "something_new" })).toBe("couldn't honestly support");
   });
