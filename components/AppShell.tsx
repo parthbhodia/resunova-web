@@ -33,6 +33,7 @@ import { UpgradeDialogProvider } from "./UpgradeDialog";
 import CheckoutReturnNotice from "./CheckoutReturnNotice";
 import { ProductNoticesHost } from "./ProductNoticesHost";
 import { NotificationBell } from "./NotificationBell";
+import { WhatsNewHost } from "./WhatsNew";
 import FirstRunWizard from "./FirstRunWizard";
 import { RAIL_WIDTH, type AppView } from "./app-shell/nav-config";
 import { apiFetch } from "@/lib/apiClient";
@@ -347,6 +348,7 @@ function AppShellBody({ children }: { children: ReactNode }) {
             />
             <BugReportDialog open={mobileBugReportOpen} onOpenChange={setMobileBugReportOpen} />
             {user ? <NotificationBell /> : null}
+            {user ? <WhatsNewHost userId={user.id} /> : null}
             <FirstRunWizard user={user} isUmbc={isUmbc} />
 
             <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>

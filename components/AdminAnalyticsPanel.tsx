@@ -6,6 +6,7 @@ import ExtractionProgressWidget from "@/components/ExtractionProgressWidget";
 import JobMarketPanel from "@/components/JobMarketPanel";
 import FunnelPanel from "@/components/FunnelPanel";
 import AnnouncementsPanel from "@/components/AnnouncementsPanel";
+import ReleaseNotesPanel from "@/components/ReleaseNotesPanel";
 import ExtensionUsagePanel from "@/components/ExtensionUsagePanel";
 import PipelineCharts from "@/components/admin/PipelineCharts";
 import { apiFetch } from "@/lib/apiClient";
@@ -543,11 +544,12 @@ function BusinessSection({ jobs }: { jobs: AdminAnalyticsJobsBlock }) {
 
 // ─── panel (exported) ────────────────────────────────────────────────────────
 
-type TabKey = "product" | "jobs" | "business" | "market" | "funnel" | "extension" | "announcements";
+type TabKey = "product" | "jobs" | "business" | "market" | "funnel" | "extension" | "announcements" | "release-notes";
 const TABS: Array<{ key: TabKey; label: string }> = [
   { key: "funnel", label: "Funnel" },
   { key: "extension", label: "Extension" },
   { key: "announcements", label: "Announcements" },
+  { key: "release-notes", label: "Release notes" },
   { key: "product", label: "Product & cost" },
   { key: "jobs", label: "Jobs pipeline" },
   { key: "business", label: "Data & revenue" },
@@ -557,7 +559,7 @@ const TABS: Array<{ key: TabKey; label: string }> = [
 // Tabs that fetch their own endpoint rather than reading the windowed analytics
 // payload — they own their loading and error states, and the day picker above
 // does not apply to them.
-const SELF_FETCHING_TABS: TabKey[] = ["market", "funnel", "extension", "announcements"];
+const SELF_FETCHING_TABS: TabKey[] = ["market", "funnel", "extension", "announcements", "release-notes"];
 
 // Module-level payload cache keyed by window: survives the panel unmount/remount
 // that happens on every Cohort <-> Platform tab flip in the host dashboard.
@@ -676,6 +678,7 @@ export default function AdminAnalyticsPanel() {
       {tab === "funnel" && <FunnelPanel />}
       {tab === "extension" && <ExtensionUsagePanel />}
       {tab === "announcements" && <AnnouncementsPanel />}
+      {tab === "release-notes" && <ReleaseNotesPanel />}
 
       {!SELF_FETCHING_TABS.includes(tab) && loading && !data && (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10 }}>

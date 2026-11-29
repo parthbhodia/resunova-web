@@ -246,6 +246,17 @@ export const NAV_ICONS = {
       <circle cx="12.5" cy="8" r="1.25" fill="currentColor" />
     </svg>
   ),
+  whatsNew: (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden>
+      <path
+        d="M7 2.5 8.2 5.8 11.5 7 8.2 8.2 7 11.5 5.8 8.2 2.5 7 5.8 5.8 7 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <path d="M12 10.5v3M10.5 12h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  ),
   lock: (
     <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-hidden>
       <rect x="3" y="7" width="10" height="6.5" rx="1.5" stroke="currentColor" strokeWidth="1.4" />

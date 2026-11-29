@@ -44,6 +44,7 @@ import {
 } from "@/lib/productNotices";
 import { fetchMyReferralRewards, rewardToastCopy } from "@/lib/referralRewards";
 import { getSupabaseClient } from "@/lib/supabase";
+import { NOTICE_SHOWN_SESSION_KEY } from "@/lib/releaseNotes";
 
 type ToastCopy = { title: string; description: string };
 
@@ -110,6 +111,17 @@ export function ProductNoticesHost() {
   useEffect(() => () => {
     publishNotificationFeed(notificationFeed({ notice: null }));
   }, []);
+
+  // One popup at a time: the What's new upgrade prompt stays away for the
+  // rest of a session that showed an announcement card (lib/releaseNotes.ts).
+  useEffect(() => {
+    if (!notice) return;
+    try {
+      window.sessionStorage.setItem(NOTICE_SHOWN_SESSION_KEY, "1");
+    } catch {
+      /* storage blocked: the prompt only checks for open dialogs then */
+    }
+  }, [notice]);
 
   useEffect(() => {
     const onDismiss = (event: Event) => {
