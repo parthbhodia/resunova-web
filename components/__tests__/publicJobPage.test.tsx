@@ -64,9 +64,31 @@ describe("public job page: an open posting", () => {
     const [ld] = ldBlocks(container);
     expect(ld["@type"]).toBe("JobPosting");
     expect(ld.title).toBe("Backend Engineer");
-    expect(ld.validThrough).toBe("2026-12-20T00:00:00.000Z");
     expect(ld.url).toBe(`https://www.resunova.io/jobs/${ID}/`);
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
+  });
+
+  it("claims no expiry date, however long ago the job was posted", async () => {
+    fetchPublicJob.mockResolvedValue(job({ postedAt: "2020-01-01T00:00:00+00:00" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.datePosted).toBe("2020-01-01T00:00:00+00:00");
+    expect(ld).not.toHaveProperty("validThrough");
+  });
+
+  it("states the employment type and country in the values Google accepts", async () => {
+    fetchPublicJob.mockResolvedValue(job({ employmentType: "internship", location: "Austin, TX" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.employmentType).toBe("INTERN");
+    expect(ld.jobLocation.address.addressCountry).toBe("US");
+  });
+
+  it("names no country when the location does not say one", async () => {
+    fetchPublicJob.mockResolvedValue(job({ location: "Giza" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.jobLocation.address).toEqual({ "@type": "PostalAddress", addressLocality: "Giza" });
   });
 
   it("is offered to search, with its own canonical address", async () => {
