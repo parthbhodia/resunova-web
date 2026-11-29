@@ -11,8 +11,9 @@
  * 1. SIMILARITY COMES FROM THE ROLE, NEVER FROM METADATA ALONE. A nursing post
  *    and a backend post can share "Full-time" and "Remote" and are not similar
  *    in any sense a reader would accept. A candidate must share at least one
- *    meaningful word with the current title or it is dropped outright, however
- *    much else it has in common. Metadata only ORDERS what the title admitted.
+ *    role word with the current title or it is dropped outright, however much
+ *    else it has in common. A level word ("Senior", "Director") is not a role
+ *    word. Level and metadata only ORDER what the role words admitted.
  *
  * 2. NOTHING HERE CLAIMS A MATCH. The reader is signed out and has uploaded no
  *    résumé, so any percentage would be invented. The card says why a posting
@@ -36,9 +37,9 @@ export const MAX_SIMILAR = 5;
 
 /**
  * Words that carry no role meaning. Deliberately SHORT: seniority words
- * ("senior", "staff", "lead") and domain words ("backend", "clinical") are
- * exactly the signal, so only true connectives and job-board filler belong
- * here. A long stoplist would strip titles down to nothing and let unrelated
+ * ("senior", "staff", "lead") and domain words ("backend", "clinical") still
+ * carry signal (see LEVEL_WORDS for what seniority may and may not do), so
+ * only true connectives and job-board filler belong here. A long stoplist would strip titles down to nothing and let unrelated
  * roles match on whatever survived.
  */
 const STOP = new Set([
@@ -46,6 +47,23 @@ const STOP = new Set([
   "job", "jobs", "role", "opening", "opportunity", "hiring", "new",
   "i", "ii", "iii", "iv", "sr", "jr",
 ]);
+
+/**
+ * Words that say how senior a posting is, not what the job is. They may order
+ * candidates but never admit one: "Senior AI Engineer" and "Senior Director,
+ * Commercial Finance" share a level and nothing else.
+ *
+ * "manager" is deliberately absent. In Product, Account or Program Manager it
+ * is the role itself.
+ */
+const LEVEL_WORDS = new Set([
+  "senior", "junior", "staff", "lead", "principal",
+  "director", "head", "chief", "vice", "president", "vp", "avp", "svp", "evp",
+  "intern", "internship", "entry", "mid", "level",
+]);
+
+/** Added when two titles share a level. Smaller than any metadata weight. */
+const SHARED_LEVEL_BONUS = 0.5;
 
 /** Meaningful lowercase words in a title. */
 export function titleTokens(title: string): Set<string> {
@@ -61,6 +79,28 @@ export function titleTokens(title: string): Set<string> {
     .map((w) => w.replace(/\.+$/, ""))
     .filter((w) => w.length >= 2 && !STOP.has(w));
   return new Set(words);
+}
+
+/**
+ * Splits a title's words into what the job is and how senior it is.
+ *
+ * "associate" depends on position: it is a level when it opens the title
+ * ("Associate Product Manager") and the role when it does not ("Sales
+ * Associate").
+ */
+function splitTitle(title: string): { role: Set<string>; level: Set<string> } {
+  const role = new Set<string>();
+  const level = new Set<string>();
+  [...titleTokens(title)].forEach((word, i) => {
+    const isLevel = LEVEL_WORDS.has(word) || (word === "associate" && i === 0);
+    (isLevel ? level : role).add(word);
+  });
+  return { role, level };
+}
+
+function intersects(a: Set<string>, b: Set<string>): boolean {
+  for (const t of a) if (b.has(t)) return true;
+  return false;
 }
 
 /**
@@ -90,10 +130,15 @@ function identity(job: PublicJob): string {
 }
 
 export function scoreSimilarity(current: PublicJob, candidate: PublicJob): number {
-  const overlap = titleOverlap(current.title, candidate.title);
-  // Rule 1. No shared role word, no similarity, whatever the metadata says.
-  if (overlap <= 0) return 0;
-  let score = overlap * 4;
+  const a = splitTitle(current.title);
+  const b = splitTitle(candidate.title);
+  // Rule 1. No shared role word, no similarity, whatever the level or the
+  // metadata says.
+  if (!intersects(a.role, b.role)) return 0;
+  let score = titleOverlap(current.title, candidate.title) * 4;
+  // The overlap divides by the shorter title, so "AI Engineer" ties with
+  // "Senior AI Engineer" against a senior posting. This breaks that tie.
+  if (intersects(a.level, b.level)) score += SHARED_LEVEL_BONUS;
   if (sameish(current.industry, candidate.industry)) score += 2;
   if (sameish(current.workModel, candidate.workModel)) score += 1.5;
   if (sameish(current.employmentType, candidate.employmentType)) score += 1;
