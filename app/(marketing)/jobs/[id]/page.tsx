@@ -9,7 +9,7 @@ import { AccountAction, PublicApplyLink, ResumeCheckLink } from "@/components/se
 import { JobChip, JobDescriptionBlocks, JobFact } from "@/components/jobs/JobPresentation";
 import { Card, CardContent } from "@/components/ui/card";
 import { SITE_URL } from "@/lib/brand";
-import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull, validThroughFor } from "@/lib/jobFacts";
+import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { fetchPublicJob, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
@@ -67,7 +67,9 @@ function jobPostingSchema(job: PublicJob) {
     title: job.title,
     description: job.description,
     datePosted: job.postedAt,
-    validThrough: validThroughFor(job.postedAt),
+    // No `validThrough`: the API holds no closing date, and Google says to leave
+    // it out when the expiry is unknown. A guess goes stale while the job is
+    // still open. A closed job is a 404 here, which is how it gets retired.
     directApply: false,
     employmentType: job.employmentType?.replace(/[^a-z0-9]+/gi, "_").toUpperCase() || undefined,
     hiringOrganization: { "@type": "Organization", name: job.company, sameAs: domain },

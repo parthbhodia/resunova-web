@@ -49,22 +49,6 @@ export function formatPostedAt(iso: string | null): string | null {
   return m === 1 ? "1 month ago" : `${m} months ago`;
 }
 
-/**
- * Google's Jobs rich-result eligibility treats `validThrough` as effectively
- * required; without it Google applies its own undocumented assumption about
- * when a listing expires. The API does not give us a real closing date, so —
- * same as Indeed, LinkedIn and every ATS-hosted posting page does absent one —
- * this estimates 30 days from `postedAt`, which is Google's own documented
- * fallback for exactly this case. Never presented as a scraped fact: it is an
- * estimate schema.org's own field definition expects publishers to supply.
- */
-export function validThroughFor(postedAt: string | null): string | undefined {
-  if (!postedAt) return undefined;
-  const ts = Date.parse(postedAt);
-  if (Number.isNaN(ts)) return undefined;
-  return new Date(ts + 30 * 86_400_000).toISOString();
-}
-
 export type SalaryFields = {
   salaryMin: number | null;
   salaryMax: number | null;

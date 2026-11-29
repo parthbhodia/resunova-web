@@ -64,9 +64,16 @@ describe("public job page: an open posting", () => {
     const [ld] = ldBlocks(container);
     expect(ld["@type"]).toBe("JobPosting");
     expect(ld.title).toBe("Backend Engineer");
-    expect(ld.validThrough).toBe("2026-12-20T00:00:00.000Z");
     expect(ld.url).toBe(`https://www.resunova.io/jobs/${ID}/`);
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
+  });
+
+  it("claims no expiry date, however long ago the job was posted", async () => {
+    fetchPublicJob.mockResolvedValue(job({ postedAt: "2020-01-01T00:00:00+00:00" }));
+    const { container } = render(await PublicJobPage(params()));
+    const [ld] = ldBlocks(container);
+    expect(ld.datePosted).toBe("2020-01-01T00:00:00+00:00");
+    expect(ld).not.toHaveProperty("validThrough");
   });
 
   it("is offered to search, with its own canonical address", async () => {
