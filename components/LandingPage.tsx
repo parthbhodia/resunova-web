@@ -1,5 +1,5 @@
 "use client";
-import { JOBS_ENABLED } from "@/lib/featureFlags";
+import { JOBS_ENABLED, JOBS_ENTRY_HREF } from "@/lib/featureFlags";
 import { IS_STORE_LIVE } from "@/lib/extensionContent";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { TAILOR_ROUTE, tailorHref } from "@/lib/tailorRoute";
@@ -1100,7 +1100,7 @@ export default function LandingPage() {
             <nav className="lp-footer-nav" aria-label="Footer" style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
               {[
                 ["Blog", "/blog"],
-                ...(JOBS_ENABLED ? [["Jobs", "/jobs/"] as [string, string]] : []),
+                ...(JOBS_ENABLED ? [["Jobs", JOBS_ENTRY_HREF] as [string, string]] : []),
                 ["Resume Examples", "/resume-examples"],
                 ["Skills for Resume", "/skills-for-resume"],
                 ["Cover Letter", "/cover-letter"],
