@@ -27,6 +27,11 @@ vi.mock("@/lib/publicJobs", async (importOriginal) => ({
 const reader: { signedIn: boolean | null } = { signedIn: null };
 vi.mock("@/hooks/useReaderSignedIn", () => ({ useReaderSignedIn: () => reader.signedIn }));
 
+// The signed-in redirect has its own tests (openJobInApp.test.tsx). Left real
+// here, the signed-in cases below would navigate away from the page they are
+// reading, and jsdom does not implement navigation.
+vi.mock("@/components/seo/OpenJobInApp", () => ({ default: () => null }));
+
 import JobsIndexPage, { generateMetadata as generateListMetadata } from "@/app/(marketing)/jobs/page";
 import PublicJobPage, { generateMetadata, generateStaticParams } from "@/app/(marketing)/jobs/[id]/page";
 
