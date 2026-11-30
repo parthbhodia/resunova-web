@@ -7,7 +7,17 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import FixEverythingCard, { BLANKS_SHOWN, REFUSED_SHOWN, blankBoxWidthCh, type FixRunState } from "@/components/analyze/FixEverythingCard";
+import FixEverythingCard, {
+  BLANKS_SHOWN,
+  FixLinesBar,
+  FixResults,
+  REFUSED_SHOWN,
+  TOUCH_FIELD_FONT_PX,
+  blankBoxWidthCh,
+  fixableLines,
+  hasFixResults,
+  type FixRunState,
+} from "@/components/analyze/FixEverythingCard";
 import type { BlankLine } from "@/lib/lineFixes";
 
 const idle: FixRunState = { status: "idle" };
@@ -219,5 +229,88 @@ describe("filling in the numbers", () => {
     show({ linesToFix: 3, blanks });
     expect(screen.getByRole("button", { name: "Fix all 3 lines" })).toBeTruthy();
     expect(screen.getAllByTestId("blank-row")).toHaveLength(2);
+  });
+});
+
+describe("on a narrow screen the two parts stand apart", () => {
+  const refused = [{ text: "A line that was refused", needs: "Keep it between 6 and 40 words." }];
+
+  it("how many lines the button can still help", () => {
+    expect(fixableLines(9, idle)).toBe(9);
+    expect(fixableLines(null, idle)).toBe(0);
+    expect(fixableLines(9, { status: "working" })).toBe(9);
+    expect(fixableLines(3, { status: "done", fixed: 6, refused })).toBe(2);
+    expect(fixableLines(1, { status: "done", fixed: 6, refused })).toBe(0);
+    expect(fixableLines(0, { status: "done", fixed: 6, refused })).toBe(0);
+  });
+
+  it("the bar says how many lines lose points and offers to fix them", () => {
+    const onFix = vi.fn();
+    render(<FixLinesBar linesToFix={4} run={idle} onFix={onFix} />);
+    expect(screen.getByTestId("fix-lines-bar").textContent).toContain("4 lines still lose points");
+    fireEvent.click(screen.getByRole("button", { name: "Fix all 4 lines" }));
+    expect(onFix).toHaveBeenCalledTimes(1);
+  });
+
+  it("the bar's button is tall enough for a thumb", () => {
+    render(<FixLinesBar linesToFix={4} run={idle} onFix={() => {}} />);
+    expect((screen.getByTestId("fix-all-lines") as HTMLButtonElement).style.minHeight).toBe("44px");
+  });
+
+  it("the bar holds while working and goes when no line is left for it", () => {
+    const { rerender, container } = render(<FixLinesBar linesToFix={4} run={{ status: "working" }} onFix={() => {}} />);
+    expect((screen.getByTestId("fix-all-lines") as HTMLButtonElement).disabled).toBe(true);
+    rerender(<FixLinesBar linesToFix={0} run={{ status: "done", fixed: 4, refused: [] }} onFix={() => {}} />);
+    expect(container.firstChild).toBeNull();
+    rerender(<FixLinesBar linesToFix={1} run={{ status: "done", fixed: 3, refused }} onFix={() => {}} />);
+    expect(container.firstChild).toBeNull();
+    rerender(<FixLinesBar linesToFix={null} run={idle} onFix={() => {}} />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("whether there is anything to show under the button", () => {
+    expect(hasFixResults(idle, [])).toBe(false);
+    expect(hasFixResults({ status: "working" }, [])).toBe(false);
+    expect(hasFixResults({ status: "done", fixed: 0, refused: [] }, [])).toBe(true);
+    expect(hasFixResults({ status: "error", message: "x" }, [])).toBe(true);
+    expect(hasFixResults(idle, [blank(1, "Served [N] patients.")])).toBe(true);
+  });
+
+  it("the results show what was written, what was not, and the numbers, with no button", () => {
+    const onFill = vi.fn();
+    render(
+      <FixResults
+        run={{ status: "done", fixed: 3, refused }}
+        blanks={[blank(2, "Served [N] patients per shift.")]}
+        onFill={onFill}
+        onShow={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("fix-outcome").textContent).toBe("Rewrote 3 lines.");
+    expect(screen.getByTestId("refused-row").textContent).toContain("A line that was refused");
+    expect(screen.getAllByTestId("blank-row")).toHaveLength(1);
+    expect(screen.queryByTestId("fix-all-lines")).toBeNull();
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "14" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onFill).toHaveBeenCalledWith(2, "14");
+  });
+
+  it("the results are nothing at all before a run and with no blanks", () => {
+    const { container } = render(<FixResults run={idle} blanks={[]} onFill={() => {}} onShow={() => {}} />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("the results show a failure", () => {
+    render(<FixResults run={{ status: "error", message: "We couldn't write the fixes just now. Try again." }} blanks={[]} onFill={() => {}} onShow={() => {}} />);
+    expect(screen.getByRole("alert").textContent).toBe("We couldn't write the fixes just now. Try again.");
+  });
+
+  it("a box on a touch screen is large enough that focusing it does not zoom the page", () => {
+    const { rerender } = render(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} touch />);
+    expect(TOUCH_FIELD_FONT_PX).toBeGreaterThanOrEqual(16);
+    expect((screen.getByRole("textbox") as HTMLInputElement).style.fontSize).toBe(`${TOUCH_FIELD_FONT_PX}px`);
+    rerender(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} />);
+    expect((screen.getByRole("textbox") as HTMLInputElement).style.fontSize).toBe("12px");
   });
 });

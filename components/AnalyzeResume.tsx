@@ -31,7 +31,8 @@ import {
 } from "@/lib/countedScore";
 import { countedScoreOrNull, useCountedScoreForEdits } from "@/hooks/useCountedScoreForEdits";
 import CategoryChecks from "./analyze/CategoryChecks";
-import FixEverythingCard, { type FixRunState } from "./analyze/FixEverythingCard";
+import FixEverythingCard, { FixLinesBar, FixResults, hasFixResults, type FixRunState } from "./analyze/FixEverythingCard";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   LineFixError,
   fetchLineFixes,
@@ -135,6 +136,10 @@ export default function AnalyzeResume() {
   // Mobile/tablet: the score + category header collapses to a slim bar by
   // default so the résumé preview isn't pushed off-screen. Tap to expand.
   const [mobileHeadExpanded, setMobileHeadExpanded] = useState(false);
+  // The width at which this screen's own styles hide the plan's column and
+  // show the slim score bar instead. What is rendered has to follow it: a
+  // control that only sits in the hidden column cannot be reached.
+  const narrowScreen = useMediaQuery("(max-width: 1024px)");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   /** Accordion for category-detail flagged bullets (`bulletAnalysis` index, or null = all collapsed). */
   const [expandedFlaggedBulletIdx, setExpandedFlaggedBulletIdx] = useState<number | null>(null);
@@ -1696,14 +1701,16 @@ export default function AnalyzeResume() {
       azHistory={azHistory}
       azHistoryRows={azHistoryRows}
       fixEverything={
-        <FixEverythingCard
-          linesToFix={toFix ? toFix.lines : null}
-          run={fixRunForCard}
-          onFix={fixEveryLine}
-          blanks={blankLines}
-          onFill={fillBlankAt}
-          onShow={showBulletInResume}
-        />
+        narrowScreen ? null : (
+          <FixEverythingCard
+            linesToFix={toFix ? toFix.lines : null}
+            run={fixRunForCard}
+            onFix={fixEveryLine}
+            blanks={blankLines}
+            onFill={fillBlankAt}
+            onShow={showBulletInResume}
+          />
+        )
       }
     />
   );
@@ -2306,6 +2313,10 @@ export default function AnalyzeResume() {
                 <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
+            {/* The plan's column is not shown at this width, so its button lives here. */}
+            {narrowScreen ? (
+              <FixLinesBar linesToFix={toFix ? toFix.lines : null} run={fixRunForCard} onFix={fixEveryLine} />
+            ) : null}
             {mobileHeadExpanded && (
           <div className="az-mobile-score" style={{ marginBottom: 0 }}>
             {/* Score row */}
@@ -2450,6 +2461,15 @@ export default function AnalyzeResume() {
             ) : null}
           </div>
         )}
+
+        {/* Narrow screens: what "Fix all" did and the numbers to fill in, right
+            under the score bar and above the résumé. `order: 1` keeps it after
+            the bar in this width's column layout. */}
+        {narrowScreen && result && hasFixResults(fixRunForCard, blankLines) ? (
+          <div className="az-mobile-fix-results" style={{ order: 1, flexShrink: 0, padding: "0 14px 12px" }}>
+            <FixResults run={fixRunForCard} blanks={blankLines} onFill={fillBlankAt} onShow={showBulletInResume} touch />
+          </div>
+        ) : null}
 
         {/* Pre-result upload state */}
         {!result && !busy && (

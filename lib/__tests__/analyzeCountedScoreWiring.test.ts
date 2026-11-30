@@ -195,7 +195,7 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
   it("the card is given the count of the text on screen: the edited text's once counted, else the scan's", () => {
     const pick = analyze.slice(analyze.indexOf("const toFix: ToFix | null ="), analyze.indexOf("type FixRun ="));
     expect(pick).toMatch(/const toFix: ToFix \| null = liveCounted\s*\? liveCounted\.toFix\s*: scanToFix \?\?/);
-    expect(analyze).toMatch(/linesToFix=\{toFix \? toFix\.lines : null\}/);
+    expect(analyze.match(/linesToFix=\{toFix \? toFix\.lines : null\}/g)).toHaveLength(2);
   });
 
   it("an older scan's count is used only for the analysis it was counted for", () => {
@@ -254,6 +254,26 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
     const fill = analyze.slice(analyze.indexOf("const fillBlankAt = useCallback"), analyze.indexOf("const fixRunForCard = useMemo"));
     expect(fill).toMatch(/const next = fillBlank\(current, value\);\s*if \(next !== current\) st\.acceptBullet\(index, next, "custom"\);/);
     expect(analyze).toMatch(/const blankLines = useMemo\(\(\) => linesWithBlanks\(previewLineOverrides\), \[previewLineOverrides\]\);/);
+  });
+
+  it("on a narrow screen the button is under the score bar and the results below it, and the plan's card is not rendered", () => {
+    // At this width the plan's column is not shown. A second copy hidden with
+    // CSS would leave two of the same button in the page.
+    expect(analyze).toMatch(/const narrowScreen = useMediaQuery\("\(max-width: 1024px\)"\);/);
+    // The same width the screen's own styles switch on.
+    expect(analyze).toMatch(/@media \(max-width: 1024px\) \{\s*\.az-mobile-sticky-head \{/);
+    expect(analyze).toMatch(/fixEverything=\{\s*narrowScreen \? null : \(\s*<FixEverythingCard/);
+    const head = analyze.slice(analyze.indexOf('<div className="az-mobile-sticky-head">'), analyze.indexOf("{/* Pre-result upload state */}"));
+    expect(head).toMatch(/\{narrowScreen \? \(\s*<FixLinesBar linesToFix=\{toFix \? toFix\.lines : null\} run=\{fixRunForCard\} onFix=\{fixEveryLine\} \/>\s*\) : null\}/);
+    // The button comes before the details that open under the bar.
+    expect(head.indexOf("<FixLinesBar")).toBeLessThan(head.indexOf("{mobileHeadExpanded && ("));
+    expect(head).toMatch(/\{narrowScreen && result && hasFixResults\(fixRunForCard, blankLines\) \? \(/);
+    expect(head).toMatch(/<FixResults run=\{fixRunForCard\} blanks=\{blankLines\} onFill=\{fillBlankAt\} onShow=\{showBulletInResume\} touch \/>/);
+    // In this width's column layout the bar has order 1; the results follow it.
+    expect(head).toMatch(/className="az-mobile-fix-results" style=\{\{ order: 1,/);
+    expect(analyze.split("<FixEverythingCard").length - 1).toBe(1);
+    expect(analyze.split("<FixLinesBar").length - 1).toBe(1);
+    expect(analyze.split("<FixResults").length - 1).toBe(1);
   });
 
   it("the plan renders the card first, above the job prompt and the save card", () => {

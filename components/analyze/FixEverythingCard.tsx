@@ -14,6 +14,9 @@
 // needs, and is not offered to the button again: the click that just failed on
 // it is not a way to fix it.
 //
+// On a narrow screen the plan's column is not shown, so the same two parts are
+// placed separately: `FixLinesBar` under the score bar, `FixResults` below it.
+//
 // The card owns nothing but what is being typed. Counts come from the score
 // (they are counted from the text, like the score), and every sentence about
 // what happened is built from what actually happened.
@@ -68,7 +71,10 @@ const eyebrow: React.CSSProperties = {
 
 const body: React.CSSProperties = { fontSize: 11, color: "var(--muted)", lineHeight: 1.45 };
 
-function BlankRow({ row, onFill, onShow }: { row: BlankLine; onFill: FixEverythingCardProps["onFill"]; onShow: FixEverythingCardProps["onShow"] }) {
+/** A phone zooms the whole page when a field under 16px takes focus. */
+export const TOUCH_FIELD_FONT_PX = 16;
+
+function BlankRow({ row, onFill, onShow, touch }: { row: BlankLine; onFill: FixEverythingCardProps["onFill"]; onShow: FixEverythingCardProps["onShow"]; touch: boolean }) {
   const [typed, setTyped] = useState("");
   const blank = firstBlank(row.text);
   if (!blank) return null;
@@ -103,7 +109,7 @@ function BlankRow({ row, onFill, onShow }: { row: BlankLine; onFill: FixEverythi
             boxSizing: "content-box",
             verticalAlign: "baseline",
             fontFamily: "inherit",
-            fontSize: 12,
+            fontSize: touch ? TOUCH_FIELD_FONT_PX : 12,
             lineHeight: 1.3,
             padding: "2px 6px",
             margin: "0 2px",
@@ -137,68 +143,79 @@ function BlankRow({ row, onFill, onShow }: { row: BlankLine; onFill: FixEverythi
   );
 }
 
-export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFill, onShow }: FixEverythingCardProps) {
-  const working = run.status === "working";
-  const lines = linesToFix ?? 0;
-  const refused = run.status === "done" ? run.refused : [];
-  // Lines the button can still help: not the ones its last run failed on.
-  const fixable = Math.max(0, lines - refused.length);
-  const showFix = fixable > 0 || working;
-  const outcome = run.status === "done" ? fixOutcomeLine(run.fixed, refused.length) : "";
-  const showOutcome = outcome !== "" || refused.length > 0 || run.status === "error";
-  if (!showFix && !showOutcome && blanks.length === 0) return null;
+/** Lines the button can still help: not the ones its last run failed on. */
+export function fixableLines(linesToFix: number | null, run: FixRunState): number {
+  const refused = run.status === "done" ? run.refused.length : 0;
+  return Math.max(0, (linesToFix ?? 0) - refused);
+}
 
+function losingPoints(lines: number): string {
+  return lines === 1 ? "1 line still loses points" : `${lines} lines still lose points`;
+}
+
+function FixButton({ fixable, working, onFix, minHeight }: { fixable: number; working: boolean; onFix: () => void; minHeight: number }) {
+  return (
+    <button
+      type="button"
+      onClick={onFix}
+      disabled={working}
+      data-testid="fix-all-lines"
+      style={{
+        width: "100%",
+        minHeight,
+        padding: "9px 12px",
+        borderRadius: 8,
+        border: "none",
+        background: "var(--accent)",
+        color: "var(--on-fill)",
+        fontSize: 13,
+        fontWeight: 700,
+        cursor: working ? "default" : "pointer",
+        opacity: working ? 0.7 : 1,
+        fontFamily: "inherit",
+      }}
+    >
+      {working ? "Rewriting…" : fixButtonLabel(fixable)}
+    </button>
+  );
+}
+
+/** Whether there is anything to show under the button: a finished run, an error, or blanks to fill. */
+export function hasFixResults(run: FixRunState, blanks: BlankLine[]): boolean {
+  return blanks.length > 0 || run.status === "error" || run.status === "done";
+}
+
+interface FixResultsProps {
+  run: FixRunState;
+  blanks: BlankLine[];
+  onFill: FixEverythingCardProps["onFill"];
+  onShow: FixEverythingCardProps["onShow"];
+  /** On a touch screen: fields large enough that focusing one does not zoom the page. */
+  touch?: boolean;
+}
+
+/**
+ * What the last run did and what is left for the person: the lines it wrote,
+ * the lines it could not, and a box for each number still to fill in.
+ */
+export function FixResults({ run, blanks, onFill, onShow, touch = false }: FixResultsProps) {
+  if (!hasFixResults(run, blanks)) return null;
+  const refused = run.status === "done" ? run.refused : [];
+  const outcome = run.status === "done" ? fixOutcomeLine(run.fixed, refused.length) : "";
   const shown = blanks.slice(0, BLANKS_SHOWN);
   const more = blanks.length - shown.length;
   const refusedShown = refused.slice(0, REFUSED_SHOWN);
   const refusedMore = refused.length - refusedShown.length;
 
   return (
-    <div
-      data-testid="fix-everything"
-      style={{ marginBottom: 12, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}
-    >
-      {showFix ? (
-        <>
-          <div style={eyebrow}>Raise your score</div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 4 }}>
-            {lines === 1 ? "1 line still loses points" : `${lines} lines still lose points`}
-          </div>
-          <div style={{ ...body, marginBottom: 10 }}>
-            One click rewrites them. A rewrite is kept only if it passes the checks behind your score.
-          </div>
-          <button
-            type="button"
-            onClick={onFix}
-            disabled={working}
-            data-testid="fix-all-lines"
-            style={{
-              width: "100%",
-              minHeight: 40,
-              padding: "9px 12px",
-              borderRadius: 8,
-              border: "none",
-              background: "var(--accent)",
-              color: "var(--on-fill)",
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: working ? "default" : "pointer",
-              opacity: working ? 0.7 : 1,
-              fontFamily: "inherit",
-            }}
-          >
-            {working ? "Rewriting…" : fixButtonLabel(fixable)}
-          </button>
-        </>
-      ) : null}
-
+    <div data-testid="fix-results" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {outcome ? (
-        <div role="status" data-testid="fix-outcome" style={{ ...body, marginTop: showFix ? 10 : 0, color: "var(--text)" }}>
+        <div role="status" data-testid="fix-outcome" style={{ ...body, color: "var(--text)" }}>
           {outcome}
         </div>
       ) : null}
       {refused.length > 0 ? (
-        <div data-testid="fix-refused" style={{ marginTop: showFix || outcome ? 10 : 0 }}>
+        <div data-testid="fix-refused">
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)", lineHeight: 1.4 }}>
             {refused.length === 1 ? "1 line needs your own edit" : `${refused.length} lines need your own edit`}
           </div>
@@ -231,13 +248,13 @@ export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFi
         </div>
       ) : null}
       {run.status === "error" ? (
-        <div role="alert" data-testid="fix-error" style={{ ...body, marginTop: showFix ? 10 : 0, color: "var(--red-ink, var(--red))" }}>
+        <div role="alert" data-testid="fix-error" style={{ ...body, color: "var(--red-ink, var(--red))" }}>
           {run.message}
         </div>
       ) : null}
 
       {blanks.length > 0 ? (
-        <div style={{ marginTop: showFix || showOutcome ? 14 : 0 }}>
+        <div>
           <div style={eyebrow}>Your numbers</div>
           <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 4 }}>
             {blanks.length === 1 ? "1 number to fill in" : `${blanks.length} numbers to fill in`}
@@ -247,7 +264,7 @@ export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFi
           </div>
           <ul style={{ margin: 0, padding: 0 }}>
             {shown.map((row) => (
-              <BlankRow key={`${row.index}:${row.text}`} row={row} onFill={onFill} onShow={onShow} />
+              <BlankRow key={`${row.index}:${row.text}`} row={row} onFill={onFill} onShow={onShow} touch={touch} />
             ))}
           </ul>
           {more > 0 ? (
@@ -257,6 +274,59 @@ export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFi
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * The button alone, for a narrow screen, where the plan's column is not shown.
+ * It sits under the score bar; what the run did is shown by `FixResults` below it.
+ */
+export function FixLinesBar({ linesToFix, run, onFix }: Pick<FixEverythingCardProps, "linesToFix" | "run" | "onFix">) {
+  const working = run.status === "working";
+  const fixable = fixableLines(linesToFix, run);
+  if (fixable <= 0 && !working) return null;
+  return (
+    <div data-testid="fix-lines-bar">
+      <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 6 }}>
+        {losingPoints(linesToFix ?? 0)}
+      </div>
+      <FixButton fixable={fixable} working={working} onFix={onFix} minHeight={44} />
+    </div>
+  );
+}
+
+export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFill, onShow }: FixEverythingCardProps) {
+  const working = run.status === "working";
+  const fixable = fixableLines(linesToFix, run);
+  const showFix = fixable > 0 || working;
+  if (!showFix && !hasFixResults(run, blanks)) return null;
+
+  return (
+    <div
+      data-testid="fix-everything"
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        marginBottom: 12,
+        paddingBottom: 12,
+        borderBottom: "1px solid var(--border)",
+      }}
+    >
+      {showFix ? (
+        <div>
+          <div style={eyebrow}>Raise your score</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 4 }}>
+            {losingPoints(linesToFix ?? 0)}
+          </div>
+          <div style={{ ...body, marginBottom: 10 }}>
+            One click rewrites them. A rewrite is kept only if it passes the checks behind your score.
+          </div>
+          <FixButton fixable={fixable} working={working} onFix={onFix} minHeight={40} />
+        </div>
+      ) : null}
+      <FixResults run={run} blanks={blanks} onFill={onFill} onShow={onShow} />
     </div>
   );
 }
