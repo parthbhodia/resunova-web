@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
@@ -192,6 +193,15 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                   person to upload one. One job, one page, two stories.
                 */}
                 <MatchResumeAction jd={job.description} inAppHref={inApp} style={jobActionSecondary} />
+                {/*
+                  A way into the app for everyone, signed in or not: the feed
+                  opens on this job with search and filters around it. Nofollow
+                  so crawlers spend their time on job pages, not on a query URL
+                  per posting.
+                */}
+                <Link href={inApp} prefetch={false} rel="nofollow" style={jobActionSecondary}>
+                  Open in job feed
+                </Link>
               </div>
               {posted && <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>Posted {posted}</p>}
             </CardContent>

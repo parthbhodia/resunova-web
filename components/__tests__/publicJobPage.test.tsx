@@ -196,7 +196,19 @@ describe("public job page: laid out like the job inside the app", () => {
       "Upload your résumé",
       "Upload your résumé",
     ]);
-    expect(hrefs(c, `/?view=jobs&job=${ID}`)).toHaveLength(0);
+    // The only in-app link is the one that says what it is; none claims a match.
+    expect(hrefs(c, `/?view=jobs&job=${ID}`).map((a) => a.textContent)).toEqual(["Open in job feed"]);
+  });
+
+  it("offers every reader a way into the job feed, opened on this job, that crawlers skip", async () => {
+    for (const signedIn of [false, true]) {
+      reader.signedIn = signedIn;
+      const c = await rendered();
+      const link = hrefs(c, `/?view=jobs&job=${ID}`).filter((a) => a.textContent === "Open in job feed");
+      expect(link).toHaveLength(1);
+      expect(link[0].getAttribute("rel")).toBe("nofollow");
+      cleanup();
+    }
   });
 
   it("sends a signed-in reader to the match against the résumé they already have", async () => {
