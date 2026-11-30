@@ -67,7 +67,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
   {
     slug: "smiling-in-job-interviews",
     seoTitle: "Should You Smile in a Job Interview? High vs Low Status",
-    title: "The Waiter and the Chef: Why Smiling Less Can Help Your Job Interview",
+    title: "Why Smiling Less Can Help Your Job Interview",
     description:
       "A smile that asks for approval quietly lowers your status. What theater, hiring research, and a busy restaurant teach about when to smile in an interview, and how to turn the tables.",
     seoDescription:

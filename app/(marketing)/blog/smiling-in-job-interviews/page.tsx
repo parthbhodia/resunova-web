@@ -13,7 +13,7 @@ import { blogPostCanonical, createBlogPostMetadata } from "@/lib/atsBlogPosts";
 
 const SLUG = "smiling-in-job-interviews";
 const CANONICAL = blogPostCanonical(SLUG);
-const TITLE = "The Waiter and the Chef: Why Smiling Less Can Help Your Job Interview";
+const TITLE = "Why Smiling Less Can Help Your Job Interview";
 
 export const metadata = createBlogPostMetadata("smiling-in-job-interviews");
 
