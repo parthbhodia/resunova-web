@@ -1,20 +1,19 @@
 /**
- * Deterministic estimated-score preview for the Analyze edit loop.
+ * The web's own projection of the score after applied fixes. A FALLBACK.
  *
- * The real overallScore is an LLM judgment (comprehensive analysis), so it
- * can't be recomputed client-side — but applied fixes CAN be verified
- * deterministically, the same way the backend honesty validators do it:
- * a quantification fix must actually add a numeral; any other fix must
- * materially change the text. Each verified fix recovers part of the gap in
- * the categories that bullet was flagged for (the SAME categorization the
- * banner/badge counts use, via bulletBelongsToCategory), and the overall
- * shifts by the mean category delta — mirroring the backend calibration's
- * mean(categoryScores) design without pretending to reimplement it.
+ * The score is counted from the résumé's text by the API, and the exact score
+ * of the edited text comes from `POST /api/analyze-recount`
+ * (`lib/countedScore.ts`, `hooks/useCountedScoreForEdits.ts`). That is what
+ * the chip shows and what a save stores.
  *
- * This is an ESTIMATE for instant feedback. "Update score" runs the real
- * analysis and persists a verified result. The estimate itself is persisted
- * only on saved snapshots — analyses children and the linked resume_versions
- * row — always marked score_source='estimate', never as a verified grade.
+ * This module is what is left when that request cannot be made (an API that
+ * predates the recount, a dropped connection). It verifies each applied fix
+ * the way the backend validators do (a quantification fix must add a numeral;
+ * any other fix must materially change the text) and lets each verified fix
+ * recover part of the gap in the categories its bullet was flagged for.
+ *
+ * It is an ESTIMATE and is always shown and stored as one
+ * (`score_source='estimate'`), never as a counted score.
  */
 import {
   bulletBelongsToCategory,
@@ -29,6 +28,11 @@ export interface ScoreEstimate {
   projected: number;
   /** Applied fixes that deterministically verified (changed text / added numerals). */
   resolvedCount: number;
+  /** True when both numbers were counted from the text by the API: `projected`
+   *  is then the score a save stores, not a projection. Absent on an estimate. */
+  exact?: boolean;
+  /** An exact pair that is one edit behind while the newest edit is counted. */
+  pending?: boolean;
 }
 
 /** Numeral tokens (incl. $1.2M / 40% / 100,000) present in `text`. */

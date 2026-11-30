@@ -23,8 +23,13 @@ export interface AnalyzeRecord {
   version?:  number;
   rootId?:   string | null;
   /** Score provenance: 'llm' = verified re-score, 'estimate' = deterministic
-   *  save-edits estimate, null = original analysis. */
+   *  save-edits estimate, 'checks' = an edit saved with its counted score,
+   *  null = original analysis. */
   scoreSource?: string | null;
+  /** How the score was produced: 'checks_v1' when it was counted from the
+   *  text, absent for a scan from before that (a model's reading). Two scores
+   *  are only ever compared when this matches. */
+  scoreMethod?: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   result:    any;
 }
@@ -435,7 +440,7 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
 
   const { data, error } = await db
     .from("resume_analyses")
-    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source")
+    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source, score_method:result->>scoreMethod")
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -453,6 +458,7 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
     version:   (row.version as number | null) ?? 1,
     rootId:    (row.root_id as string | null) ?? (row.id as string),
     scoreSource: (row.score_source as string | null) ?? null,
+    scoreMethod: ((row as { score_method?: string | null }).score_method as string | null) ?? null,
     result:    null,
   }));
 }
@@ -483,6 +489,7 @@ export async function fetchAnalysisById(id: string): Promise<AnalyzeRecord | nul
     version:   (data.version as number | null) ?? 1,
     rootId:    (data.root_id as string | null) ?? (data.id as string),
     scoreSource: (data.score_source as string | null) ?? null,
+    scoreMethod: typeof data.result?.scoreMethod === "string" ? (data.result.scoreMethod as string) : null,
     result:    data.result,
   };
 }
@@ -530,7 +537,12 @@ export async function createAnalysisVersion(
   parent: { id: string; version?: number; rootId?: string | null; label: string },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   result: any,
-  opts?: { label?: string },
+  opts?: {
+    label?: string;
+    /** 'checks' when the score saved with the edit was counted from the saved
+     *  text; 'estimate' (the default) when it is the web's own projection. */
+    scoreSource?: "estimate" | "checks";
+  },
 ): Promise<AnalyzeRecord | null> {
   const db = getSupabaseClient();
   const { data: { session } } = await db.auth.getSession();
@@ -538,6 +550,7 @@ export async function createAnalysisVersion(
 
   const rootId  = parent.rootId ?? parent.id;
   const label   = opts?.label ?? parent.label;
+  const scoreSource = opts?.scoreSource ?? "estimate";
 
   // Next ordinal across the WHOLE root group (not parent.version + 1), so saving
   // from a RESTORED older version still yields a strictly increasing head rather
@@ -567,7 +580,7 @@ export async function createAnalysisVersion(
       parent_id:  parent.id,
       version,
       root_id:    rootId,
-      score_source: "estimate",
+      score_source: scoreSource,
     })
     .select("id, created_at")
     .single();
@@ -584,7 +597,8 @@ export async function createAnalysisVersion(
     parentId:  parent.id,
     version,
     rootId,
-    scoreSource: "estimate",
+    scoreSource,
+    scoreMethod: typeof result?.scoreMethod === "string" ? (result.scoreMethod as string) : null,
     result,
   };
 }
