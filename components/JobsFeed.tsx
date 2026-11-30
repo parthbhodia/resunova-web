@@ -24,6 +24,7 @@ import { getSupabaseClient, upsertUserProfile, fetchJobPrepStatuses, fetchAnalys
 import { loadProfile, saveProfile } from "@/lib/profileStorage";
 import { fetchJobDetail, prefetchJobDetail, invalidateJobDetail, fetchCompanyOptions, fetchTitleOptions, type JobDetail as JobDetailData, type CompanyOption, type TitleOption } from "@/lib/jobsApi";
 import SearchableSelect, { type SelectItem } from "@/components/SearchableSelect";
+import { fetchQueryReading, type QueryReading } from "@/lib/jobQueryReading";
 import { trackApply } from "@/lib/analytics";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
 import { useSignInDialog } from "@/components/SignInDialog";
@@ -949,6 +950,13 @@ export default function JobsFeed({
   }, [search]);
   // Remember a committed free-text search (typed + settled via the 400ms debounce).
   useEffect(() => { if (debouncedSearch.trim()) pushRecent(debouncedSearch); }, [debouncedSearch, pushRecent]);
+  // The filters the API reads out of the settled search text, to show under the box.
+  const [queryReading, setQueryReading] = useState<QueryReading | null>(null);
+  useEffect(() => {
+    let ignore = false;
+    fetchQueryReading(debouncedSearch).then((reading) => { if (!ignore) setQueryReading(reading); });
+    return () => { ignore = true; };
+  }, [debouncedSearch]);
   const searchItems = useMemo<SelectItem[]>(() => {
     const q = search.trim();
     const items: SelectItem[] = [];
@@ -1922,6 +1930,21 @@ export default function JobsFeed({
               <LocationPicker value={locationText} onChange={setLocationText} />
             </FilterMenu>
           </div>
+
+          {/* What the API read out of the typed search ("over 200k remote"). It
+              filters on these by itself, so say so. */}
+          {queryReading && (
+            <div role="status" data-testid="query-reading" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 13, color: "var(--muted)" }}>
+              <span>From your search:</span>
+              {queryReading.labels.map((label) => (
+                <span key={label} style={{ fontWeight: 600, color: "var(--accent-ink)", background: "var(--accent-bg)", padding: "3px 10px", borderRadius: 999 }}>
+                  {label}
+                </span>
+              ))}
+              {queryReading.text && <span>Searching for “{queryReading.text}”.</span>}
+              {queryReading.hidesUnpaid && <span style={{ color: "var(--dim)" }}>Jobs that don&apos;t list pay are hidden.</span>}
+            </div>
+          )}
 
           {/* Row 2 — filter dropdowns. One swipeable line on phones (see
               .rn-scroll-rail); wraps as before on desktop. */}
