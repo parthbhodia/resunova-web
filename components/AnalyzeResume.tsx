@@ -38,9 +38,11 @@ import {
   fetchLineFixes,
   fillBlank,
   lineFixFailureMessage,
+  linesToCheck,
   linesWithBlanks,
   planLineFixes,
   refusedStillInText,
+  replaceFigure,
   type UnfixedLine,
 } from "@/lib/lineFixes";
 import { resumeFileClientError } from "@/lib/utils";
@@ -181,6 +183,7 @@ export default function AnalyzeResume() {
   const rewriteEdits = useResumeAnalyzeStore((s) => s.rewriteEdits);
   const patchRewrite = useResumeAnalyzeStore((s) => s.patchRewrite);
   const previewLineOverrides = useResumeAnalyzeStore((s) => s.lineOverrides);
+  const estimatedFigures = useResumeAnalyzeStore((s) => s.estimatedFigures);
   // Bullets whose fix has been applied to the preview count as resolved for
   // the sidebar badges / need-work counts.
   const resolvedBulletIndices = useMemo(
@@ -971,7 +974,7 @@ export default function AnalyzeResume() {
           prev ? { ...prev, bulletAnalysis: [...(prev.bulletAnalysis ?? []), ...plan.added] } : prev,
         );
       }
-      st.applyLineFixes(plan.overrides);
+      st.applyLineFixes(plan.overrides, plan.estimated);
       if (fixed.summary) st.setSummaryOverride(fixed.summary.improved);
       setFixRun({
         forId,
@@ -997,6 +1000,27 @@ export default function AnalyzeResume() {
     if (!current) return;
     const next = fillBlank(current, value);
     if (next !== current) st.acceptBullet(index, next, "custom");
+  }, []);
+  // Applied lines that hold a figure the model wrote. The score counts such a
+  // figure in full and nothing in the résumé marks it, so this list is where
+  // the person sees which numbers are not theirs yet.
+  const checkLines = useMemo(
+    () => linesToCheck(previewLineOverrides, estimatedFigures),
+    [previewLineOverrides, estimatedFigures],
+  );
+  const correctFigureAt = useCallback((index: number, figure: string, value: string) => {
+    const st = useResumeAnalyzeStore.getState();
+    const current = st.lineOverrides[index];
+    if (!current) return;
+    const next = replaceFigure(current, figure, value);
+    if (next === current) return;
+    st.acceptBullet(index, next, "custom");
+    // The figure in the line is the person's own now.
+    st.confirmEstimates(index, figure);
+  }, []);
+  const confirmFigures = useCallback((lines: number[], figure?: string) => {
+    const st = useResumeAnalyzeStore.getState();
+    for (const index of lines) st.confirmEstimates(index, figure);
   }, []);
   // The last run as the card shows it. A line it could not fix is listed only
   // while it is still in the résumé as written.
@@ -1708,6 +1732,9 @@ export default function AnalyzeResume() {
             onFix={fixEveryLine}
             blanks={blankLines}
             onFill={fillBlankAt}
+            checks={checkLines}
+            onCorrect={correctFigureAt}
+            onConfirm={confirmFigures}
             onShow={showBulletInResume}
           />
         )
@@ -2465,9 +2492,18 @@ export default function AnalyzeResume() {
         {/* Narrow screens: what "Fix all" did and the numbers to fill in, right
             under the score bar and above the résumé. `order: 1` keeps it after
             the bar in this width's column layout. */}
-        {narrowScreen && result && hasFixResults(fixRunForCard, blankLines) ? (
+        {narrowScreen && result && hasFixResults(fixRunForCard, blankLines, checkLines) ? (
           <div className="az-mobile-fix-results" style={{ order: 1, flexShrink: 0, padding: "0 14px 12px" }}>
-            <FixResults run={fixRunForCard} blanks={blankLines} onFill={fillBlankAt} onShow={showBulletInResume} touch />
+            <FixResults
+              run={fixRunForCard}
+              blanks={blankLines}
+              onFill={fillBlankAt}
+              onShow={showBulletInResume}
+              checks={checkLines}
+              onCorrect={correctFigureAt}
+              onConfirm={confirmFigures}
+              touch
+            />
           </div>
         ) : null}
 

@@ -116,3 +116,103 @@ describe("a saved draft that points past the list", () => {
     expect(useResumeAnalyzeStore.getState().analysisBullets.map((b) => b.originalBullet)).toEqual(["Other"]);
   });
 });
+
+describe("the figures a rewrite wrote", () => {
+  const written = { 0: "Built line zero for 4 teams.", 1: "Led line one for 12 stores, cutting waste by 35%." };
+
+  it("are kept with the lines they were written into", () => {
+    useResumeAnalyzeStore.getState().applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"], 1: ["12", "35%"] });
+  });
+
+  it("are not kept for a fix that had nowhere to land", () => {
+    useResumeAnalyzeStore.getState().applyLineFixes({ 0: written[0], 9: "Nowhere to land for 3 teams." }, { 0: ["4"], 9: ["3"] });
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"] });
+  });
+
+  it("a second rewrite of a line replaces what was listed for it, and leaves other lines alone", () => {
+    const store = useResumeAnalyzeStore.getState();
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    store.applyLineFixes({ 1: "Led line one for the region." });
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"] });
+    store.applyLineFixes({ 0: "Built line zero for 7 teams." }, { 0: ["7"] });
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["7"] });
+  });
+
+  it("the person can say one figure is right, a whole line, or all of them", () => {
+    const store = useResumeAnalyzeStore.getState();
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    store.confirmEstimates(1, "12");
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"], 1: ["35%"] });
+    store.confirmEstimates(1, "35%");
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"] });
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    store.confirmEstimates(1);
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"] });
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    store.confirmEstimates();
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({});
+  });
+
+  it("saying a figure is right changes nothing in the résumé", () => {
+    const store = useResumeAnalyzeStore.getState();
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    const before = useResumeAnalyzeStore.getState();
+    store.confirmEstimates(1, "12");
+    store.confirmEstimates(7);
+    const after = useResumeAnalyzeStore.getState();
+    // The same objects: a recount is not asked for and "Fix all" does not read it as an edit.
+    expect(after.lineOverrides).toBe(before.lineOverrides);
+    expect(after.acceptedBullets).toBe(before.acceptedBullets);
+    expect(after.summaryOverride).toBe(before.summaryOverride);
+    expect(after.hiddenPaths).toBe(before.hiddenPaths);
+  });
+
+  it("another résumé starts with none", () => {
+    const store = useResumeAnalyzeStore.getState();
+    store.applyLineFixes(written, { 0: ["4"] });
+    store.hydrateFromAnalysis({ extractedText: "• Other", bulletAnalysis: [bullet("Other")], resumeHeader: [], structuredResume: null, bulletMap: [] });
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({});
+  });
+
+  it("are saved with a draft and come back with it", () => {
+    const store = useResumeAnalyzeStore.getState();
+    store.applyLineFixes(written, { 0: ["4"], 1: ["12", "35%"] });
+    store.persistEdits("draft-1");
+    store.confirmEstimates();
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({});
+    expect(store.restoreEdits("draft-1")).toBe(true);
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"], 1: ["12", "35%"] });
+    expect(useResumeAnalyzeStore.getState().lineOverrides).toEqual(written);
+  });
+
+  it("a saved figure for a line whose edit did not come back is dropped", () => {
+    const store = useResumeAnalyzeStore.getState();
+    const start = store.appendAnalysisBullets([bullet("Line two", 50)]);
+    store.applyLineFixes({ 0: written[0], [start]: "Scheduled line two for 6 warehouses." }, { 0: ["4"], [start]: ["6"] });
+    store.persistEdits("draft-2");
+    // A later sitting: the scan lists two bullets, so the added one is gone.
+    store.hydrateFromAnalysis({
+      extractedText: "• Line zero\n• Line one\n",
+      bulletAnalysis: [bullet("Line zero"), bullet("Line one")],
+      resumeHeader: [],
+      structuredResume: null,
+      bulletMap: [],
+    });
+    expect(store.restoreEdits("draft-2")).toBe(true);
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({ 0: ["4"] });
+  });
+
+  it("a draft saved before figures were kept restores with none", () => {
+    localStorage.setItem("rn_az_edit_v2_old", JSON.stringify({
+      version: 2,
+      lineOverrides: { 0: written[0] },
+      rewriteEdits: {},
+      acceptedBullets: { 0: "ai" },
+      savedAt: "2026-11-01T00:00:00.000Z",
+    }));
+    expect(useResumeAnalyzeStore.getState().restoreEdits("old")).toBe(true);
+    expect(useResumeAnalyzeStore.getState().estimatedFigures).toEqual({});
+    expect(useResumeAnalyzeStore.getState().lineOverrides).toEqual({ 0: written[0] });
+  });
+});

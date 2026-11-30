@@ -9,16 +9,18 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import FixEverythingCard, {
   BLANKS_SHOWN,
+  CHECKS_SHOWN,
   FixLinesBar,
   FixResults,
   REFUSED_SHOWN,
   TOUCH_FIELD_FONT_PX,
   blankBoxWidthCh,
+  figureBoxWidthCh,
   fixableLines,
   hasFixResults,
   type FixRunState,
 } from "@/components/analyze/FixEverythingCard";
-import type { BlankLine } from "@/lib/lineFixes";
+import type { BlankLine, CheckLine } from "@/lib/lineFixes";
 
 const idle: FixRunState = { status: "idle" };
 
@@ -26,11 +28,28 @@ function show(over: Partial<React.ComponentProps<typeof FixEverythingCard>> = {}
   const onFix = vi.fn();
   const onFill = vi.fn();
   const onShow = vi.fn();
+  const onCorrect = vi.fn();
+  const onConfirm = vi.fn();
   const view = render(
-    <FixEverythingCard linesToFix={9} run={idle} onFix={onFix} blanks={[]} onFill={onFill} onShow={onShow} {...over} />,
+    <FixEverythingCard
+      linesToFix={9}
+      run={idle}
+      onFix={onFix}
+      blanks={[]}
+      onFill={onFill}
+      onShow={onShow}
+      checks={[]}
+      onCorrect={onCorrect}
+      onConfirm={onConfirm}
+      {...over}
+    />,
   );
-  return { onFix, onFill, onShow, ...view };
+  return { onFix, onFill, onShow, onCorrect, onConfirm, ...view };
 }
+
+/** Nothing written in: what every test about something else passes. */
+const noChecks = { checks: [] as CheckLine[], onCorrect: () => {}, onConfirm: () => {} };
+const check = (index: number, text: string, figures: string[]): CheckLine => ({ index, text, figures });
 
 const blank = (index: number, text: string): BlankLine => ({ index, text });
 
@@ -284,6 +303,7 @@ describe("on a narrow screen the two parts stand apart", () => {
         blanks={[blank(2, "Served [N] patients per shift.")]}
         onFill={onFill}
         onShow={() => {}}
+        {...noChecks}
       />,
     );
     expect(screen.getByTestId("fix-outcome").textContent).toBe("Rewrote 3 lines.");
@@ -297,20 +317,166 @@ describe("on a narrow screen the two parts stand apart", () => {
   });
 
   it("the results are nothing at all before a run and with no blanks", () => {
-    const { container } = render(<FixResults run={idle} blanks={[]} onFill={() => {}} onShow={() => {}} />);
+    const { container } = render(<FixResults run={idle} blanks={[]} onFill={() => {}} onShow={() => {}} {...noChecks} />);
     expect(container.firstChild).toBeNull();
   });
 
   it("the results show a failure", () => {
-    render(<FixResults run={{ status: "error", message: "We couldn't write the fixes just now. Try again." }} blanks={[]} onFill={() => {}} onShow={() => {}} />);
+    render(<FixResults run={{ status: "error", message: "We couldn't write the fixes just now. Try again." }} blanks={[]} onFill={() => {}} onShow={() => {}} {...noChecks} />);
     expect(screen.getByRole("alert").textContent).toBe("We couldn't write the fixes just now. Try again.");
   });
 
   it("a box on a touch screen is large enough that focusing it does not zoom the page", () => {
-    const { rerender } = render(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} touch />);
+    const { rerender } = render(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} {...noChecks} touch />);
     expect(TOUCH_FIELD_FONT_PX).toBeGreaterThanOrEqual(16);
     expect((screen.getByRole("textbox") as HTMLInputElement).style.fontSize).toBe(`${TOUCH_FIELD_FONT_PX}px`);
-    rerender(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} />);
+    rerender(<FixResults run={idle} blanks={[blank(2, "Served [N] patients.")]} onFill={() => {}} onShow={() => {}} {...noChecks} />);
     expect((screen.getByRole("textbox") as HTMLInputElement).style.fontSize).toBe("12px");
+  });
+});
+
+describe("numbers the model wrote", () => {
+  const two = [
+    check(2, "Cut prep time by 35% for 12 managers.", ["35%", "12"]),
+    check(5, "Scheduled freight for 6 warehouses.", ["6"]),
+  ];
+
+  it("says before the click that an estimate is written where a line has no number", () => {
+    show({ linesToFix: 9 });
+    expect(screen.getByTestId("fix-intro").textContent).toBe(
+      "One click rewrites them. Where a line has no number, we write in an estimate and list it for you to check.",
+    );
+  });
+
+  it("lists every written-in figure in a box holding the estimate, and counts them", () => {
+    show({ linesToFix: 0, run: { status: "done", fixed: 2, refused: [] }, checks: two });
+    const section = screen.getByTestId("fix-checks");
+    expect(within(section).getByText("3 numbers to check")).toBeTruthy();
+    expect(section.textContent).toContain("Your résumé did not give these figures, so we estimated them.");
+    const rows = within(section).getAllByTestId("check-row");
+    expect(rows).toHaveLength(2);
+    const boxes = within(section).getAllByTestId("figure-box") as HTMLInputElement[];
+    expect(boxes.map((b) => b.value)).toEqual(["35%", "12", "6"]);
+    // The line reads as it does in the résumé, with the boxes where the figures are.
+    expect(rows[0].textContent).toContain("Cut prep time by ");
+    expect(rows[0].textContent).toContain(" managers.");
+  });
+
+  it("uses the singular for one figure", () => {
+    show({ linesToFix: 0, checks: [two[1]] });
+    expect(screen.getByText("1 number to check")).toBeTruthy();
+    expect(screen.getByTestId("check-row-confirm").textContent).toBe("This is right");
+  });
+
+  it("a number typed over the estimate replaces that figure in that line", () => {
+    const { onCorrect, onConfirm } = show({ linesToFix: 0, checks: two });
+    const boxes = screen.getAllByTestId("figure-box");
+    fireEvent.change(boxes[0], { target: { value: "28%" } });
+    fireEvent.keyDown(boxes[0], { key: "Enter" });
+    expect(onCorrect).toHaveBeenCalledTimes(1);
+    expect(onCorrect).toHaveBeenCalledWith(2, "35%", "28%");
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("leaving the box keeps a changed number", () => {
+    const { onCorrect } = show({ linesToFix: 0, checks: two });
+    const boxes = screen.getAllByTestId("figure-box");
+    fireEvent.change(boxes[2], { target: { value: "9" } });
+    fireEvent.blur(boxes[2]);
+    expect(onCorrect).toHaveBeenCalledWith(5, "6", "9");
+  });
+
+  it("Enter on an unchanged estimate says that one figure is right", () => {
+    const { onCorrect, onConfirm } = show({ linesToFix: 0, checks: two });
+    fireEvent.keyDown(screen.getAllByTestId("figure-box")[1], { key: "Enter" });
+    expect(onConfirm).toHaveBeenCalledWith([2], "12");
+    expect(onCorrect).not.toHaveBeenCalled();
+  });
+
+  it("leaving an unchanged box says nothing about it", () => {
+    const { onCorrect, onConfirm } = show({ linesToFix: 0, checks: two });
+    fireEvent.blur(screen.getAllByTestId("figure-box")[0]);
+    expect(onCorrect).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("words typed over a number are not taken, and the estimate is shown again", () => {
+    const { onCorrect, onConfirm } = show({ linesToFix: 0, checks: two });
+    const box = screen.getAllByTestId("figure-box")[0] as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "lots" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onCorrect).not.toHaveBeenCalled();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(box.value).toBe("35%");
+  });
+
+  it("a line's own button says every figure in that line is right", () => {
+    const { onConfirm } = show({ linesToFix: 0, checks: two });
+    const buttons = screen.getAllByTestId("check-row-confirm");
+    expect(buttons[0].textContent).toBe("These are right");
+    fireEvent.click(buttons[0]);
+    expect(onConfirm).toHaveBeenCalledWith([2]);
+  });
+
+  it("one button says the lines on screen are right, and only those", () => {
+    const many = Array.from({ length: CHECKS_SHOWN + 2 }, (_, i) => check(i, `Served ${i + 10} sites.`, [`${i + 10}`]));
+    const { onConfirm } = show({ linesToFix: 0, checks: many });
+    expect(screen.getAllByTestId("check-row")).toHaveLength(CHECKS_SHOWN);
+    expect(screen.getByText("And 2 more lines after these.")).toBeTruthy();
+    // The heading counts every figure, shown or not.
+    expect(screen.getByText(`${CHECKS_SHOWN + 2} numbers to check`)).toBeTruthy();
+    fireEvent.click(screen.getByTestId("check-confirm-shown"));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(onConfirm).toHaveBeenCalledWith([0, 1, 2, 3, 4]);
+  });
+
+  it("with one line listed there is no second button saying the same thing", () => {
+    show({ linesToFix: 0, checks: [two[0]] });
+    expect(screen.queryByTestId("check-confirm-shown")).toBeNull();
+  });
+
+  it("shows the line in the résumé", () => {
+    const { onShow } = show({ linesToFix: 0, checks: [two[1]] });
+    fireEvent.click(screen.getByRole("button", { name: "Show in résumé" }));
+    expect(onShow).toHaveBeenCalledWith(5);
+  });
+
+  it("the card stays while there is a number to check, with nothing left to fix and no run to report", () => {
+    const { container } = show({ linesToFix: 0, checks: [two[1]] });
+    expect(container.firstChild).not.toBeNull();
+    expect(screen.queryByTestId("fix-all-lines")).toBeNull();
+    expect(hasFixResults(idle, [], [two[1]])).toBe(true);
+    expect(hasFixResults(idle, [], [])).toBe(false);
+  });
+
+  it("there is no list when nothing was written in", () => {
+    show({ linesToFix: 0, run: { status: "done", fixed: 2, refused: [] }, checks: [] });
+    expect(screen.queryByTestId("fix-checks")).toBeNull();
+  });
+
+  it("a box is as wide as its figure and no wider than a short number", () => {
+    expect(figureBoxWidthCh("6")).toBe(5);
+    expect(figureBoxWidthCh("35%")).toBe(5);
+    expect(figureBoxWidthCh("$1,250,000")).toBe(12);
+    expect(figureBoxWidthCh("x".repeat(40))).toBe(14);
+    show({ linesToFix: 0, checks: [two[1]] });
+    const box = screen.getByTestId("figure-box") as HTMLInputElement;
+    // Inline, at its own width: the app's base rule would make it a full-width block.
+    expect(box.style.display).toBe("inline-block");
+    expect(box.style.width).toBe("5ch");
+  });
+
+  it("on a touch screen the box does not zoom the page and the buttons are large enough to press", () => {
+    render(<FixResults run={idle} blanks={[]} onFill={() => {}} onShow={() => {}} checks={two} onCorrect={() => {}} onConfirm={() => {}} touch />);
+    expect((screen.getAllByTestId("figure-box")[0] as HTMLInputElement).style.fontSize).toBe(`${TOUCH_FIELD_FONT_PX}px`);
+    expect((screen.getByTestId("check-confirm-shown") as HTMLButtonElement).style.minHeight).toBe("44px");
+  });
+
+  it("blanks and written-in numbers are listed apart", () => {
+    show({ linesToFix: 0, checks: [two[1]], blanks: [blank(7, "Served [N] patients.")] });
+    expect(screen.getByText("1 number to check")).toBeTruthy();
+    expect(screen.getByText("1 number to fill in")).toBeTruthy();
+    expect(screen.getAllByTestId("check-row")).toHaveLength(1);
+    expect(screen.getAllByTestId("blank-row")).toHaveLength(1);
   });
 });
