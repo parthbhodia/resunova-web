@@ -5,7 +5,10 @@ import CompanyLogo from "@/components/CompanyLogo";
 import JsonLd from "@/components/seo/JsonLd";
 import SimilarJobsCards, { loadSimilarPool } from "@/components/seo/SimilarJobsCards";
 import { AccountAction, MatchResumeAction, PublicApplyLink, ReaderText } from "@/components/seo/PublicJobActions";
-import { JobChip, JobDescriptionBlocks, JobFact } from "@/components/jobs/JobPresentation";
+import {
+  IconExternal, IconPin, JobChip, JobDescriptionBlocks, JobFact,
+  jobActionPrimary, jobActionSecondary, jobCardHeading, jobCardPad,
+} from "@/components/jobs/JobPresentation";
 import { Card, CardContent } from "@/components/ui/card";
 import { SITE_URL } from "@/lib/brand";
 import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
@@ -105,34 +108,25 @@ function jobPostingSchema(job: PublicJob) {
 }
 
 // ── Look ───────────────────────────────────────────────────────────────────
-// Same shapes as the in-app job pane (`components/JobDetail.tsx`), so a person
-// who arrives from search and then signs in sees one product, not two.
+// The card padding, heading, action buttons and icons are IMPORTED from
+// `components/jobs/JobPresentation.tsx`, which the in-app job pane renders too,
+// so a person who arrives from search and then signs in sees one product. They
+// used to be hand-copied here under a comment claiming as much, which is how
+// they drifted.
+//
+// ⚠️ STILL A MIRROR, deliberately: `RailCard` below and the in-app pane's three
+// rail cards are the same 22px/24px card with a 15px heading, except that two of
+// its three have drifted to 20px/22px and all three put their title in a `div`
+// rather than a heading. Sharing it is a restructure, not a lift — their headers
+// carry icons and their bodies differ — so it is left for its own change.
 
-const CARD_PAD: CSSProperties = { padding: "24px 28px" };
-const H2: CSSProperties = { fontSize: 16, fontWeight: 700, color: "var(--text)", margin: "0 0 14px" };
 const BODY: CSSProperties = { fontSize: 13, lineHeight: 1.5, color: "var(--muted)", margin: 0, textWrap: "pretty" };
-const PRIMARY: CSSProperties = {
-  display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 7,
-  minHeight: 44, padding: "0 22px", borderRadius: 10, border: "none", cursor: "pointer",
-  background: "var(--accent)", color: "var(--on-fill)", fontSize: 14, fontWeight: 600, textDecoration: "none",
-};
-const SECONDARY: CSSProperties = {
-  ...PRIMARY,
-  background: "var(--surface)", color: "var(--text)", border: "1px solid var(--border)",
-};
-
-const IconPin = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}><path d="M12 21s7-5.4 7-11a7 7 0 10-14 0c0 5.6 7 11 7 11Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><circle cx="12" cy="10" r="2.4" stroke="currentColor" strokeWidth="1.7" /></svg>
-);
-const IconExternal = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden style={{ flexShrink: 0 }}><path d="M14 5h5v5M19 5l-8 8M19 13v5a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-);
 
 function RailCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card>
       <CardContent style={{ padding: "22px 24px", display: "flex", flexDirection: "column", gap: 12 }}>
-        <h2 style={{ ...H2, fontSize: 15, margin: 0 }}>{title}</h2>
+        <h2 style={{ ...jobCardHeading, fontSize: 15, margin: 0 }}>{title}</h2>
         {children}
       </CardContent>
     </Card>
@@ -165,7 +159,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
         <article className="flex min-w-0 flex-col gap-5">
           {/* Header: title, company, place and work model, pay and type, apply */}
           <Card>
-            <CardContent style={{ ...CARD_PAD, display: "flex", flexDirection: "column", gap: 14 }}>
+            <CardContent style={{ ...jobCardPad, display: "flex", flexDirection: "column", gap: 14 }}>
               <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
                 <CompanyLogo company={job.company} companyDomain={job.companyDomain} slug={job.companySlug} size={56} radius={12} />
                 <div style={{ minWidth: 0, flex: 1 }}>
@@ -185,7 +179,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                 </div>
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 2 }}>
-                <PublicApplyLink job={applyJob} style={PRIMARY}>
+                <PublicApplyLink job={applyJob} style={jobActionPrimary}>
                   Apply on company site <IconExternal />
                 </PublicApplyLink>
                 {/*
@@ -195,7 +189,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
                   in-app view — while the rail two inches down told the same
                   person to upload one. One job, one page, two stories.
                 */}
-                <MatchResumeAction jd={job.description} inAppHref={inApp} style={SECONDARY} />
+                <MatchResumeAction jd={job.description} inAppHref={inApp} style={jobActionSecondary} />
               </div>
               {posted && <p style={{ margin: 0, fontSize: 12, color: "var(--muted)" }}>Posted {posted}</p>}
             </CardContent>
@@ -204,8 +198,8 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
           {/* Job details: only the facts this posting actually states */}
           {(salary || jobType || workModel || level || job.industry) && (
             <Card>
-              <CardContent style={CARD_PAD}>
-                <h2 style={H2}>Job details</h2>
+              <CardContent style={jobCardPad}>
+                <h2 style={jobCardHeading}>Job details</h2>
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   {salary && (
                     <JobFact label="Pay">
@@ -228,8 +222,8 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
 
           {/* The whole description, in the HTML: this is what search reads */}
           <Card>
-            <CardContent style={CARD_PAD}>
-              <h2 style={H2}>Full job description</h2>
+            <CardContent style={jobCardPad}>
+              <h2 style={jobCardHeading}>Full job description</h2>
               <JobDescriptionBlocks text={job.description} />
             </CardContent>
           </Card>
@@ -247,9 +241,9 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             <MatchResumeAction
               jd={job.description}
               inAppHref={inApp}
-              style={{ ...PRIMARY, width: "100%" }}
+              style={{ ...jobActionPrimary, width: "100%" }}
             />
-            <PublicApplyLink job={applyJob} style={{ ...SECONDARY, width: "100%" }}>
+            <PublicApplyLink job={applyJob} style={{ ...jobActionSecondary, width: "100%" }}>
               Apply on company site <IconExternal />
             </PublicApplyLink>
           </RailCard>
@@ -258,7 +252,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             <p style={BODY}>
               Questions for {job.company} built from your résumé and this posting, with STAR+R answer outlines.
             </p>
-            <AccountAction ask="interview_prep" signedInHref={inApp} style={{ ...PRIMARY, width: "100%" }}>
+            <AccountAction ask="interview_prep" signedInHref={inApp} style={{ ...jobActionPrimary, width: "100%" }}>
               Generate prep kit
             </AccountAction>
           </RailCard>
@@ -273,7 +267,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
               ask="contacts"
               signedInHref={inApp}
               signedInLabel="View contacts"
-              style={{ ...SECONDARY, width: "100%" }}
+              style={{ ...jobActionSecondary, width: "100%" }}
             >
               Sign in to view contacts
             </AccountAction>

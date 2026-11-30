@@ -126,9 +126,23 @@ describe("text on a solid fill", () => {
     expect(found).toEqual([]);
   });
 
-  it("the prep-kit button labels its fill with --on-fill", () => {
-    const src = readFileSync("components/JobDetail.tsx", "utf8");
-    const prep = src.slice(src.indexOf("function PrepCard"));
-    expect(prep).toMatch(/color: ready \? "var\(--green-ink\)" : "var\(--on-fill\)"/);
-  });
+  /*
+   * ⚠️ A third test used to live here, pinning the prep-kit button's literal
+   * source text (`color: ready ? "var(--green-ink)" : "var(--on-fill)"`). The
+   * button now takes its fill from the shared `jobActionPrimary` and overrides
+   * only the ready branch, so that regex no longer matches — and re-pinning the
+   * new shape would just be the same bet on one spelling.
+   *
+   * It is replaced, not dropped, by a RENDER of the button in both states in
+   * `components/__tests__/jobChromeShared.test.tsx`. JobDetail mounts in jsdom,
+   * so what the viewer actually gets was reachable all along; a source pin is
+   * for what a behavioural test cannot reach.
+   *
+   * ⚠️ AND A GAP THAT OUTLIVES IT, confirmed by planting the defect rather than
+   * by reading this file: the repo-wide test above sees styles written inline as
+   * `style={{ ... }}` and is BLIND to one declared as a named const, which is
+   * what the shared job chrome now is. An `-ink` token on a fill there passes
+   * this scan. The job actions have their own render-level assertion; every
+   * other named style const in the tree does not.
+   */
 });
