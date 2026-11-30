@@ -182,7 +182,7 @@ export default function GhostJobsDuplicatePostingsPage() {
       <CTACard
         heading="A job board that collapses the copies"
         body="The dedupe pass described above runs on Resunova's board after every scan, several times a day. Browse the postings that survive it: free, no subscription, straight from company career sites."
-        href="/jobs/"
+        href="/?view=jobs"
         cta="Browse deduplicated jobs"
       />
 
@@ -235,7 +235,7 @@ export default function GhostJobsDuplicatePostingsPage() {
           ranks what remains against your résumé, with skill-by-skill match breakdowns and H-1B sponsor data on each
           job.
         </p>
-        <Link href="/jobs/" style={{ display: "inline-block", background: "var(--accent)", color: "var(--on-fill)", borderRadius: 9, padding: "9px 16px", fontSize: 14, fontWeight: 650, textDecoration: "none" }}>
+        <Link href="/?view=jobs" style={{ display: "inline-block", background: "var(--accent)", color: "var(--on-fill)", borderRadius: 9, padding: "9px 16px", fontSize: 14, fontWeight: 650, textDecoration: "none" }}>
           Browse live jobs
         </Link>
       </div>

@@ -230,7 +230,7 @@ export default function SalaryTransparencyBySeniorityPage() {
       <CTACard
         heading="Filter for the postings that name a number"
         body="Resunova's job board pulls straight from company career sites and shows the disclosed pay wherever a posting provides one. Free to browse, no subscription."
-        href="/jobs/"
+        href="/?view=jobs"
         cta="Browse jobs with posted salaries"
       />
 
