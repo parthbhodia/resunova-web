@@ -90,7 +90,7 @@ function figures(raw: unknown): string[] {
   const out: string[] = [];
   for (const item of strings(raw)) {
     const figure = item.trim();
-    if (!figure || figure.length > MAX_FIGURE_CHARS || /\s/.test(figure) || out.includes(figure)) continue;
+    if (!figure || figure.length > MAX_FIGURE_CHARS || out.includes(figure)) continue;
     out.push(figure);
     if (out.length >= MAX_FIGURES_PER_LINE) break;
   }

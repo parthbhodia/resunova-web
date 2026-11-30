@@ -399,6 +399,12 @@ describe("the figures the model wrote", () => {
     expect(parsed?.fixes[0].estimated).toEqual(["12", "35%"]);
   });
 
+  it("does not list something too long to be a figure, even when the line holds it", () => {
+    const long = "1234567890123456789012345";
+    const parsed = parseLineFixes(body({ fixes: [{ ...fix({ improved: `Processed ${long} rows for 12 teams.` }), estimated: [long, "12"] }] }));
+    expect(parsed?.fixes[0].estimated).toEqual(["12"]);
+  });
+
   it("lists at most eight figures for one line", () => {
     const many = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
     const parsed = parseLineFixes(body({ fixes: [{ ...fix({ improved: `Did ${many.join(" ")} things.` }), estimated: many }] }));
@@ -454,6 +460,8 @@ describe("finding a figure in a line", () => {
     ["12-15 people", "12"],
     ["nothing here", "12"],
     ["for 12 managers", ""],
+    // Punctuation standing alone is not an empty figure.
+    ["wait ... for 12 managers", ""],
   ])("%s does not hold %s as a figure of its own", (text, figure) => {
     expect(findFigure(text, figure)).toBeNull();
   });
@@ -530,6 +538,10 @@ describe("the person's own number in place of the model's", () => {
   it("a number the model wrote as a word can be replaced by a word or a number", () => {
     expect(isUsableCorrection("doubled", "tripled")).toBe(true);
     expect(isUsableCorrection("doubled", "raised by 40%")).toBe(true);
+    // But not by nothing.
+    expect(isUsableCorrection("doubled", "")).toBe(false);
+    expect(isUsableCorrection("doubled", "   ")).toBe(false);
+    expect(replaceFigure("Led the team and doubled output.", "doubled", " ")).toBe("Led the team and doubled output.");
     expect(replaceFigure("Led the team and doubled output.", "doubled", "tripled")).toBe("Led the team and tripled output.");
   });
 
