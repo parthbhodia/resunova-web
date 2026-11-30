@@ -305,6 +305,8 @@ export function createBlogPostMetadata(slug: string): Metadata {
   if (!post) throw new Error(`Unknown blog post: ${slug}`);
 
   const canonical = blogPostCanonical(slug);
+  // No `images` below on purpose: Next fills them from the post's opengraph-image.tsx,
+  // whose served URL carries a generated suffix that can't be written by hand.
   const publishedTime = `${post.publishedAt}T00:00:00.000Z`;
   const modifiedTime = `${post.modifiedAt}T00:00:00.000Z`;
 
@@ -326,13 +328,11 @@ export function createBlogPostMetadata(slug: string): Metadata {
       description: post.seoDescription,
       publishedTime,
       modifiedTime,
-      images: [`${canonical}opengraph-image.png`],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
       description: post.seoDescription,
-      images: [`${canonical}opengraph-image.png`],
     },
   };
 }
@@ -348,7 +348,7 @@ export function createBlogPostJsonLd(slug: string): object[] {
       "@type": "BlogPosting",
       headline: post.title,
       description: post.seoDescription,
-      image: `${canonical}opengraph-image.png`,
+      image: `${SITE_URL}/blog-image/${slug}/`,
       datePublished: post.publishedAt,
       dateModified: post.modifiedAt,
       // A Person once someone is credited, the Organization until then. Emitting

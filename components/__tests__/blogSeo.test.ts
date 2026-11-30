@@ -10,6 +10,7 @@ import {
   createBlogPostMetadata,
   formatPublishedAt,
 } from "@/lib/atsBlogPosts";
+import { SITE_URL } from "@/lib/brand";
 
 describe("blog SEO contract", () => {
   it("keeps slugs unique and dates valid", () => {
@@ -54,6 +55,9 @@ describe("blog SEO contract", () => {
       expect(openGraph.publishedTime).toBe(`${post.publishedAt}T00:00:00.000Z`);
       expect(openGraph.modifiedTime).toBe(`${post.modifiedAt}T00:00:00.000Z`);
       expect(blogPostHref(post.slug)).toBe(`/blog/${post.slug}/`);
+      // A hand-written image URL here overrides the real generated one and 404s.
+      expect(metadata.openGraph).not.toHaveProperty("images");
+      expect(metadata.twitter).not.toHaveProperty("images");
     }
   });
 
@@ -66,6 +70,7 @@ describe("blog SEO contract", () => {
       expect(article.datePublished).toBe(post.publishedAt);
       expect(article.dateModified).toBe(post.modifiedAt);
       expect(breadcrumb["@type"]).toBe("BreadcrumbList");
+      expect(article.image).toBe(`${SITE_URL}/blog-image/${post.slug}/`);
     }
   });
 
