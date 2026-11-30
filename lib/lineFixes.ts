@@ -8,10 +8,19 @@
  * failing line and keeps only rewrites the score's own rules pass.
  *
  * This module is the web's half: ask for the fixes, decide which line of the
- * résumé each one belongs to, and help the person fill in the blanks the
- * rewrites leave ("[X%]" counts half until it holds a real number).
+ * résumé each one belongs to, and put in front of the person every number
+ * that is not theirs yet.
+ *
+ * A line with no figure gets one written in by the model (founder, 2026-11-30:
+ * "the model writing a plausible figure ... with numbers the person must
+ * check"). The API names those figures on each fix (`estimated`), and this
+ * module keeps them with the line so the card can list each one in a box the
+ * person can correct. A blank such as "[X%]" (what the API writes when it is
+ * not asked for an estimate) is handled the same way: listed, with a box.
  *
  * RULES:
+ *  - The request asks for estimates ONLY because this code lists them. A
+ *    caller that cannot show `estimated` must not send `numbers: "estimate"`.
  *  - A response that does not parse is a failure, never "nothing to fix".
  *  - A fix lands on the line it was written for. A line the screen already
  *    knows (a flagged bullet, or one showing an applied edit) keeps its place;
@@ -28,6 +37,8 @@ export interface LineFix {
   checks: string[];
   category: string;
   issueCategories: string[];
+  /** Figures the rewrite holds that the original did not: the model's, not the person's. */
+  estimated: string[];
 }
 
 export interface SummaryFix {
@@ -64,6 +75,28 @@ export class LineFixError extends Error {
 /** Lines the API rewrites in one request (`MAX_LINES` in the API). */
 export const MAX_LINES_PER_REQUEST = 30;
 
+/**
+ * How a line with no number is written: "estimate" (the model writes a
+ * plausible figure, listed for the person to check) or "placeholder" (a blank
+ * to fill in). One switch; the card's wording follows it.
+ */
+export const FIX_NUMBERS: "estimate" | "placeholder" = "estimate";
+
+/** Figures listed for one line at most, and how long one may be. */
+const MAX_FIGURES_PER_LINE = 8;
+const MAX_FIGURE_CHARS = 24;
+
+function figures(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const item of strings(raw)) {
+    const figure = item.trim();
+    if (!figure || figure.length > MAX_FIGURE_CHARS || /\s/.test(figure) || out.includes(figure)) continue;
+    out.push(figure);
+    if (out.length >= MAX_FIGURES_PER_LINE) break;
+  }
+  return out;
+}
+
 function strings(raw: unknown): string[] {
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
 }
@@ -84,6 +117,8 @@ function parseFix(raw: unknown): LineFix | null {
     checks: strings(r.checks),
     category,
     issueCategories: issueCategories.length > 0 ? issueCategories : [category],
+    // Only a figure the rewrite really holds can be put in a box.
+    estimated: figures(r.estimated).filter((figure) => findFigure(improved, figure) !== null),
   };
 }
 
@@ -127,7 +162,7 @@ export async function fetchLineFixes(text: string, signal?: AbortSignal): Promis
     res = await apiFetch("/api/analyze-fix-lines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resume_text: text }),
+      body: JSON.stringify({ resume_text: text, numbers: FIX_NUMBERS }),
       signal,
     });
   } catch {
@@ -192,6 +227,8 @@ export interface LineFixPlan {
   overrides: Record<number, string>;
   /** Bullets to append to the list; their indices continue from its end, in order. */
   added: AddedBullet[];
+  /** The figures the model wrote into each applied line, by bullet index. Lines with none are absent. */
+  estimated: Record<number, string[]>;
 }
 
 /**
@@ -223,6 +260,7 @@ export function planLineFixes(opts: {
   });
 
   const overrides: Record<number, string> = {};
+  const estimated: Record<number, string[]> = {};
   const added: AddedBullet[] = [];
   const addedAt = new Map<string, number>();
   for (const fix of fixes) {
@@ -243,8 +281,129 @@ export function planLineFixes(opts: {
       });
     }
     overrides[index] = fix.improved;
+    if (fix.estimated.length > 0) estimated[index] = fix.estimated;
+    else delete estimated[index];
   }
-  return { overrides, added };
+  return { overrides, added, estimated };
+}
+
+// ── Numbers the model wrote ───────────────────────────────────────────────────
+
+// What may stand around a figure without being part of it. The API reads a
+// line the same way (`measured_figures`), so "(300 clinics)," holds "300".
+const EDGE_PUNCTUATION = "()[],;:.!?\"'";
+
+function stripEdges(chunk: string): { core: string; lead: number } {
+  let start = 0;
+  let end = chunk.length;
+  while (start < end && EDGE_PUNCTUATION.includes(chunk[start])) start += 1;
+  while (end > start && EDGE_PUNCTUATION.includes(chunk[end - 1])) end -= 1;
+  return { core: chunk.slice(start, end), lead: start };
+}
+
+/**
+ * Where `figure` stands in `text` as a whole word of its own, or null.
+ * "12" is found in "for 12 managers" and in "(12)", never inside "120" or "v12".
+ */
+export function findFigure(text: string, figure: string): { start: number; end: number } | null {
+  if (!figure) return null;
+  const chunks = /\S+/g;
+  let m: RegExpExecArray | null;
+  while ((m = chunks.exec(text)) !== null) {
+    const { core, lead } = stripEdges(m[0]);
+    if (core === figure) {
+      const start = m.index + lead;
+      return { start, end: start + figure.length };
+    }
+  }
+  return null;
+}
+
+/** A line showing figures the model wrote, as the card lists it. */
+export interface CheckLine {
+  index: number;
+  text: string;
+  /** The figures still in the line, in the order they stand in it. */
+  figures: string[];
+}
+
+/**
+ * The applied lines that still hold a figure the model wrote, in bullet order.
+ *
+ * A figure is listed only while it is still in the line as written: one the
+ * person has replaced, or a line they have reverted or rewritten, leaves the
+ * list without any bookkeeping.
+ */
+export function linesToCheck(
+  lineOverrides: Record<number, string>,
+  estimated: Record<number, string[]>,
+): CheckLine[] {
+  const out: CheckLine[] = [];
+  for (const [key, listed] of Object.entries(estimated)) {
+    const index = Number(key);
+    const text = lineOverrides[index];
+    if (!Number.isFinite(index) || typeof text !== "string" || !Array.isArray(listed)) continue;
+    const found = listed
+      .map((figure) => ({ figure, at: findFigure(text, figure) }))
+      .filter((row): row is { figure: string; at: { start: number; end: number } } => row.at !== null)
+      .sort((a, b) => a.at.start - b.at.start)
+      .map((row) => row.figure);
+    if (found.length > 0) out.push({ index, text, figures: found });
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+/** How many figures those lines hold between them. */
+export function figuresToCheck(lines: CheckLine[]): number {
+  return lines.reduce((sum, line) => sum + line.figures.length, 0);
+}
+
+/** A line cut at its listed figures: text, figure, text, figure, text. */
+export function splitAtFigures(text: string, listed: string[]): Array<{ text: string } | { figure: string }> {
+  const marks = listed
+    .map((figure) => ({ figure, at: findFigure(text, figure) }))
+    .filter((row): row is { figure: string; at: { start: number; end: number } } => row.at !== null)
+    .sort((a, b) => a.at.start - b.at.start);
+  const parts: Array<{ text: string } | { figure: string }> = [];
+  let cursor = 0;
+  for (const mark of marks) {
+    if (mark.at.start < cursor) continue;
+    if (mark.at.start > cursor) parts.push({ text: text.slice(cursor, mark.at.start) });
+    parts.push({ figure: mark.figure });
+    cursor = mark.at.end;
+  }
+  if (cursor < text.length) parts.push({ text: text.slice(cursor) });
+  return parts;
+}
+
+/**
+ * Whether what was typed can take a figure's place. A number takes a number's
+ * place. Where the model wrote a word ("doubled"), any word can.
+ */
+export function isUsableCorrection(figure: string, value: string): boolean {
+  const typed = value.trim();
+  if (!typed || /\s{2,}/.test(typed) || typed.length > 40) return false;
+  return /\d/.test(figure) ? /\d/.test(typed) : true;
+}
+
+/** The line with the person's own figure where the model's stood. */
+export function replaceFigure(text: string, figure: string, value: string): string {
+  const at = findFigure(text, figure);
+  const typed = value.trim();
+  if (!at || !isUsableCorrection(figure, typed)) return text;
+  return `${text.slice(0, at.start)}${typed}${text.slice(at.end)}`;
+}
+
+/** "3 numbers to check". */
+export function checkHeading(count: number): string {
+  return count === 1 ? "1 number to check" : `${count} numbers to check`;
+}
+
+/** What the card says under its heading, before the click. */
+export function fixCardIntro(mode: "estimate" | "placeholder" = FIX_NUMBERS): string {
+  return mode === "estimate"
+    ? "One click rewrites them. Where a line has no number, we write in an estimate and list it for you to check."
+    : "One click rewrites them. A rewrite is kept only if it passes the checks behind your score.";
 }
 
 // ── Blanks left for the person ────────────────────────────────────────────────

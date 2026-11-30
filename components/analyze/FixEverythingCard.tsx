@@ -6,9 +6,15 @@
 //      the same checks pass (lib/lineFixes.ts). Before this card a scan offered
 //      a rewrite for about 5 of the 13 bullets an average résumé has, so a
 //      person who applied everything still ended near 77.
-//   2. "N numbers to fill in". A rewrite leaves a blank such as [X%] where the
-//      original had no figure. A blank counts half until it holds the person's
-//      real number, so each one is listed here with a box to type it into.
+//   2. "N numbers to check". Where a line had no figure, the rewrite has one
+//      the model wrote. It is not the person's number until they say so, so
+//      each one is listed here in a box holding the estimate: type over it, or
+//      say it is right. Nothing else on the screen marks these numbers, and
+//      the score counts them in full, so this list is the only place a person
+//      learns which figures in their résumé they did not write.
+//   3. "N numbers to fill in". A blank such as [X%] (what a rewrite holds when
+//      no estimate was asked for) counts half until it holds a real number,
+//      and is listed the same way.
 //
 // A line no rewrite passed for is shown by its own words with what it still
 // needs, and is not offered to the button again: the click that just failed on
@@ -23,11 +29,17 @@
 
 import React, { useState } from "react";
 import {
+  checkHeading,
+  figuresToCheck,
   firstBlank,
   fixButtonLabel,
+  fixCardIntro,
   fixOutcomeLine,
+  isUsableCorrection,
   isUsableNumber,
+  splitAtFigures,
   type BlankLine,
+  type CheckLine,
   type RefusedLine,
 } from "@/lib/lineFixes";
 
@@ -48,6 +60,12 @@ interface FixEverythingCardProps {
   onFill: (index: number, value: string) => void;
   /** Bring the line into view in the résumé. */
   onShow: (index: number) => void;
+  /** Applied lines that hold a figure the model wrote. */
+  checks: CheckLine[];
+  /** Put the person's figure where the model's stood. */
+  onCorrect: (index: number, figure: string, value: string) => void;
+  /** The person says these are right: one figure, or every figure of these lines. */
+  onConfirm: (lines: number[], figure?: string) => void;
 }
 
 /** Width of a blank's box, in characters: room for the hint or a number such as 1,200. */
@@ -55,8 +73,15 @@ export function blankBoxWidthCh(inner: string): number {
   return Math.min(14, Math.max(6, inner.length + 2));
 }
 
+/** Width of a written-in figure's box, in characters: the figure and room to change it. */
+export function figureBoxWidthCh(figure: string): number {
+  return Math.min(14, Math.max(5, figure.length + 2));
+}
+
 /** Blanks listed at once; the rest are counted. */
 export const BLANKS_SHOWN = 5;
+/** Lines with written-in figures listed at once; the rest are counted. */
+export const CHECKS_SHOWN = 5;
 /** Refused lines listed at once; the rest are counted. */
 export const REFUSED_SHOWN = 3;
 
@@ -73,6 +98,129 @@ const body: React.CSSProperties = { fontSize: 11, color: "var(--muted)", lineHei
 
 /** A phone zooms the whole page when a field under 16px takes focus. */
 export const TOUCH_FIELD_FONT_PX = 16;
+
+function inlineBox(widthCh: number, touch: boolean): React.CSSProperties {
+  return {
+    // The app's base rule makes every input a full-width block. This one
+    // stands inside a sentence, where the figure is.
+    display: "inline-block",
+    width: `${widthCh}ch`,
+    boxSizing: "content-box",
+    verticalAlign: "baseline",
+    fontFamily: "inherit",
+    fontSize: touch ? TOUCH_FIELD_FONT_PX : 12,
+    lineHeight: 1.3,
+    padding: "2px 6px",
+    margin: "0 2px",
+    borderRadius: 6,
+    border: "1px solid var(--accent)",
+    background: "var(--surface)",
+    color: "var(--text)",
+    maxWidth: "calc(100% - 18px)",
+  };
+}
+
+const rowLink: React.CSSProperties = {
+  padding: 0,
+  border: "none",
+  background: "none",
+  color: "var(--accent-ink, var(--accent))",
+  fontSize: 11,
+  fontWeight: 600,
+  cursor: "pointer",
+  fontFamily: "inherit",
+};
+
+function FigureBox({
+  row,
+  figure,
+  onCorrect,
+  onConfirm,
+  touch,
+}: {
+  row: CheckLine;
+  figure: string;
+  onCorrect: FixEverythingCardProps["onCorrect"];
+  onConfirm: FixEverythingCardProps["onConfirm"];
+  touch: boolean;
+}) {
+  const [typed, setTyped] = useState(figure);
+  const commit = (confirmIfSame: boolean) => {
+    if (typed.trim() === figure) {
+      if (confirmIfSame) onConfirm([row.index], figure);
+      return;
+    }
+    if (isUsableCorrection(figure, typed)) onCorrect(row.index, figure, typed);
+    else setTyped(figure);
+  };
+  return (
+    <input
+      value={typed}
+      onChange={(e) => setTyped(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit(true);
+        }
+      }}
+      // Leaving the box keeps a changed number. It does not say an unchanged
+      // one is right: only Enter or the button says that.
+      onBlur={() => commit(false)}
+      inputMode={/\d/.test(figure) ? "decimal" : "text"}
+      aria-label={`Estimated ${figure}. Type your own number.`}
+      data-testid="figure-box"
+      style={inlineBox(figureBoxWidthCh(figure), touch)}
+    />
+  );
+}
+
+function CheckRow({
+  row,
+  onCorrect,
+  onConfirm,
+  onShow,
+  touch,
+}: {
+  row: CheckLine;
+  onCorrect: FixEverythingCardProps["onCorrect"];
+  onConfirm: FixEverythingCardProps["onConfirm"];
+  onShow: FixEverythingCardProps["onShow"];
+  touch: boolean;
+}) {
+  return (
+    <li data-testid="check-row" style={{ listStyle: "none", padding: "8px 0", borderTop: "1px solid var(--border)" }}>
+      <div style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.7 }}>
+        {splitAtFigures(row.text, row.figures).map((part, i) =>
+          "figure" in part ? (
+            <FigureBox
+              key={`${i}:${part.figure}`}
+              row={row}
+              figure={part.figure}
+              onCorrect={onCorrect}
+              onConfirm={onConfirm}
+              touch={touch}
+            />
+          ) : (
+            <React.Fragment key={i}>{part.text}</React.Fragment>
+          ),
+        )}
+      </div>
+      <div style={{ display: "flex", gap: 14, marginTop: 4, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          onClick={() => onConfirm([row.index])}
+          data-testid="check-row-confirm"
+          style={{ ...rowLink, minHeight: touch ? 32 : undefined }}
+        >
+          {row.figures.length === 1 ? "This is right" : "These are right"}
+        </button>
+        <button type="button" onClick={() => onShow(row.index)} style={{ ...rowLink, minHeight: touch ? 32 : undefined }}>
+          Show in résumé
+        </button>
+      </div>
+    </li>
+  );
+}
 
 function BlankRow({ row, onFill, onShow, touch }: { row: BlankLine; onFill: FixEverythingCardProps["onFill"]; onShow: FixEverythingCardProps["onShow"]; touch: boolean }) {
   const [typed, setTyped] = useState("");
@@ -101,42 +249,11 @@ function BlankRow({ row, onFill, onShow, touch }: { row: BlankLine; onFill: FixE
           inputMode="decimal"
           placeholder={blank.inner}
           aria-label={`Your number for: ${blank.before.trim().slice(-60)} ${blank.blank}`}
-          style={{
-            // The app's base rule makes every input a full-width block. This
-            // one stands inside a sentence, where the blank was.
-            display: "inline-block",
-            width: `${blankBoxWidthCh(blank.inner)}ch`,
-            boxSizing: "content-box",
-            verticalAlign: "baseline",
-            fontFamily: "inherit",
-            fontSize: touch ? TOUCH_FIELD_FONT_PX : 12,
-            lineHeight: 1.3,
-            padding: "2px 6px",
-            margin: "0 2px",
-            borderRadius: 6,
-            border: "1px solid var(--accent)",
-            background: "var(--surface)",
-            color: "var(--text)",
-            maxWidth: "calc(100% - 18px)",
-          }}
+          style={inlineBox(blankBoxWidthCh(blank.inner), touch)}
         />
         {blank.after}
       </div>
-      <button
-        type="button"
-        onClick={() => onShow(row.index)}
-        style={{
-          marginTop: 4,
-          padding: 0,
-          border: "none",
-          background: "none",
-          color: "var(--accent-ink, var(--accent))",
-          fontSize: 11,
-          fontWeight: 600,
-          cursor: "pointer",
-          fontFamily: "inherit",
-        }}
-      >
+      <button type="button" onClick={() => onShow(row.index)} style={{ ...rowLink, marginTop: 4 }}>
         Show in résumé
       </button>
     </li>
@@ -180,9 +297,9 @@ function FixButton({ fixable, working, onFix, minHeight }: { fixable: number; wo
   );
 }
 
-/** Whether there is anything to show under the button: a finished run, an error, or blanks to fill. */
-export function hasFixResults(run: FixRunState, blanks: BlankLine[]): boolean {
-  return blanks.length > 0 || run.status === "error" || run.status === "done";
+/** Whether there is anything to show under the button: a finished run, an error, numbers to check or blanks to fill. */
+export function hasFixResults(run: FixRunState, blanks: BlankLine[], checks: CheckLine[] = []): boolean {
+  return blanks.length > 0 || checks.length > 0 || run.status === "error" || run.status === "done";
 }
 
 interface FixResultsProps {
@@ -190,6 +307,9 @@ interface FixResultsProps {
   blanks: BlankLine[];
   onFill: FixEverythingCardProps["onFill"];
   onShow: FixEverythingCardProps["onShow"];
+  checks: CheckLine[];
+  onCorrect: FixEverythingCardProps["onCorrect"];
+  onConfirm: FixEverythingCardProps["onConfirm"];
   /** On a touch screen: fields large enough that focusing one does not zoom the page. */
   touch?: boolean;
 }
@@ -198,8 +318,10 @@ interface FixResultsProps {
  * What the last run did and what is left for the person: the lines it wrote,
  * the lines it could not, and a box for each number still to fill in.
  */
-export function FixResults({ run, blanks, onFill, onShow, touch = false }: FixResultsProps) {
-  if (!hasFixResults(run, blanks)) return null;
+export function FixResults({ run, blanks, onFill, onShow, checks, onCorrect, onConfirm, touch = false }: FixResultsProps) {
+  if (!hasFixResults(run, blanks, checks)) return null;
+  const checksShown = checks.slice(0, CHECKS_SHOWN);
+  const checksMore = checks.length - checksShown.length;
   const refused = run.status === "done" ? run.refused : [];
   const outcome = run.status === "done" ? fixOutcomeLine(run.fixed, refused.length) : "";
   const shown = blanks.slice(0, BLANKS_SHOWN);
@@ -253,6 +375,58 @@ export function FixResults({ run, blanks, onFill, onShow, touch = false }: FixRe
         </div>
       ) : null}
 
+      {checks.length > 0 ? (
+        <div data-testid="fix-checks">
+          <div style={eyebrow}>Estimates</div>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 4 }}>
+            {checkHeading(figuresToCheck(checks))}
+          </div>
+          <div style={{ ...body, marginBottom: 6 }}>
+            Your résumé did not give these figures, so we estimated them. Type your real number over any that is
+            off and press Enter.
+          </div>
+          <ul style={{ margin: 0, padding: 0 }}>
+            {checksShown.map((row) => (
+              <CheckRow
+                key={`${row.index}:${row.text}`}
+                row={row}
+                onCorrect={onCorrect}
+                onConfirm={onConfirm}
+                onShow={onShow}
+                touch={touch}
+              />
+            ))}
+          </ul>
+          {checksMore > 0 ? (
+            <div style={{ ...body, marginTop: 6 }}>
+              {checksMore === 1 ? "And 1 more line after these." : `And ${checksMore} more lines after these.`}
+            </div>
+          ) : null}
+          {checksShown.length > 1 ? (
+            <button
+              type="button"
+              onClick={() => onConfirm(checksShown.map((row) => row.index))}
+              data-testid="check-confirm-shown"
+              style={{
+                marginTop: 8,
+                minHeight: touch ? 44 : 32,
+                padding: "6px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--border)",
+                background: "var(--surface)",
+                color: "var(--text)",
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: "pointer",
+                fontFamily: "inherit",
+              }}
+            >
+              These are all right
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       {blanks.length > 0 ? (
         <div>
           <div style={eyebrow}>Your numbers</div>
@@ -296,11 +470,21 @@ export function FixLinesBar({ linesToFix, run, onFix }: Pick<FixEverythingCardPr
   );
 }
 
-export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFill, onShow }: FixEverythingCardProps) {
+export default function FixEverythingCard({
+  linesToFix,
+  run,
+  onFix,
+  blanks,
+  onFill,
+  onShow,
+  checks,
+  onCorrect,
+  onConfirm,
+}: FixEverythingCardProps) {
   const working = run.status === "working";
   const fixable = fixableLines(linesToFix, run);
   const showFix = fixable > 0 || working;
-  if (!showFix && !hasFixResults(run, blanks)) return null;
+  if (!showFix && !hasFixResults(run, blanks, checks)) return null;
 
   return (
     <div
@@ -320,13 +504,21 @@ export default function FixEverythingCard({ linesToFix, run, onFix, blanks, onFi
           <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", lineHeight: 1.35, marginBottom: 4 }}>
             {losingPoints(linesToFix ?? 0)}
           </div>
-          <div style={{ ...body, marginBottom: 10 }}>
-            One click rewrites them. A rewrite is kept only if it passes the checks behind your score.
+          <div data-testid="fix-intro" style={{ ...body, marginBottom: 10 }}>
+            {fixCardIntro()}
           </div>
           <FixButton fixable={fixable} working={working} onFix={onFix} minHeight={40} />
         </div>
       ) : null}
-      <FixResults run={run} blanks={blanks} onFill={onFill} onShow={onShow} />
+      <FixResults
+        run={run}
+        blanks={blanks}
+        onFill={onFill}
+        onShow={onShow}
+        checks={checks}
+        onCorrect={onCorrect}
+        onConfirm={onConfirm}
+      />
     </div>
   );
 }

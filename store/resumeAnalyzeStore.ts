@@ -118,6 +118,8 @@ interface PersistedEdits {
   fieldOverrides?: Record<string, string>;
   /** Bullets the user hid, keyed by stable structured path (e.g. "exp.0.bullets.2"). */
   hiddenPaths?: Record<string, true>;
+  /** Figures a rewrite wrote that the person has not confirmed, by bullet index. */
+  estimatedFigures?: Record<string, string[]>;
   savedAt: string;
 }
 
@@ -141,6 +143,7 @@ function savePersistedEdits(
   summaryOverride: string,
   fieldOverrides: Record<string, string>,
   hiddenPaths: Record<string, true>,
+  estimatedFigures: Record<number, string[]>,
 ) {
   if (typeof window === "undefined" || !id) return;
   const clean = <T>(rec: Record<number, T>): Record<string, T> => {
@@ -157,6 +160,7 @@ function savePersistedEdits(
       summaryOverride: summaryOverride || undefined,
       fieldOverrides: Object.keys(fieldOverrides).length ? fieldOverrides : undefined,
       hiddenPaths: Object.keys(hiddenPaths).length ? hiddenPaths : undefined,
+      estimatedFigures: Object.keys(estimatedFigures).length ? clean(estimatedFigures) : undefined,
       savedAt: new Date().toISOString(),
     } satisfies PersistedEdits));
   } catch { /* quota */ }
@@ -205,6 +209,12 @@ export interface ResumeAnalyzeStore {
   fieldOverrides: Record<string, string>;
   /** Bullets hidden from the preview + exports, keyed by stable structured path. */
   hiddenPaths: Record<string, true>;
+  /** Figures "Fix all" wrote into a line that its original did not have, by
+   *  bullet index: the model's numbers, until the person corrects or confirms
+   *  them. Read together with `lineOverrides` (a figure counts only while it is
+   *  still in the applied line), so a reverted or rewritten line needs no
+   *  clean-up here. */
+  estimatedFigures: Record<number, string[]>;
 
   // ── UI state ──
   pulseBulletIndex: number | null;
@@ -224,8 +234,12 @@ export interface ResumeAnalyzeStore {
   /** Add bullets the scan did not list to the end of the list, leaving every
    *  edit in place. Returns the index of the first one added. */
   appendAnalysisBullets: (bullets: AnalyzeBulletSnapshot[]) => number;
-  /** Apply several rewrites to the preview at once (one change, one recount). */
-  applyLineFixes: (overrides: Record<number, string>) => void;
+  /** Apply several rewrites to the preview at once (one change, one recount),
+   *  with the figures the model wrote into each. */
+  applyLineFixes: (overrides: Record<number, string>, estimated?: Record<number, string[]>) => void;
+  /** The person has checked these figures: one figure of a line, a whole
+   *  line, or (no index) every listed line. */
+  confirmEstimates: (index?: number, figure?: string) => void;
   /** Apply an edited/AI summary rewrite to the preview (and PDF). */
   setSummaryOverride: (text: string) => void;
   /** Revert the summary to its original text. */
@@ -270,6 +284,7 @@ const emptyEdits = () => ({
   summaryOverride: "",
   fieldOverrides: {} as Record<string, string>,
   hiddenPaths: {} as Record<string, true>,
+  estimatedFigures: {} as Record<number, string[]>,
 });
 
 const initial = () => ({
@@ -375,11 +390,12 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
     return start;
   },
 
-  applyLineFixes: (overrides) => {
+  applyLineFixes: (overrides, estimated = {}) => {
     set((s) => {
       const lineOverrides = { ...s.lineOverrides };
       const rewriteEdits = { ...s.rewriteEdits };
       const acceptedBullets = { ...s.acceptedBullets };
+      const estimatedFigures = { ...s.estimatedFigures };
       for (const [key, text] of Object.entries(overrides)) {
         const index = Number(key);
         const t = (text ?? "").trim();
@@ -388,8 +404,25 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
         lineOverrides[index] = t;
         rewriteEdits[index] = t;
         acceptedBullets[index] = "ai";
+        // The new rewrite's figures replace whatever was listed for the line
+        // before: an earlier rewrite's figures are not in it any more.
+        const listed = (estimated[index] ?? []).filter((f) => typeof f === "string" && f.trim());
+        if (listed.length > 0) estimatedFigures[index] = listed;
+        else delete estimatedFigures[index];
       }
-      return { lineOverrides, rewriteEdits, acceptedBullets, pulseBulletIndex: null };
+      return { lineOverrides, rewriteEdits, acceptedBullets, estimatedFigures, pulseBulletIndex: null };
+    });
+  },
+
+  confirmEstimates: (index, figure) => {
+    set((s) => {
+      if (index === undefined) return { estimatedFigures: {} };
+      if (!(index in s.estimatedFigures)) return {};
+      const estimatedFigures = { ...s.estimatedFigures };
+      const left = figure === undefined ? [] : estimatedFigures[index].filter((f) => f !== figure);
+      if (left.length > 0) estimatedFigures[index] = left;
+      else delete estimatedFigures[index];
+      return { estimatedFigures };
     });
   },
 
@@ -447,8 +480,8 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
   },
 
   persistEdits: (draftId) => {
-    const { lineOverrides, rewriteEdits, acceptedBullets, summaryOverride, fieldOverrides, hiddenPaths } = get();
-    savePersistedEdits(draftId, lineOverrides, rewriteEdits, acceptedBullets, summaryOverride, fieldOverrides, hiddenPaths);
+    const { lineOverrides, rewriteEdits, acceptedBullets, summaryOverride, fieldOverrides, hiddenPaths, estimatedFigures } = get();
+    savePersistedEdits(draftId, lineOverrides, rewriteEdits, acceptedBullets, summaryOverride, fieldOverrides, hiddenPaths, estimatedFigures);
   },
 
   restoreEdits: (draftId) => {
@@ -479,7 +512,16 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
     for (const [k, v] of Object.entries(saved.hiddenPaths ?? {})) {
       if (v === true) dp[k] = true;
     }
-    set({ lineOverrides: toNum(saved.lineOverrides ?? {}), rewriteEdits: toNum(saved.rewriteEdits ?? {}), acceptedBullets: ab, summaryOverride: saved.summaryOverride ?? "", fieldOverrides: fo, hiddenPaths: dp });
+    const restoredOverrides = toNum(saved.lineOverrides ?? {});
+    // A figure is listed only for a line whose applied edit came back with it.
+    const ef: Record<number, string[]> = {};
+    for (const [k, v] of Object.entries(saved.estimatedFigures ?? {})) {
+      const n = Number(k);
+      if (!Number.isFinite(n) || !(n in restoredOverrides) || !Array.isArray(v)) continue;
+      const listed = v.filter((f): f is string => typeof f === "string" && f.trim().length > 0);
+      if (listed.length > 0) ef[n] = listed;
+    }
+    set({ lineOverrides: restoredOverrides, rewriteEdits: toNum(saved.rewriteEdits ?? {}), acceptedBullets: ab, summaryOverride: saved.summaryOverride ?? "", fieldOverrides: fo, hiddenPaths: dp, estimatedFigures: ef });
     return true;
   },
 

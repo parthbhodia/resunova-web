@@ -221,7 +221,7 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
   });
 
   it("adds a line the scan never listed to the store and to the result together, keeping the edits", () => {
-    const add = run.slice(run.indexOf("if (plan.added.length > 0)"), run.indexOf("st.applyLineFixes(plan.overrides)"));
+    const add = run.slice(run.indexOf("if (plan.added.length > 0)"), run.indexOf("st.applyLineFixes(plan.overrides, plan.estimated)"));
     expect(add).toContain("keepEditsOnResultChangeRef.current = true;");
     expect(add).toContain("st.appendAnalysisBullets(plan.added);");
     expect(add).toMatch(/bulletAnalysis: \[\.\.\.\(prev\.bulletAnalysis \?\? \[\]\), \.\.\.plan\.added\]/);
@@ -256,6 +256,39 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
     expect(analyze).toMatch(/const blankLines = useMemo\(\(\) => linesWithBlanks\(previewLineOverrides\), \[previewLineOverrides\]\);/);
   });
 
+  it("the figures a rewrite wrote are kept with the fixes, and listed from the lines as they stand", () => {
+    // Placed with the fix that wrote them, in the same call.
+    expect(run).toMatch(/st\.applyLineFixes\(plan\.overrides, plan\.estimated\);/);
+    expect(run.split("st.applyLineFixes(").length - 1).toBe(1);
+    expect(analyze).toMatch(/const estimatedFigures = useResumeAnalyzeStore\(\(s\) => s\.estimatedFigures\);/);
+    expect(analyze).toMatch(/const checkLines = useMemo\(\s*\(\) => linesToCheck\(previewLineOverrides, estimatedFigures\),\s*\[previewLineOverrides, estimatedFigures\],\s*\);/);
+    // Both placements of the results get the list and both ways to act on it.
+    expect(analyze.match(/checks=\{checkLines\}/g)).toHaveLength(2);
+    expect(analyze.match(/onCorrect=\{correctFigureAt\}/g)).toHaveLength(2);
+    expect(analyze.match(/onConfirm=\{confirmFigures\}/g)).toHaveLength(2);
+  });
+
+  it("a number typed over an estimate goes into the line as the person's own edit and leaves the list", () => {
+    const correct = analyze.slice(analyze.indexOf("const correctFigureAt = useCallback"), analyze.indexOf("const confirmFigures = useCallback"));
+    expect(correct).toMatch(/const next = replaceFigure\(current, figure, value\);\s*if \(next === current\) return;\s*st\.acceptBullet\(index, next, "custom"\);/);
+    expect(correct).toMatch(/st\.confirmEstimates\(index, figure\);/);
+    const confirm = analyze.slice(analyze.indexOf("const confirmFigures = useCallback"), analyze.indexOf("const fixRunForCard = useMemo"));
+    expect(confirm).toMatch(/for \(const index of lines\) st\.confirmEstimates\(index, figure\);/);
+    // Saying a figure is right is not an edit to the résumé.
+    expect(confirm).not.toMatch(/acceptBullet|setLineOverride|applyLineFixes/);
+  });
+
+  it("an estimate is asked for only by code that lists it", () => {
+    // The API writes a figure where a line has none only when asked, because
+    // the asker has to show the person which figures those are. This is the
+    // one place that asks, and it reads `estimated` in the same module.
+    const lib = read("lib", "lineFixes.ts");
+    expect(lib).toMatch(/export const FIX_NUMBERS: "estimate" \| "placeholder" = "estimate";/);
+    expect(lib).toMatch(/body: JSON\.stringify\(\{ resume_text: text, numbers: FIX_NUMBERS \}\)/);
+    expect(lib).toMatch(/estimated: figures\(r\.estimated\)/);
+    expect(lib).toMatch(/if \(fix\.estimated\.length > 0\) estimated\[index\] = fix\.estimated;/);
+  });
+
   it("on a narrow screen the button is under the score bar and the results below it, and the plan's card is not rendered", () => {
     // At this width the plan's column is not shown. A second copy hidden with
     // CSS would leave two of the same button in the page.
@@ -267,8 +300,8 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
     expect(head).toMatch(/\{narrowScreen \? \(\s*<FixLinesBar linesToFix=\{toFix \? toFix\.lines : null\} run=\{fixRunForCard\} onFix=\{fixEveryLine\} \/>\s*\) : null\}/);
     // The button comes before the details that open under the bar.
     expect(head.indexOf("<FixLinesBar")).toBeLessThan(head.indexOf("{mobileHeadExpanded && ("));
-    expect(head).toMatch(/\{narrowScreen && result && hasFixResults\(fixRunForCard, blankLines\) \? \(/);
-    expect(head).toMatch(/<FixResults run=\{fixRunForCard\} blanks=\{blankLines\} onFill=\{fillBlankAt\} onShow=\{showBulletInResume\} touch \/>/);
+    expect(head).toMatch(/\{narrowScreen && result && hasFixResults\(fixRunForCard, blankLines, checkLines\) \? \(/);
+    expect(head).toMatch(/<FixResults\s+run=\{fixRunForCard\}\s+blanks=\{blankLines\}\s+onFill=\{fillBlankAt\}\s+onShow=\{showBulletInResume\}\s+checks=\{checkLines\}\s+onCorrect=\{correctFigureAt\}\s+onConfirm=\{confirmFigures\}\s+touch\s+\/>/);
     // In this width's column layout the bar has order 1; the results follow it.
     expect(head).toMatch(/className="az-mobile-fix-results" style=\{\{ order: 1,/);
     expect(analyze.split("<FixEverythingCard").length - 1).toBe(1);

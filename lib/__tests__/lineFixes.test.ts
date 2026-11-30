@@ -10,13 +10,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ADDED_BULLET_SCORE,
   CHECK_ISSUE_LABEL,
+  FIX_NUMBERS,
   LineFixError,
   MAX_LINES_PER_REQUEST,
+  checkHeading,
   fetchLineFixes,
+  figuresToCheck,
   fillBlank,
+  findFigure,
   firstBlank,
   fixButtonLabel,
+  fixCardIntro,
   fixOutcomeLine,
+  isUsableCorrection,
+  linesToCheck,
+  replaceFigure,
+  splitAtFigures,
   needsLine,
   refusedStillInText,
   isUsableNumber,
@@ -50,6 +59,7 @@ const fix = (over: Partial<LineFix> = {}): LineFix => ({
   checks: ["metrics", "action_leads", "duty_phrases"],
   category: "quantification",
   issueCategories: ["quantification", "achievementQuality"],
+  estimated: [],
   ...over,
 });
 
@@ -116,7 +126,10 @@ describe("asking for the fixes", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].path).toBe("/api/analyze-fix-lines");
     expect(sent[0].init?.method).toBe("POST");
-    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ resume_text: "the résumé text" });
+    // The request asks for written-in numbers. It may, because this module
+    // reads `estimated` and the card lists every figure in it.
+    expect(FIX_NUMBERS).toBe("estimate");
+    expect(JSON.parse(String(sent[0].init?.body))).toEqual({ resume_text: "the résumé text", numbers: "estimate" });
     expect(result.fixes).toEqual([fix()]);
   });
 
@@ -231,7 +244,7 @@ describe("where a fix lands", () => {
 
   it("a fix that changes nothing is left out", () => {
     const same = fix({ improved: "• Responsible for the weekly delivery report" });
-    expect(planLineFixes({ analysisBullets: bullets, lineOverrides: {}, fixes: [same] })).toEqual({ overrides: {}, added: [] });
+    expect(planLineFixes({ analysisBullets: bullets, lineOverrides: {}, fixes: [same] })).toEqual({ overrides: {}, added: [], estimated: {} });
   });
 
   it("names every per-line check on an added bullet's card", () => {
@@ -360,5 +373,185 @@ describe("a line no rewrite passed for", () => {
     expect(refusedStillInText([unfixed[1], unfixed[1]], text)).toHaveLength(1);
     expect(refusedStillInText([{ original: "   ", checks: [], reason: "" }], text)).toEqual([]);
     expect(refusedStillInText(unfixed, "")).toEqual([]);
+  });
+});
+
+describe("the figures the model wrote", () => {
+  const written = "Produced the weekly delivery report used by 12 regional managers, cutting prep time by 35%.";
+
+  it("reads them off each fix", () => {
+    const parsed = parseLineFixes(body({ fixes: [{ ...fix({ improved: written }), estimated: ["12", "35%"] }] }));
+    expect(parsed?.fixes[0].estimated).toEqual(["12", "35%"]);
+  });
+
+  it("a fix that names none has none, whether the field is missing, empty or not a list", () => {
+    for (const estimated of [undefined, [], null, "12", 12]) {
+      const parsed = parseLineFixes(body({ fixes: [{ ...fix({ improved: written }), estimated }] }));
+      expect(parsed?.fixes[0].estimated, String(estimated)).toEqual([]);
+    }
+  });
+
+  it("keeps only figures the rewrite really holds, each once", () => {
+    const parsed = parseLineFixes(body({
+      fixes: [{ ...fix({ improved: written }), estimated: ["12", "12", " 35% ", "99", "", 7, "two words", "x".repeat(30)] }],
+    }));
+    // "99" is not in the line, so there is nothing to put a box around.
+    expect(parsed?.fixes[0].estimated).toEqual(["12", "35%"]);
+  });
+
+  it("lists at most eight figures for one line", () => {
+    const many = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+    const parsed = parseLineFixes(body({ fixes: [{ ...fix({ improved: `Did ${many.join(" ")} things.` }), estimated: many }] }));
+    expect(parsed?.fixes[0].estimated).toEqual(many.slice(0, 8));
+  });
+
+  it("a plan carries each line's figures to the line the fix lands on", () => {
+    const plan = planLineFixes({
+      analysisBullets: [{ originalBullet: "Line zero" }, { originalBullet: "Responsible for the weekly delivery report" }],
+      lineOverrides: {},
+      fixes: [
+        fix({ improved: written, estimated: ["12", "35%"] }),
+        fix({ original: "A line the scan never listed", improved: "Scheduled freight for 6 warehouses.", estimated: ["6"] }),
+        fix({ original: "Line zero", improved: "Built line zero for the team.", estimated: [] }),
+      ],
+    });
+    expect(plan.overrides[1]).toBe(written);
+    expect(plan.estimated).toEqual({ 1: ["12", "35%"], 2: ["6"] });
+    // A line with no written-in figure has no entry at all.
+    expect(0 in plan.estimated).toBe(false);
+  });
+
+  it("when two fixes land on one line, the figures listed are the last one's", () => {
+    const plan = planLineFixes({
+      analysisBullets: [{ originalBullet: "Responsible for the weekly delivery report" }],
+      lineOverrides: {},
+      fixes: [
+        fix({ improved: written, estimated: ["12", "35%"] }),
+        fix({ improved: "Produced the weekly delivery report for regional managers.", estimated: [] }),
+      ],
+    });
+    expect(plan.overrides[0]).toBe("Produced the weekly delivery report for regional managers.");
+    expect(plan.estimated).toEqual({});
+  });
+});
+
+describe("finding a figure in a line", () => {
+  it.each([
+    ["for 12 managers", "12", 4],
+    ["(12)", "12", 1],
+    ["cut by 35%.", "35%", 7],
+    ["saved $1.2M, then more", "$1.2M", 6],
+    ['"300" clinics', "300", 1],
+    ["and doubled output", "doubled", 4],
+  ])("%s holds %s at %i", (text, figure, start) => {
+    expect(findFigure(text, figure)).toEqual({ start, end: start + figure.length });
+  });
+
+  it.each([
+    ["for 120 managers", "12"],
+    ["release v12 shipped", "12"],
+    ["cut by 35", "35%"],
+    ["12-15 people", "12"],
+    ["nothing here", "12"],
+    ["for 12 managers", ""],
+  ])("%s does not hold %s as a figure of its own", (text, figure) => {
+    expect(findFigure(text, figure)).toBeNull();
+  });
+
+  it("finds the first of two", () => {
+    expect(findFigure("5 reports for 5 analysts", "5")).toEqual({ start: 0, end: 1 });
+  });
+});
+
+describe("the lines with numbers to check", () => {
+  const overrides = {
+    0: "Built line zero for 4 teams.",
+    2: "Cut prep time by 35% for 12 managers.",
+    5: "Scheduled freight for 6 warehouses.",
+  };
+
+  it("lists each applied line that still holds a listed figure, in bullet order, figures in the order they stand", () => {
+    const lines = linesToCheck(overrides, { 5: ["6"], 2: ["12", "35%"], 0: ["4"] });
+    expect(lines).toEqual([
+      { index: 0, text: overrides[0], figures: ["4"] },
+      { index: 2, text: overrides[2], figures: ["35%", "12"] },
+      { index: 5, text: overrides[5], figures: ["6"] },
+    ]);
+    expect(figuresToCheck(lines)).toBe(4);
+  });
+
+  it("a figure the person has replaced leaves the list, and the line with it once none is left", () => {
+    const edited = { ...overrides, 2: "Cut prep time by 28% for 12 managers.", 5: "Scheduled freight for nine warehouses." };
+    expect(linesToCheck(edited, { 2: ["12", "35%"], 5: ["6"] })).toEqual([
+      { index: 2, text: edited[2], figures: ["12"] },
+    ]);
+  });
+
+  it("a line that is no longer showing an applied edit is not listed", () => {
+    expect(linesToCheck({ 0: overrides[0] }, { 0: ["4"], 2: ["12"] })).toEqual([
+      { index: 0, text: overrides[0], figures: ["4"] },
+    ]);
+    expect(linesToCheck({}, { 0: ["4"] })).toEqual([]);
+    expect(linesToCheck(overrides, {})).toEqual([]);
+  });
+
+  it("cuts a line at its figures so each can be shown in a box", () => {
+    expect(splitAtFigures("Cut prep time by 35% for 12 managers.", ["12", "35%"])).toEqual([
+      { text: "Cut prep time by " },
+      { figure: "35%" },
+      { text: " for " },
+      { figure: "12" },
+      { text: " managers." },
+    ]);
+    expect(splitAtFigures("12 managers", ["12"])).toEqual([{ figure: "12" }, { text: " managers" }]);
+    expect(splitAtFigures("No figure here.", ["12"])).toEqual([{ text: "No figure here." }]);
+    // Put back together, the parts are the line.
+    const parts = splitAtFigures("Cut prep time by 35% for 12 managers.", ["12", "35%"]);
+    expect(parts.map((p) => ("figure" in p ? p.figure : p.text)).join("")).toBe("Cut prep time by 35% for 12 managers.");
+  });
+});
+
+describe("the person's own number in place of the model's", () => {
+  it("puts what was typed where the figure stood, and nothing else moves", () => {
+    expect(replaceFigure("Cut prep time by 35% for 12 managers.", "35%", "28%")).toBe("Cut prep time by 28% for 12 managers.");
+    expect(replaceFigure("Cut prep time by 35% for 12 managers.", "12", " 9 ")).toBe("Cut prep time by 35% for 9 managers.");
+    expect(replaceFigure("Served (300 clinics), then more.", "300", "1,250")).toBe("Served (1,250 clinics), then more.");
+  });
+
+  it("a number can only be replaced by something that holds a number", () => {
+    expect(isUsableCorrection("35%", "28%")).toBe(true);
+    expect(isUsableCorrection("35%", "about 30%")).toBe(true);
+    expect(isUsableCorrection("35%", "lots")).toBe(false);
+    expect(isUsableCorrection("35%", "   ")).toBe(false);
+    expect(isUsableCorrection("35%", "")).toBe(false);
+    expect(replaceFigure("Cut prep time by 35%.", "35%", "lots")).toBe("Cut prep time by 35%.");
+  });
+
+  it("a number the model wrote as a word can be replaced by a word or a number", () => {
+    expect(isUsableCorrection("doubled", "tripled")).toBe(true);
+    expect(isUsableCorrection("doubled", "raised by 40%")).toBe(true);
+    expect(replaceFigure("Led the team and doubled output.", "doubled", "tripled")).toBe("Led the team and tripled output.");
+  });
+
+  it("refuses a paragraph in a box meant for a number", () => {
+    expect(isUsableCorrection("35%", `${"9".repeat(41)}`)).toBe(false);
+  });
+
+  it("leaves the line alone when the figure is not in it", () => {
+    expect(replaceFigure("Cut prep time by 28%.", "35%", "40%")).toBe("Cut prep time by 28%.");
+  });
+});
+
+describe("what the card says about written-in numbers", () => {
+  it("counts them", () => {
+    expect(checkHeading(1)).toBe("1 number to check");
+    expect(checkHeading(7)).toBe("7 numbers to check");
+  });
+
+  it("says before the click that numbers will be written in, when they will be", () => {
+    expect(fixCardIntro("estimate")).toMatch(/we write in an estimate and list it for you to check/);
+    expect(fixCardIntro("placeholder")).not.toMatch(/estimate/);
+    // The card's own wording follows the switch the request is sent with.
+    expect(fixCardIntro()).toBe(fixCardIntro(FIX_NUMBERS));
   });
 });
