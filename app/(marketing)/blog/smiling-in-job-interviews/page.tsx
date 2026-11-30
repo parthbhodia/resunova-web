@@ -488,7 +488,7 @@ export default function SmilingInJobInterviewsPage() {
 
       <CTACard
         heading="Walk in prepared, not performing"
-        body="Practice the questions this specific job is likely to ask, built from your résumé and the posting. Start free, upgrade anytime."
+        body="With a free account, practice the questions this specific job is likely to ask, built from your résumé and the posting. Start free, upgrade anytime."
         href="/interview-prep/"
         cta="Start interview prep"
       />
