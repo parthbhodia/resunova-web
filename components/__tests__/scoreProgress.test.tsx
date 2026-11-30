@@ -55,6 +55,44 @@ describe("what counts as progress", () => {
     expect(computeScoreProgress([run(72, 10, "estimate"), run(95, 20, "estimate")])).toBeNull();
   });
 
+  describe("only scores produced the same way are compared", () => {
+    // A scan from before scores were counted carries a model's reading, which
+    // ran about 8 points under the counted score on the same résumés. An arc
+    // across that line would be the change of method, not the person's work.
+    const counted = (score: number, day: number, scoreSource?: string | null): ScoreProgressEntry =>
+      ({ score, createdAt: at(day), scoreSource, scoreMethod: "checks_v1" });
+
+    it("draws the arc over the scans scored the way the latest one was", () => {
+      const p = computeScoreProgress([run(58, 1), run(64, 5), counted(75, 10), counted(83, 20)]);
+      expect(p).toEqual({ delta: 8, firstAt: at(10), runs: 2 });
+    });
+
+    it("says nothing when the latest scan is the only one scored its way", () => {
+      expect(computeScoreProgress([run(58, 1), run(64, 5), counted(78, 20)])).toBeNull();
+    });
+
+    it("still draws an arc over scans that were all scored the old way", () => {
+      expect(computeScoreProgress([run(58, 1), run(64, 5)])?.delta).toBe(6);
+    });
+
+    it("does not reach back past a newer scan to an older method", () => {
+      // The latest is model-scored (an old client, say). Compared with the
+      // other model-scored scan, not with the counted one in between.
+      const p = computeScoreProgress([run(58, 1), counted(80, 10), run(66, 20)]);
+      expect(p).toEqual({ delta: 8, firstAt: at(1), runs: 2 });
+    });
+
+    it("counts an edit saved with its counted score as a measured scan", () => {
+      const p = computeScoreProgress([counted(75, 10), counted(83, 20, "checks")]);
+      expect(p?.delta).toBe(8);
+    });
+
+    it("treats an empty method the same as none", () => {
+      const p = computeScoreProgress([run(58, 1), { score: 64, createdAt: at(5), scoreMethod: "" }]);
+      expect(p?.delta).toBe(6);
+    });
+  });
+
   it("keeps the original analysis, whose source is null", () => {
     // null means "original analysis" — measured, not projected.
     expect(computeScoreProgress([run(72, 10, null), run(80, 20)])?.delta).toBe(8);

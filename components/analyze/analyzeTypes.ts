@@ -6,6 +6,7 @@
 // column flexibility); callers cast result → AnalysisResult when reading.
 
 import type { StructuredResume, BulletMapEntry } from "@/store/resumeAnalyzeStore";
+import type { ScoreCheck } from "@/lib/countedScore";
 
 export interface RequirementConceptFE {
   id: string;
@@ -52,6 +53,14 @@ export interface AnalysisResult {
   };
   /** Per-category 1–2 sentence explanation of why that score was assigned. */
   categoryRationales?: Partial<Record<keyof AnalysisResult["categoryScores"], string>>;
+  /** How the scores were produced. "checks_v1" = counted from the text by the
+   *  API's fixed list of checks; absent on a scan from before that, whose
+   *  numbers are a model's reading. See lib/countedScore.ts. */
+  scoreMethod?: string;
+  /** Every check behind the counted scores, with what each one counted. */
+  scoreChecks?: ScoreCheck[];
+  /** Set by the API when the checks could not read this résumé (e.g. "language"). The score is then the model's. */
+  scoreNotCounted?: string;
   summary: string;
   topStrengths: string[];
   topIssues: Array<{

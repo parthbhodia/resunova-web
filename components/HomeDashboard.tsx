@@ -504,8 +504,13 @@ export default function HomeDashboard() {
     // "best" built on a projection is unfalsifiable.
     const measured = analyzed
       .filter((i) => i.kind === "analyzed" && i.analysis.scoreSource !== "estimate")
-      .map((i) => ({ score: i.score, createdAt: i.createdAt }))
-      .filter((e): e is { score: number; createdAt: string } => typeof e.score === "number");
+      .map((i) => ({
+        score: i.score,
+        createdAt: i.createdAt,
+        // Carried so the progress line compares only scores produced the same way.
+        scoreMethod: i.kind === "analyzed" ? i.analysis.scoreMethod ?? null : null,
+      }))
+      .filter((e): e is { score: number; createdAt: string; scoreMethod: string | null } => typeof e.score === "number");
     const bestScore = measured.length ? Math.max(...measured.map((e) => e.score)) : null;
 
     return {

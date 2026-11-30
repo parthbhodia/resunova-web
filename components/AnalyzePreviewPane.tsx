@@ -50,10 +50,7 @@ interface Props {
   restoredResumeNoPdfHint?: boolean;
   exportDocxEnabled?: boolean;
   categoryAssignmentOpts?: CategoryAssignmentOptions;
-  /** Re-run the analysis with applied fixes baked in; persists a new analysis row. */
-  onRescore?: () => void;
-  rescoring?: boolean;
-  /** Deterministic projected score from applied fixes (null = nothing to show). */
+  /** The score before and after the applied fixes (null = nothing to show). */
   scoreEstimate?: ScoreEstimate | null;
 }
 
@@ -81,8 +78,6 @@ export default function AnalyzePreviewPane({
   restoredResumeNoPdfHint = false,
   exportDocxEnabled,
   categoryAssignmentOpts,
-  onRescore,
-  rescoring = false,
   scoreEstimate = null,
 }: Props) {
   const router = useRouter();
@@ -165,8 +160,6 @@ export default function AnalyzePreviewPane({
       categoryAssignmentOpts={categoryAssignmentOpts}
       onEditInTemplateBuilder={handleEditInTemplateBuilder}
       editInBuilderEnabled={editInBuilderEnabled}
-      onRescore={onRescore}
-      rescoring={rescoring}
       scoreEstimate={scoreEstimate}
     />
   );
