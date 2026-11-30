@@ -221,6 +221,11 @@ export interface ResumeAnalyzeStore {
   patchRewrite: (index: number, text: string | null) => void;
   acceptBullet: (index: number, text: string, kind: "ai" | "custom") => void;
   unacceptBullet: (index: number) => void;
+  /** Add bullets the scan did not list to the end of the list, leaving every
+   *  edit in place. Returns the index of the first one added. */
+  appendAnalysisBullets: (bullets: AnalyzeBulletSnapshot[]) => number;
+  /** Apply several rewrites to the preview at once (one change, one recount). */
+  applyLineFixes: (overrides: Record<number, string>) => void;
   /** Apply an edited/AI summary rewrite to the preview (and PDF). */
   setSummaryOverride: (text: string) => void;
   /** Revert the summary to its original text. */
@@ -353,6 +358,41 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
     }));
   },
 
+  appendAnalysisBullets: (bullets) => {
+    const start = get().analysisBullets.length;
+    if (bullets.length === 0) return start;
+    set((s) => {
+      const annotationByIndex = { ...s.annotationByIndex };
+      bullets.forEach((b, i) => { annotationByIndex[start + i] = tierFromScore(b.score); });
+      return {
+        analysisBullets: [
+          ...s.analysisBullets,
+          ...bullets.map((b) => ({ ...b, issues: Array.isArray(b.issues) ? b.issues : [] })),
+        ],
+        annotationByIndex,
+      };
+    });
+    return start;
+  },
+
+  applyLineFixes: (overrides) => {
+    set((s) => {
+      const lineOverrides = { ...s.lineOverrides };
+      const rewriteEdits = { ...s.rewriteEdits };
+      const acceptedBullets = { ...s.acceptedBullets };
+      for (const [key, text] of Object.entries(overrides)) {
+        const index = Number(key);
+        const t = (text ?? "").trim();
+        // A fix for a bullet that is not in the list has nowhere to land.
+        if (!Number.isFinite(index) || index < 0 || index >= s.analysisBullets.length || !t) continue;
+        lineOverrides[index] = t;
+        rewriteEdits[index] = t;
+        acceptedBullets[index] = "ai";
+      }
+      return { lineOverrides, rewriteEdits, acceptedBullets, pulseBulletIndex: null };
+    });
+  },
+
   unacceptBullet: (index) => {
     set((s) => {
       const lo = { ...s.lineOverrides };
@@ -414,18 +454,22 @@ export const useResumeAnalyzeStore = create<ResumeAnalyzeStore>((set, get) => ({
   restoreEdits: (draftId) => {
     const saved = loadPersistedEdits(draftId);
     if (!saved) return false;
+    // An edit saved for a bullet this analysis does not list (one that
+    // "Fix all" added in an earlier sitting) has no bullet to apply to. It is
+    // left out, not kept pointing at nothing.
+    const listed = get().analysisBullets.length;
     const toNum = (rec: Record<string, string>) => {
       const out: Record<number, string> = {};
       for (const [k, v] of Object.entries(rec)) {
         const n = Number(k);
-        if (Number.isFinite(n) && typeof v === "string" && v.trim()) out[n] = v;
+        if (Number.isFinite(n) && n < listed && typeof v === "string" && v.trim()) out[n] = v;
       }
       return out;
     };
     const ab: Record<number, "ai" | "custom"> = {};
     for (const [k, v] of Object.entries(saved.acceptedBullets ?? {})) {
       const n = Number(k);
-      if (Number.isFinite(n) && (v === "ai" || v === "custom")) ab[n] = v;
+      if (Number.isFinite(n) && n < listed && (v === "ai" || v === "custom")) ab[n] = v;
     }
     const fo: Record<string, string> = {};
     for (const [k, v] of Object.entries(saved.fieldOverrides ?? {})) {

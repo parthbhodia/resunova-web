@@ -80,7 +80,7 @@ describe("a save stores the counted score of the saved text", () => {
 describe("a failing check is something to act on", () => {
   it("keeps a low category under Top fixes when a check fails, with or without a flagged bullet", () => {
     const fn = analyze.slice(analyze.indexOf("const categoryHasActionableContent ="), analyze.indexOf("const topFixCategories"));
-    expect(fn).toContain("if (categoryHasFailingCheck(result, key)) return true;");
+    expect(fn).toContain("if (categoryHasFailingCheck(scored, key)) return true;");
   });
 
   it("draws the checks on the category panel when the score was counted", () => {
@@ -125,6 +125,39 @@ describe("the panel follows the edits", () => {
   });
 });
 
+describe("every score on the screen follows the edits", () => {
+  it("the shown numbers are the edited text's once its recount is ready", () => {
+    expect(analyze).toMatch(/const scored = useMemo\(\s*\(\) => \(result && liveCounted \? withCountedScore\(result, liveCounted\) : result\),\s*\[result, liveCounted\],\s*\);/);
+  });
+
+  it("the ring and the category list are given the shown numbers, not the scan's", () => {
+    expect(analyze).toMatch(/<AnalyzeSidebarPinned\s+result=\{scored\}\s+scoreBeforeEdits=\{scoreBeforeEdits\}/);
+    expect(analyze).toMatch(/<AnalyzeImprovementPlan\s+result=\{scored \?\? result\}/);
+    // Both lists, Top fixes and Completed, and the order within Top fixes:
+    // a category leaves Top fixes when the edits take it to 70.
+    expect(analyze.match(/const s = scored\.categoryScores\[key\];/g) ?? []).toHaveLength(2);
+    expect(analyze).toContain("(scored.categoryScores[a.key] ?? 100) - (scored.categoryScores[b.key] ?? 100)");
+    expect(analyze).not.toMatch(/result!?\??\.categoryScores\[key\]/);
+    expect(analyze).toContain("categoryHasFailingCheck(scored, key)");
+  });
+
+  it("no score drawn on the screen is read off the scan once edits are counted", () => {
+    // The scan's own overall score is read in exactly two places, and neither
+    // draws it: the first number of the recount, and the fallback estimate.
+    // A new place that draws `result.overallScore` would sit at the old
+    // number while the chip beside it shows the new one.
+    expect(analyze.match(/result\.overallScore/g) ?? []).toHaveLength(2);
+    expect(analyze).toContain("knownBaseScore: result && isCountedResult(result) ? result.overallScore : null");
+    // The scan's category scores: the fallback estimate, a does-it-exist
+    // check, the tile's "was", and the model explanation. None is the list.
+    expect(analyze.match(/result\.categoryScores/g) ?? []).toHaveLength(4);
+  });
+
+  it("says what the score was only when the edits moved it", () => {
+    expect(analyze).toMatch(/const scoreBeforeEdits = liveScore\.status === "ready" && liveScore\.after !== liveScore\.before\s*\? liveScore\.before\s*: null;/);
+  });
+});
+
 describe("history knows how each score was produced", () => {
   const supabase = read("lib", "supabase.ts");
 
@@ -152,5 +185,104 @@ describe("history knows how each score was produced", () => {
   it("Home passes the method along with each score", () => {
     const home = read("components", "HomeDashboard.tsx");
     expect(home).toMatch(/scoreMethod: i\.kind === "analyzed" \? i\.analysis\.scoreMethod \?\? null : null/);
+  });
+});
+
+describe("Fix all lines is wired to the text and the count on screen", () => {
+  const plan = read("components", "analyze", "AnalyzeImprovementPlan.tsx");
+  const run = analyze.slice(analyze.indexOf("const fixEveryLine = useCallback"), analyze.indexOf("const blankLines ="));
+
+  it("the card is given the count of the text on screen: the edited text's once counted, else the scan's", () => {
+    const pick = analyze.slice(analyze.indexOf("const toFix: ToFix | null ="), analyze.indexOf("type FixRun ="));
+    expect(pick).toMatch(/const toFix: ToFix \| null = liveCounted\s*\? liveCounted\.toFix\s*: scanToFix \?\?/);
+    expect(analyze.match(/linesToFix=\{toFix \? toFix\.lines : null\}/g)).toHaveLength(2);
+  });
+
+  it("an older scan's count is used only for the analysis it was counted for", () => {
+    expect(analyze).toMatch(/countedForOldScan && countedForOldScan\.id === activeEditDraftId \? countedForOldScan\.toFix : null/);
+  });
+
+  it("sends the résumé as it stands, applied edits included", () => {
+    expect(run).toContain("patchAppliedEditsIntoResume({");
+    for (const field of ["extractedText:", "structuredResume:", "analysisBullets:", "lineOverrides:", "summaryOverride:", "hiddenBulletTexts:"]) {
+      expect(run, field).toContain(field);
+    }
+    expect(run).toMatch(/const text = patch\.appliedCount > 0 \? patch\.patchedText : before\.extractedText;/);
+    expect(run).toMatch(/await fetchLineFixes\(text\)/);
+  });
+
+  it("drops the fixes when the résumé on screen is no longer the one they were written for", () => {
+    const other = run.slice(run.indexOf("if (st.extractedText !== before.extractedText) {"), run.indexOf("st.lineOverrides !== before.lineOverrides"));
+    expect(other).toContain('status: "idle"');
+    expect(other).toMatch(/return;\s*\}/);
+    expect(run).toMatch(/st\.lineOverrides !== before\.lineOverrides \|\|\s*st\.summaryOverride !== before\.summaryOverride \|\|\s*st\.hiddenPaths !== before\.hiddenPaths/);
+    // Both checks come before anything is placed.
+    expect(run.indexOf("st.hiddenPaths !== before.hiddenPaths")).toBeLessThan(run.indexOf("planLineFixes({"));
+  });
+
+  it("adds a line the scan never listed to the store and to the result together, keeping the edits", () => {
+    const add = run.slice(run.indexOf("if (plan.added.length > 0)"), run.indexOf("st.applyLineFixes(plan.overrides)"));
+    expect(add).toContain("keepEditsOnResultChangeRef.current = true;");
+    expect(add).toContain("st.appendAnalysisBullets(plan.added);");
+    expect(add).toMatch(/bulletAnalysis: \[\.\.\.\(prev\.bulletAnalysis \?\? \[\]\), \.\.\.plan\.added\]/);
+    expect(add.indexOf("keepEditsOnResultChangeRef.current = true;")).toBeLessThan(add.indexOf("setResult("));
+  });
+
+  it("a result that only gained those lines is not hydrated again and no saved draft is restored over it", () => {
+    const hydrate = analyze.slice(analyze.indexOf("const keepEditsOnResultChangeRef = useRef(false);"), analyze.indexOf("const restored = restoreEdits(activeEditDraftId);"));
+    expect(hydrate).toMatch(/if \(keepEditsOnResultChangeRef\.current\) return;\s*useResumeAnalyzeStore\.getState\(\)\.hydrateFromAnalysis\(/);
+    expect(hydrate).toMatch(/if \(keepEditsOnResultChangeRef\.current\) \{\s*keepEditsOnResultChangeRef\.current = false;\s*return;\s*\}/);
+  });
+
+  it("says what the run did from what was placed, and keeps the lines it could not fix", () => {
+    expect(run).toMatch(/fixed: Object\.keys\(plan\.overrides\)\.length \+ \(fixed\.summary \? 1 : 0\),\s*refused: fixed\.unfixed,/);
+  });
+
+  it("a failure is said, and a person with no account is asked to sign in", () => {
+    expect(run).toMatch(/if \(kind === "sign_in"\) openSignIn\(/);
+    expect(run).toMatch(/status: "error", message: lineFixFailureMessage\(kind\)/);
+  });
+
+  it("the card shows the last run only for the analysis it ran on, and a refused line only while it is still in the text", () => {
+    const forCard = analyze.slice(analyze.indexOf("const fixRunForCard = useMemo"), analyze.indexOf("const showBulletInResume ="));
+    expect(forCard).toMatch(/if \(fixRun\.forId !== activeEditDraftId\) return \{ status: "idle" \};/);
+    expect(forCard).toMatch(/refused: refusedStillInText\(state\.refused, editedText \?\? storeExtractedText\)/);
+    expect(analyze).toMatch(/run=\{fixRunForCard\}/);
+  });
+
+  it("a typed number goes into the line's blank as the person's own edit", () => {
+    const fill = analyze.slice(analyze.indexOf("const fillBlankAt = useCallback"), analyze.indexOf("const fixRunForCard = useMemo"));
+    expect(fill).toMatch(/const next = fillBlank\(current, value\);\s*if \(next !== current\) st\.acceptBullet\(index, next, "custom"\);/);
+    expect(analyze).toMatch(/const blankLines = useMemo\(\(\) => linesWithBlanks\(previewLineOverrides\), \[previewLineOverrides\]\);/);
+  });
+
+  it("on a narrow screen the button is under the score bar and the results below it, and the plan's card is not rendered", () => {
+    // At this width the plan's column is not shown. A second copy hidden with
+    // CSS would leave two of the same button in the page.
+    expect(analyze).toMatch(/const narrowScreen = useMediaQuery\("\(max-width: 1024px\)"\);/);
+    // The same width the screen's own styles switch on.
+    expect(analyze).toMatch(/@media \(max-width: 1024px\) \{\s*\.az-mobile-sticky-head \{/);
+    expect(analyze).toMatch(/fixEverything=\{\s*narrowScreen \? null : \(\s*<FixEverythingCard/);
+    const head = analyze.slice(analyze.indexOf('<div className="az-mobile-sticky-head">'), analyze.indexOf("{/* Pre-result upload state */}"));
+    expect(head).toMatch(/\{narrowScreen \? \(\s*<FixLinesBar linesToFix=\{toFix \? toFix\.lines : null\} run=\{fixRunForCard\} onFix=\{fixEveryLine\} \/>\s*\) : null\}/);
+    // The button comes before the details that open under the bar.
+    expect(head.indexOf("<FixLinesBar")).toBeLessThan(head.indexOf("{mobileHeadExpanded && ("));
+    expect(head).toMatch(/\{narrowScreen && result && hasFixResults\(fixRunForCard, blankLines\) \? \(/);
+    expect(head).toMatch(/<FixResults run=\{fixRunForCard\} blanks=\{blankLines\} onFill=\{fillBlankAt\} onShow=\{showBulletInResume\} touch \/>/);
+    // In this width's column layout the bar has order 1; the results follow it.
+    expect(head).toMatch(/className="az-mobile-fix-results" style=\{\{ order: 1,/);
+    expect(analyze.split("<FixEverythingCard").length - 1).toBe(1);
+    expect(analyze.split("<FixLinesBar").length - 1).toBe(1);
+    expect(analyze.split("<FixResults").length - 1).toBe(1);
+  });
+
+  it("the plan renders the card first, above the job prompt and the save card", () => {
+    // The job prompt shown after a first scan is taller than the screen. With
+    // the card under it, a person looking at a 68 saw no way to raise it.
+    const at = plan.indexOf("{fixEverything}");
+    expect(at).toBeGreaterThan(-1);
+    expect(plan.split("{fixEverything}").length - 1).toBe(1);
+    expect(at).toBeLessThan(plan.indexOf("<JobSearchActivationWidget"));
+    expect(at).toBeLessThan(plan.indexOf("Save a version"));
   });
 });

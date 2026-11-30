@@ -18,6 +18,7 @@ import {
   parseCountedScore,
   scoreChecksFrom,
   scoreNotCountedNote,
+  toFixFrom,
   withCountedScore,
   type CountedScore,
 } from "@/lib/countedScore";
@@ -308,5 +309,38 @@ describe("a résumé the checks could not count", () => {
   it("is not fooled by a value that is not a reason", () => {
     expect(scoreNotCountedNote({ scoreNotCounted: true })).toBeNull();
     expect(scoreNotCountedNote({ scoreNotCounted: 1 })).toBeNull();
+  });
+});
+
+describe("how many lines are left to fix", () => {
+  it("reads the count the API sends with a score", () => {
+    expect(toFixFrom({ lines: 9, numbers: 3 })).toEqual({ lines: 9, numbers: 3 });
+    expect(toFixFrom({ lines: 0, numbers: 0 })).toEqual({ lines: 0, numbers: 0 });
+  });
+
+  it("is not a count unless both numbers are there and neither is negative", () => {
+    for (const raw of [null, undefined, "9", 9, [], {}, { lines: 9 }, { numbers: 3 }, { lines: "9", numbers: 3 }, { lines: -1, numbers: 0 }, { lines: 2, numbers: -3 }, { lines: Number.NaN, numbers: 1 }]) {
+      expect(toFixFrom(raw), JSON.stringify(raw)).toBeNull();
+    }
+  });
+
+  it("comes with a parsed score, and is null when the API sent none", () => {
+    expect(parseCountedScore(payload({ toFix: { lines: 4, numbers: 1 } }))?.toFix).toEqual({ lines: 4, numbers: 1 });
+    expect(parseCountedScore(payload())?.toFix).toBeNull();
+    // A count that does not parse does not cost the score.
+    expect(parseCountedScore(payload({ toFix: { lines: "many" } }))?.overallScore).toBe(78);
+    expect(parseCountedScore(payload({ toFix: { lines: "many" } }))?.toFix).toBeNull();
+  });
+
+  it("a result takes the count of the text its score was counted from", () => {
+    const scan = { overallScore: 61, categoryScores: { quantification: 55 }, toFix: { lines: 9, numbers: 0 } };
+    const edited = parseCountedScore(payload({ toFix: { lines: 2, numbers: 5 } })) as CountedScore;
+    expect(withCountedScore(scan, edited).toFix).toEqual({ lines: 2, numbers: 5 });
+  });
+
+  it("a recount with no count does not leave the scan's count beside the new numbers", () => {
+    const scan = { overallScore: 61, categoryScores: { quantification: 55 }, toFix: { lines: 9, numbers: 0 } };
+    const edited = parseCountedScore(payload()) as CountedScore;
+    expect(withCountedScore(scan, edited).toFix).toBeNull();
   });
 });
