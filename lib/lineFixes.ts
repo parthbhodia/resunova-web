@@ -294,7 +294,8 @@ export interface BlankLine {
 }
 
 /**
- * The applied lines that still hold a blank, in bullet order.
+ * The applied lines that still hold a blank, in bullet order (an object's
+ * whole-number keys are read in ascending order, so no sort is needed).
  *
  * Only lines showing an applied edit: a blank is put there by a rewrite, and a
  * rewrite that is not applied is not in the résumé.
@@ -302,8 +303,7 @@ export interface BlankLine {
 export function linesWithBlanks(lineOverrides: Record<number, string>): BlankLine[] {
   return Object.entries(lineOverrides)
     .map(([key, text]) => ({ index: Number(key), text: text ?? "" }))
-    .filter((row) => Number.isFinite(row.index) && firstBlank(row.text) !== null)
-    .sort((a, b) => a.index - b.index);
+    .filter((row) => Number.isFinite(row.index) && firstBlank(row.text) !== null);
 }
 
 /** What the button says for this many failing lines. */

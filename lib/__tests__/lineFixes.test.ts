@@ -127,6 +127,9 @@ describe("asking for the fixes", () => {
     [{ status: 422, body: { error: "not_counted" } }, "not_counted"],
     [{ status: 503, body: { error: "model_unavailable" } }, "unavailable"],
     [{ status: 500, body: {} }, "unavailable"],
+    // A failed request is a failure whatever its body looks like.
+    [{ status: 500, body: { fixes: [], summary: null, unfixed: [], notAttempted: 0 } }, "unavailable"],
+    [{ status: 502, body: { fixes: [{ original: "A line", improved: "A better line", checks: [], category: "quantification", issueCategories: ["quantification"] }] } }, "unavailable"],
     [{ status: 404, body: {} }, "unavailable"],
     [{ throws: true }, "unavailable"],
     [{ status: 200, body: { nothing: true } }, "unavailable"],
