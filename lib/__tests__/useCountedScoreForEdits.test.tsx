@@ -33,6 +33,7 @@ const counted = (overallScore: number): CountedScore => ({
   categoryScores: { quantification: overallScore },
   categoryRationales: {},
   scoreChecks: [],
+    toFix: null,
 });
 
 /** Scores by text, so a test can say what each text is worth. */

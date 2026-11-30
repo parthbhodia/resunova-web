@@ -26,9 +26,22 @@ import {
   isCountedResult,
   withCountedScore,
   checksToShow,
+  toFixFrom,
+  type ToFix,
 } from "@/lib/countedScore";
 import { countedScoreOrNull, useCountedScoreForEdits } from "@/hooks/useCountedScoreForEdits";
 import CategoryChecks from "./analyze/CategoryChecks";
+import FixEverythingCard, { type FixRunState } from "./analyze/FixEverythingCard";
+import {
+  LineFixError,
+  fetchLineFixes,
+  fillBlank,
+  lineFixFailureMessage,
+  linesWithBlanks,
+  planLineFixes,
+  refusedStillInText,
+  type UnfixedLine,
+} from "@/lib/lineFixes";
 import { resumeFileClientError } from "@/lib/utils";
 import { trackEvent } from "@/lib/analytics";
 import { isMissingLinkedInFlag, resumeShowsLinkedInProfile } from "@/lib/resumeLinkedIn";
@@ -193,11 +206,17 @@ export default function AnalyzeResume() {
     [result],
   );
 
+  // Set for one render when "Fix all" adds bullets to the analysis on screen.
+  // The store already holds those bullets and the person's edits; hydrating
+  // again from the result would throw the edits away, and restoring the
+  // browser's saved draft would write an older set over them.
+  const keepEditsOnResultChangeRef = useRef(false);
   useLayoutEffect(() => {
     if (!result) {
       useResumeAnalyzeStore.getState().reset();
       return;
     }
+    if (keepEditsOnResultChangeRef.current) return;
     useResumeAnalyzeStore.getState().hydrateFromAnalysis({
       extractedText: result.extractedText,
       bulletAnalysis: result.bulletAnalysis,
@@ -210,6 +229,10 @@ export default function AnalyzeResume() {
   /** Re-apply browser-stored preview edits after hydrate. */
   useEffect(() => {
     if (!result || !activeEditDraftId) return;
+    if (keepEditsOnResultChangeRef.current) {
+      keepEditsOnResultChangeRef.current = false;
+      return;
+    }
     const restored = restoreEdits(activeEditDraftId);
     if (restored) setEditDraftStatus("Loaded saved preview edits from this browser.");
   }, [result, activeEditDraftId, restoreEdits]);
@@ -851,6 +874,141 @@ export default function AnalyzeResume() {
   const scoreBeforeEdits = liveScore.status === "ready" && liveScore.after !== liveScore.before
     ? liveScore.before
     : null;
+
+  // ── The way to a full score ───────────────────────────────────────────────
+  // How many lines a rewrite can still fix, counted by the API from the text
+  // on screen: the edited text once its recount is in, else the scan's own
+  // count. A scan stored before the API sent the count has its text counted
+  // once here, so an older résumé is offered the same fix.
+  const [countedForOldScan, setCountedForOldScan] = useState<{ id: string; toFix: ToFix } | null>(null);
+  const scanToFix = toFixFrom(result?.toFix);
+  const scanHasCount = scanToFix !== null;
+  const scanNotCounted = !!result?.scoreNotCounted;
+  const hasResult = !!result;
+  useEffect(() => {
+    if (!hasResult || !activeEditDraftId || scanHasCount || scanNotCounted) return;
+    if (!storeExtractedText.trim()) return;
+    let cancelled = false;
+    const id = activeEditDraftId;
+    void countedScoreOrNull(storeExtractedText).then((counted) => {
+      if (!cancelled && counted?.toFix) setCountedForOldScan({ id, toFix: counted.toFix });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasResult, activeEditDraftId, scanHasCount, scanNotCounted, storeExtractedText]);
+  const toFix: ToFix | null = liveCounted
+    ? liveCounted.toFix
+    : scanToFix ?? (countedForOldScan && countedForOldScan.id === activeEditDraftId ? countedForOldScan.toFix : null);
+
+  // What the last "Fix all" did, kept with the analysis it was run on so a
+  // different analysis never shows another one's outcome.
+  type FixRun =
+    | { status: "idle" }
+    | { status: "working" }
+    | { status: "done"; fixed: number; refused: UnfixedLine[] }
+    | { status: "error"; message: string };
+  const [fixRun, setFixRun] = useState<{ forId: string | null; state: FixRun }>({
+    forId: null,
+    state: { status: "idle" },
+  });
+  const fixEveryLine = useCallback(async () => {
+    if (!activeEditDraftId) return;
+    const forId = activeEditDraftId;
+    const before = useResumeAnalyzeStore.getState();
+    const patch = patchAppliedEditsIntoResume({
+      extractedText: before.extractedText,
+      structuredResume: before.structuredResume,
+      analysisBullets: before.analysisBullets,
+      lineOverrides: before.lineOverrides,
+      summaryOverride: before.summaryOverride,
+      hiddenBulletTexts: hiddenBulletTextsFromStructured(before.structuredResume, before.hiddenPaths),
+    });
+    // The résumé as it stands, applied edits included, so a line that is
+    // already fixed is not rewritten again.
+    const text = patch.appliedCount > 0 ? patch.patchedText : before.extractedText;
+    if (!text.trim()) return;
+    setFixRun({ forId, state: { status: "working" } });
+    try {
+      const fixed = await fetchLineFixes(text);
+      const st = useResumeAnalyzeStore.getState();
+      // The person opened another résumé while this was being written: the
+      // fixes belong to a text that is no longer on screen.
+      if (st.extractedText !== before.extractedText) {
+        setFixRun((prev) => (prev.forId === forId ? { forId, state: { status: "idle" } } : prev));
+        return;
+      }
+      // The person edited a line while this was being written. The fixes were
+      // written for the text as it stood, so placing them now could write over
+      // that edit or land on a line that has changed.
+      if (
+        st.lineOverrides !== before.lineOverrides ||
+        st.summaryOverride !== before.summaryOverride ||
+        st.hiddenPaths !== before.hiddenPaths
+      ) {
+        setFixRun({
+          forId,
+          state: { status: "error", message: "Your résumé changed while the fixes were being written. Run it again." },
+        });
+        return;
+      }
+      const plan = planLineFixes({
+        analysisBullets: st.analysisBullets,
+        lineOverrides: st.lineOverrides,
+        fixes: fixed.fixes,
+      });
+      if (plan.added.length > 0) {
+        // Lines the scan never listed join the list, in the store and in the
+        // result together, so every card and count sees the same bullets.
+        keepEditsOnResultChangeRef.current = true;
+        st.appendAnalysisBullets(plan.added);
+        setResult((prev) =>
+          prev ? { ...prev, bulletAnalysis: [...(prev.bulletAnalysis ?? []), ...plan.added] } : prev,
+        );
+      }
+      st.applyLineFixes(plan.overrides);
+      if (fixed.summary) st.setSummaryOverride(fixed.summary.improved);
+      setFixRun({
+        forId,
+        state: {
+          status: "done",
+          fixed: Object.keys(plan.overrides).length + (fixed.summary ? 1 : 0),
+          refused: fixed.unfixed,
+        },
+      });
+    } catch (e: unknown) {
+      const kind = e instanceof LineFixError ? e.kind : "unavailable";
+      if (kind === "sign_in") openSignIn({ ask: "edit_resume" });
+      setFixRun({ forId, state: { status: "error", message: lineFixFailureMessage(kind) } });
+    }
+  }, [activeEditDraftId, openSignIn]);
+
+  // Applied lines that still hold a blank such as [X%]. Each counts half until
+  // it carries the person's real number.
+  const blankLines = useMemo(() => linesWithBlanks(previewLineOverrides), [previewLineOverrides]);
+  const fillBlankAt = useCallback((index: number, value: string) => {
+    const st = useResumeAnalyzeStore.getState();
+    const current = st.lineOverrides[index];
+    if (!current) return;
+    const next = fillBlank(current, value);
+    if (next !== current) st.acceptBullet(index, next, "custom");
+  }, []);
+  // The last run as the card shows it. A line it could not fix is listed only
+  // while it is still in the résumé as written.
+  const fixRunForCard = useMemo<FixRunState>(() => {
+    if (fixRun.forId !== activeEditDraftId) return { status: "idle" };
+    const state = fixRun.state;
+    if (state.status !== "done") return state;
+    return {
+      status: "done",
+      fixed: state.fixed,
+      refused: refusedStillInText(state.refused, editedText ?? storeExtractedText),
+    };
+  }, [fixRun, activeEditDraftId, editedText, storeExtractedText]);
+  const showBulletInResume = useCallback((index: number) => {
+    setSelectedBulletIndex(index);
+    useResumeAnalyzeStore.getState().pulseBullet(index);
+  }, []);
 
   // What the chip shows. The exact counted pair when the recount answered; the
   // web's own projection (marked as an estimate) only when it could not be
@@ -1537,6 +1695,16 @@ export default function AnalyzeResume() {
       resolvedBulletIndices={resolvedBulletIndices}
       azHistory={azHistory}
       azHistoryRows={azHistoryRows}
+      fixEverything={
+        <FixEverythingCard
+          linesToFix={toFix ? toFix.lines : null}
+          run={fixRunForCard}
+          onFix={fixEveryLine}
+          blanks={blankLines}
+          onFill={fillBlankAt}
+          onShow={showBulletInResume}
+        />
+      }
     />
   );
 

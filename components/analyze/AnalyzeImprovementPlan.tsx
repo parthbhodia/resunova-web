@@ -35,6 +35,8 @@ interface AnalyzeImprovementPlanProps {
   resolvedBulletIndices: Set<number>;
   azHistory: AnalyzeRecord[];
   azHistoryRows: React.ReactNode;
+  /** The "Fix all N lines" card, shown first: it is the one primary action here. */
+  fixEverything?: React.ReactNode;
 }
 
 export default function AnalyzeImprovementPlan({
@@ -57,9 +59,15 @@ export default function AnalyzeImprovementPlan({
   resolvedBulletIndices,
   azHistory,
   azHistoryRows,
+  fixEverything = null,
 }: AnalyzeImprovementPlanProps) {
   return (
     <>
+          {/* The way to a higher score comes first: it is what the person came
+              for, and the job prompt below is tall enough to push anything
+              under it off the first screen. */}
+          {fixEverything}
+
           {/* Job search activation — shown once after first scan if roles not set */}
           {showJobActivation && (
             <JobSearchActivationWidget

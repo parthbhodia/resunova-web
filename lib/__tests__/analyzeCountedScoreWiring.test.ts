@@ -187,3 +187,82 @@ describe("history knows how each score was produced", () => {
     expect(home).toMatch(/scoreMethod: i\.kind === "analyzed" \? i\.analysis\.scoreMethod \?\? null : null/);
   });
 });
+
+describe("Fix all lines is wired to the text and the count on screen", () => {
+  const plan = read("components", "analyze", "AnalyzeImprovementPlan.tsx");
+  const run = analyze.slice(analyze.indexOf("const fixEveryLine = useCallback"), analyze.indexOf("const blankLines ="));
+
+  it("the card is given the count of the text on screen: the edited text's once counted, else the scan's", () => {
+    const pick = analyze.slice(analyze.indexOf("const toFix: ToFix | null ="), analyze.indexOf("type FixRun ="));
+    expect(pick).toMatch(/const toFix: ToFix \| null = liveCounted\s*\? liveCounted\.toFix\s*: scanToFix \?\?/);
+    expect(analyze).toMatch(/linesToFix=\{toFix \? toFix\.lines : null\}/);
+  });
+
+  it("an older scan's count is used only for the analysis it was counted for", () => {
+    expect(analyze).toMatch(/countedForOldScan && countedForOldScan\.id === activeEditDraftId \? countedForOldScan\.toFix : null/);
+  });
+
+  it("sends the résumé as it stands, applied edits included", () => {
+    expect(run).toContain("patchAppliedEditsIntoResume({");
+    for (const field of ["extractedText:", "structuredResume:", "analysisBullets:", "lineOverrides:", "summaryOverride:", "hiddenBulletTexts:"]) {
+      expect(run, field).toContain(field);
+    }
+    expect(run).toMatch(/const text = patch\.appliedCount > 0 \? patch\.patchedText : before\.extractedText;/);
+    expect(run).toMatch(/await fetchLineFixes\(text\)/);
+  });
+
+  it("drops the fixes when the résumé on screen is no longer the one they were written for", () => {
+    const other = run.slice(run.indexOf("if (st.extractedText !== before.extractedText) {"), run.indexOf("st.lineOverrides !== before.lineOverrides"));
+    expect(other).toContain('status: "idle"');
+    expect(other).toMatch(/return;\s*\}/);
+    expect(run).toMatch(/st\.lineOverrides !== before\.lineOverrides \|\|\s*st\.summaryOverride !== before\.summaryOverride \|\|\s*st\.hiddenPaths !== before\.hiddenPaths/);
+    // Both checks come before anything is placed.
+    expect(run.indexOf("st.hiddenPaths !== before.hiddenPaths")).toBeLessThan(run.indexOf("planLineFixes({"));
+  });
+
+  it("adds a line the scan never listed to the store and to the result together, keeping the edits", () => {
+    const add = run.slice(run.indexOf("if (plan.added.length > 0)"), run.indexOf("st.applyLineFixes(plan.overrides)"));
+    expect(add).toContain("keepEditsOnResultChangeRef.current = true;");
+    expect(add).toContain("st.appendAnalysisBullets(plan.added);");
+    expect(add).toMatch(/bulletAnalysis: \[\.\.\.\(prev\.bulletAnalysis \?\? \[\]\), \.\.\.plan\.added\]/);
+    expect(add.indexOf("keepEditsOnResultChangeRef.current = true;")).toBeLessThan(add.indexOf("setResult("));
+  });
+
+  it("a result that only gained those lines is not hydrated again and no saved draft is restored over it", () => {
+    const hydrate = analyze.slice(analyze.indexOf("const keepEditsOnResultChangeRef = useRef(false);"), analyze.indexOf("const restored = restoreEdits(activeEditDraftId);"));
+    expect(hydrate).toMatch(/if \(keepEditsOnResultChangeRef\.current\) return;\s*useResumeAnalyzeStore\.getState\(\)\.hydrateFromAnalysis\(/);
+    expect(hydrate).toMatch(/if \(keepEditsOnResultChangeRef\.current\) \{\s*keepEditsOnResultChangeRef\.current = false;\s*return;\s*\}/);
+  });
+
+  it("says what the run did from what was placed, and keeps the lines it could not fix", () => {
+    expect(run).toMatch(/fixed: Object\.keys\(plan\.overrides\)\.length \+ \(fixed\.summary \? 1 : 0\),\s*refused: fixed\.unfixed,/);
+  });
+
+  it("a failure is said, and a person with no account is asked to sign in", () => {
+    expect(run).toMatch(/if \(kind === "sign_in"\) openSignIn\(/);
+    expect(run).toMatch(/status: "error", message: lineFixFailureMessage\(kind\)/);
+  });
+
+  it("the card shows the last run only for the analysis it ran on, and a refused line only while it is still in the text", () => {
+    const forCard = analyze.slice(analyze.indexOf("const fixRunForCard = useMemo"), analyze.indexOf("const showBulletInResume ="));
+    expect(forCard).toMatch(/if \(fixRun\.forId !== activeEditDraftId\) return \{ status: "idle" \};/);
+    expect(forCard).toMatch(/refused: refusedStillInText\(state\.refused, editedText \?\? storeExtractedText\)/);
+    expect(analyze).toMatch(/run=\{fixRunForCard\}/);
+  });
+
+  it("a typed number goes into the line's blank as the person's own edit", () => {
+    const fill = analyze.slice(analyze.indexOf("const fillBlankAt = useCallback"), analyze.indexOf("const fixRunForCard = useMemo"));
+    expect(fill).toMatch(/const next = fillBlank\(current, value\);\s*if \(next !== current\) st\.acceptBullet\(index, next, "custom"\);/);
+    expect(analyze).toMatch(/const blankLines = useMemo\(\(\) => linesWithBlanks\(previewLineOverrides\), \[previewLineOverrides\]\);/);
+  });
+
+  it("the plan renders the card first, above the job prompt and the save card", () => {
+    // The job prompt shown after a first scan is taller than the screen. With
+    // the card under it, a person looking at a 68 saw no way to raise it.
+    const at = plan.indexOf("{fixEverything}");
+    expect(at).toBeGreaterThan(-1);
+    expect(plan.split("{fixEverything}").length - 1).toBe(1);
+    expect(at).toBeLessThan(plan.indexOf("<JobSearchActivationWidget"));
+    expect(at).toBeLessThan(plan.indexOf("Save a version"));
+  });
+});

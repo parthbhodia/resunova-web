@@ -44,12 +44,34 @@ export interface ScoreCheck {
   examples: string[];
 }
 
+/**
+ * What a rewrite or the person's own number can still close: lines that fail
+ * a per-line check, and bullets holding a blank such as [X%] with no real
+ * figure yet. Counted by the API from the text, like the score.
+ */
+export interface ToFix {
+  lines: number;
+  numbers: number;
+}
+
 export interface CountedScore {
   scoreMethod: string;
   overallScore: number;
   categoryScores: Record<string, number>;
   categoryRationales: Record<string, string>;
   scoreChecks: ScoreCheck[];
+  /** Null from an API that does not send it yet. */
+  toFix: ToFix | null;
+}
+
+/** The count on a result or a recount, or null when it is absent or malformed. */
+export function toFixFrom(raw: unknown): ToFix | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const lines = finite(r.lines);
+  const numbers = finite(r.numbers);
+  if (lines == null || numbers == null || lines < 0 || numbers < 0) return null;
+  return { lines: Math.floor(lines), numbers: Math.floor(numbers) };
 }
 
 function finite(v: unknown): number | null {
@@ -117,6 +139,7 @@ export function parseCountedScore(raw: unknown): CountedScore | null {
     categoryScores,
     categoryRationales,
     scoreChecks: scoreChecksFrom(r.scoreChecks),
+    toFix: toFixFrom(r.toFix),
   };
 }
 
@@ -188,6 +211,9 @@ export function withCountedScore<T extends ScoredResult>(result: T, counted: Cou
     categoryRationales,
     scoreChecks: counted.scoreChecks,
     scoreMethod: counted.scoreMethod,
+    // The count belongs to the same text as the score. A recount that carries
+    // none (an older API) must not leave the scan's count beside its numbers.
+    toFix: counted.toFix,
   };
 }
 
