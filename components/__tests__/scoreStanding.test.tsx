@@ -234,6 +234,37 @@ describe("which line the sidebar carries", () => {
     expect(apiResponse).not.toHaveBeenCalled();
   });
 
+  it("with fixes applied, says what the score was and nothing else", async () => {
+    // The ring shows the score with the fixes in it. The progress and
+    // percentile lines are about saved scans, and this number is not saved.
+    apiResponse.mockReturnValue({ body: { standing: standing() } });
+    render(
+      <AnalyzeSidebarPinned
+        result={RESULT}
+        scoreBeforeEdits={76}
+        history={[run(72, 10), run(76, 20)]}
+      />,
+    );
+    expect(screen.getByTestId("score-before-edits")).toHaveTextContent("Was 76 before your edits");
+    expect(screen.queryByText(/since/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Stronger than/)).not.toBeInTheDocument());
+    expect(apiResponse).not.toHaveBeenCalled();
+  });
+
+  it("with nothing applied, there is no such line", () => {
+    apiResponse.mockReturnValue({ body: { standing: standing() } });
+    render(<AnalyzeSidebarPinned result={RESULT} history={[run(72, 10), run(84, 20)]} />);
+    expect(screen.queryByTestId("score-before-edits")).not.toBeInTheDocument();
+    expect(screen.getByText("Up 12 since Jun 10")).toBeInTheDocument();
+  });
+
+  it("a résumé that could not be counted keeps its own note even if a 'was' number is passed", () => {
+    const notCounted = { overallScore: 84, scoreNotCounted: "language" } as never;
+    render(<AnalyzeSidebarPinned result={notCounted} scoreBeforeEdits={70} history={[]} />);
+    expect(screen.getByTestId("score-not-counted-note")).toBeInTheDocument();
+    expect(screen.queryByTestId("score-before-edits")).not.toBeInTheDocument();
+  });
+
   it("a counted result carries no such note", () => {
     apiResponse.mockReturnValue({ body: { standing: standing() } });
     render(<AnalyzeSidebarPinned result={RESULT} history={[run(84, 20)]} />);

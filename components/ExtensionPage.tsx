@@ -16,6 +16,7 @@
  */
 
 import Link from "next/link";
+import { JOBS_ENTRY_HREF } from "@/lib/featureFlags";
 import Button from "@mui/material/Button";
 import MuiThemeRegistry from "@/components/mui/MuiThemeRegistry";
 import { LogoFull } from "@/components/BrandLogo";
@@ -228,7 +229,7 @@ export default function ExtensionPage() {
           <span>© 2026 Resunova</span>
           <nav aria-label="Footer">
             <Link href="/">Home</Link>
-            <Link href="/jobs/">Jobs</Link>
+            <Link href={JOBS_ENTRY_HREF}>Jobs</Link>
             <Link href="/pricing/">Pricing</Link>
             <Link href="/privacy/">Privacy</Link>
             <Link href="/contact/">Contact</Link>

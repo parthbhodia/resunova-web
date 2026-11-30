@@ -65,6 +65,20 @@ export function formatPublishedAt(iso: string | undefined): string | null {
 
 export const BLOG_POSTS: BlogPostMeta[] = [
   {
+    slug: "smiling-in-job-interviews",
+    seoTitle: "Should You Smile in a Job Interview? High vs Low Status",
+    title: "Why Smiling Less Can Help Your Job Interview",
+    description:
+      "A smile that asks for approval quietly lowers your status. What theater, hiring research, and a busy restaurant teach about when to smile in an interview, and how to turn the tables.",
+    seoDescription:
+      "Should you smile in a job interview? Research shows less smiling mid-interview rates better. Learn high-status vs low-status smiles and when to use each.",
+    readMinutes: 5,
+    tag: "Guide",
+    publishedAt: "2026-11-30",
+    modifiedAt: "2026-11-30",
+    relatedSlugs: ["job-search-2026-whats-working", "employee-referrals-help-and-ask", "tailor-resume-to-job-description"],
+  },
+  {
     slug: "employee-referrals-help-and-ask",
     seoTitle: "Employee Referrals: How to Ask and Offer Help",
     title: "Ask for a Referral Without Being Awkward (And Offer One Without Getting Flooded)",

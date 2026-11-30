@@ -61,6 +61,8 @@ export interface AnalysisResult {
   scoreChecks?: ScoreCheck[];
   /** Set by the API when the checks could not read this résumé (e.g. "language"). The score is then the model's. */
   scoreNotCounted?: string;
+  /** Lines a rewrite can still fix and blanks that need the person's number, counted with the score. */
+  toFix?: { lines: number; numbers: number } | null;
   summary: string;
   topStrengths: string[];
   topIssues: Array<{

@@ -33,11 +33,15 @@ import { scoreNotCountedNote } from "@/lib/countedScore";
  * where the score is judged. */
 export function AnalyzeSidebarPinned({
   result,
+  scoreBeforeEdits = null,
   onEditResume,
   hasEditedVersion = false,
   history = [],
 }: {
   result: AnalysisResult | null;
+  /** The overall score before the applied fixes, when `result` carries the
+   * score with them in it and the two differ. Null when nothing is applied. */
+  scoreBeforeEdits?: number | null;
   onEditResume?: () => void;
   hasEditedVersion?: boolean;
   /** Past runs, for the progress line under the ring. Safe to omit. */
@@ -91,6 +95,23 @@ export function AnalyzeSidebarPinned({
           }}
         >
           {notCountedNote}
+        </div>
+      ) : scoreBeforeEdits !== null ? (
+        // The ring shows the score with the applied fixes in it. This line
+        // says what it was, and takes the slot from the two lines below: both
+        // are about saved scans, and this number is not saved yet.
+        <div
+          data-testid="score-before-edits"
+          style={{
+            marginTop: 4,
+            fontSize: FS.caption,
+            fontWeight: FW.medium,
+            color: "var(--muted)",
+            textAlign: "center",
+            lineHeight: 1.45,
+          }}
+        >
+          Was {scoreBeforeEdits} before your edits
         </div>
       ) : progress ? (
         <div

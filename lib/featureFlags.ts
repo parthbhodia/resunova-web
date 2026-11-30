@@ -20,3 +20,13 @@
  * stays off.
  */
 export const JOBS_ENABLED = true;
+
+/**
+ * Where the site's own "Jobs" links send a person: the in-app feed, which has
+ * search, filters and the match score and is open without an account. The
+ * public list at `/jobs/` is for search engines (it stays in the sitemap and
+ * links every posting); a person sent there gets titles and nothing to do with
+ * them. With the feed switched off, `/?view=jobs` would only show Home, so the
+ * public list is the fallback.
+ */
+export const JOBS_ENTRY_HREF = JOBS_ENABLED ? "/?view=jobs" : "/jobs/";
