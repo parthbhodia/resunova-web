@@ -836,6 +836,21 @@ export default function AnalyzeResume() {
     editedText,
     knownBaseScore: result && isCountedResult(result) ? result.overallScore : null,
   });
+  // The numbers the screen shows. With fixes applied and their recount in
+  // hand, every score on the screen (the ring, the category list, the
+  // overview) is the edited text's, the same numbers a save would store. The
+  // ring used to sit at the scan's number until a save while the chip beside
+  // it showed the new one. `result` keeps the scan's own numbers throughout.
+  const liveCounted = liveScore.status === "ready" ? liveScore.counted : null;
+  const scored = useMemo(
+    () => (result && liveCounted ? withCountedScore(result, liveCounted) : result),
+    [result, liveCounted],
+  );
+  // What the overall score was before the edits, said under the ring. Only
+  // when the edits moved it: "was 68" under a 68 says nothing.
+  const scoreBeforeEdits = liveScore.status === "ready" && liveScore.after !== liveScore.before
+    ? liveScore.before
+    : null;
 
   // What the chip shows. The exact counted pair when the recount answered; the
   // web's own projection (marked as an estimate) only when it could not be
@@ -1098,27 +1113,27 @@ export default function AnalyzeResume() {
     if (bullets.length > 0) return true;
     // A failing check is something to do, with or without a flagged bullet:
     // "No phone number was found" has no bullet to point at.
-    if (categoryHasFailingCheck(result, key)) return true;
+    if (categoryHasFailingCheck(scored, key)) return true;
     const related = result.topIssues.filter(
       (issue) => isLlmTopIssue(issue) && issueCategoryOf(issue) === key,
     );
     return related.length > 0;
   };
 
-  const topFixCategories = result
+  const topFixCategories = scored
     ? CATEGORY_LABELS
         .filter(({ key }) => {
-          const s = result.categoryScores[key];
+          const s = scored.categoryScores[key];
           if (s === null || s === undefined) return false;
           if (s >= 70) return false;
           return categoryHasActionableContent(key);
         })
-        .sort((a, b) => (result.categoryScores[a.key] ?? 100) - (result.categoryScores[b.key] ?? 100))
+        .sort((a, b) => (scored.categoryScores[a.key] ?? 100) - (scored.categoryScores[b.key] ?? 100))
     : [];
 
-  const completedCategories = result
+  const completedCategories = scored
     ? CATEGORY_LABELS.filter(({ key }) => {
-        const s = result.categoryScores[key];
+        const s = scored.categoryScores[key];
         if (s === null || s === undefined) return false;
         // Score >= 70 OR low-score-with-no-actionable-content (the latter
         // would otherwise be a flagged category the user can't act on).
@@ -1236,7 +1251,6 @@ export default function AnalyzeResume() {
     && activeCategoryScore < SCORE_NEEDS_EXPLANATION;
   // The checks behind this category's score, when the score was counted. With
   // fixes applied and their recount in hand, the edited text's checks.
-  const liveCounted = liveScore.status === "ready" ? liveScore.counted : null;
   const activeCategoryCounted = useMemo(
     () => (activeCategory && result
       ? checksToShow(result, liveCounted, activeCategory)
@@ -1492,14 +1506,19 @@ export default function AnalyzeResume() {
 
   /* ── Shared sidebar: pinned strip (score / recent header) + scrollable body ─── */
   const sidebarPinned = (
-    <AnalyzeSidebarPinned result={result} onEditResume={startEditFlow} history={azHistory} />
+    <AnalyzeSidebarPinned
+      result={scored}
+      scoreBeforeEdits={scoreBeforeEdits}
+      onEditResume={startEditFlow}
+      history={azHistory}
+    />
   );
 
   const sidebarScroll = !result ? (
     <AnalyzeHistoryRail loading={loadingHistory} empty={azHistory.length === 0} rows={azHistoryRows} requiresSignIn={isAnon} />
   ) : (
     <AnalyzeImprovementPlan
-      result={result}
+      result={scored ?? result}
       activeCategory={activeCategory}
       setActiveCategory={setActiveCategory}
       setSelectedBulletIndex={setSelectedBulletIndex}
@@ -1945,8 +1964,8 @@ export default function AnalyzeResume() {
           <path d="M5 10.5h6" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" opacity="0.75" />
         </svg>
         {result ? (
-          <span className="az-score-fab-score" style={{ color: scoreColor(result.overallScore) }}>
-            {result.overallScore}
+          <span className="az-score-fab-score" style={{ color: scoreColor((scored ?? result).overallScore) }}>
+            {(scored ?? result).overallScore}
           </span>
         ) : null}
         <span className="az-score-fab-label">Scores</span>
@@ -2103,12 +2122,12 @@ export default function AnalyzeResume() {
                 marginBottom: mobileHeadExpanded ? 10 : 0,
               }}
             >
-              <span style={{ fontSize: 18, fontWeight: 800, color: scoreColor(result.overallScore), lineHeight: 1 }}>
-                {result.overallScore}
+              <span style={{ fontSize: 18, fontWeight: 800, color: scoreColor((scored ?? result).overallScore), lineHeight: 1 }}>
+                {(scored ?? result).overallScore}
                 <span style={{ fontSize: 11, fontWeight: 500, color: "var(--dim)" }}>/100</span>
               </span>
-              <span style={{ fontSize: 13, fontWeight: 600, color: scoreColor(result.overallScore) }}>
-                {scoreLabel(result.overallScore)}
+              <span style={{ fontSize: 13, fontWeight: 600, color: scoreColor((scored ?? result).overallScore) }}>
+                {scoreLabel((scored ?? result).overallScore)}
               </span>
               <span style={{ fontSize: 11, color: "var(--muted)" }}>· Resume score</span>
               <span style={{ flex: 1 }} />
@@ -2127,14 +2146,14 @@ export default function AnalyzeResume() {
               borderRadius: 14, padding: "18px 16px", marginBottom: 12,
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-                <ScoreRing score={result.overallScore} size={80} label="" />
+                <ScoreRing score={(scored ?? result).overallScore} size={80} label="" />
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--amber)", textTransform: "uppercase", letterSpacing: 0.8, fontFamily: "var(--font-sans), Inter, system-ui, sans-serif", marginBottom: 6 }}>
                     Resume Score
                   </div>
                   {/* Number already lives inside the ScoreRing — show the verdict here, not a duplicate score. */}
-                  <div style={{ fontSize: 22, fontWeight: 700, color: scoreColor(result.overallScore), lineHeight: 1.1 }}>
-                    {scoreLabel(result.overallScore)}
+                  <div style={{ fontSize: 22, fontWeight: 700, color: scoreColor((scored ?? result).overallScore), lineHeight: 1.1 }}>
+                    {scoreLabel((scored ?? result).overallScore)}
                   </div>
                 </div>
                 <div style={{ flex: 1 }} />
@@ -2173,7 +2192,7 @@ export default function AnalyzeResume() {
               display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 20px",
             }}>
               {CATEGORY_LABELS.map(({ key, label }) => {
-                const score = result.categoryScores[key];
+                const score = (scored ?? result).categoryScores[key];
                 const color = scoreColor(score);
                 const pct = score !== null ? score : 0;
                 const isActive = activeCategory === key;

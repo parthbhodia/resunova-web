@@ -80,7 +80,7 @@ describe("a save stores the counted score of the saved text", () => {
 describe("a failing check is something to act on", () => {
   it("keeps a low category under Top fixes when a check fails, with or without a flagged bullet", () => {
     const fn = analyze.slice(analyze.indexOf("const categoryHasActionableContent ="), analyze.indexOf("const topFixCategories"));
-    expect(fn).toContain("if (categoryHasFailingCheck(result, key)) return true;");
+    expect(fn).toContain("if (categoryHasFailingCheck(scored, key)) return true;");
   });
 
   it("draws the checks on the category panel when the score was counted", () => {
@@ -122,6 +122,39 @@ describe("the panel follows the edits", () => {
   it("the save card no longer calls the stored score an estimate", () => {
     const plan = read("components", "analyze", "AnalyzeImprovementPlan.tsx");
     expect(plan).not.toMatch(/estimated score/i);
+  });
+});
+
+describe("every score on the screen follows the edits", () => {
+  it("the shown numbers are the edited text's once its recount is ready", () => {
+    expect(analyze).toMatch(/const scored = useMemo\(\s*\(\) => \(result && liveCounted \? withCountedScore\(result, liveCounted\) : result\),\s*\[result, liveCounted\],\s*\);/);
+  });
+
+  it("the ring and the category list are given the shown numbers, not the scan's", () => {
+    expect(analyze).toMatch(/<AnalyzeSidebarPinned\s+result=\{scored\}\s+scoreBeforeEdits=\{scoreBeforeEdits\}/);
+    expect(analyze).toMatch(/<AnalyzeImprovementPlan\s+result=\{scored \?\? result\}/);
+    // Both lists, Top fixes and Completed, and the order within Top fixes:
+    // a category leaves Top fixes when the edits take it to 70.
+    expect(analyze.match(/const s = scored\.categoryScores\[key\];/g) ?? []).toHaveLength(2);
+    expect(analyze).toContain("(scored.categoryScores[a.key] ?? 100) - (scored.categoryScores[b.key] ?? 100)");
+    expect(analyze).not.toMatch(/result!?\??\.categoryScores\[key\]/);
+    expect(analyze).toContain("categoryHasFailingCheck(scored, key)");
+  });
+
+  it("no score drawn on the screen is read off the scan once edits are counted", () => {
+    // The scan's own overall score is read in exactly two places, and neither
+    // draws it: the first number of the recount, and the fallback estimate.
+    // A new place that draws `result.overallScore` would sit at the old
+    // number while the chip beside it shows the new one.
+    expect(analyze.match(/result\.overallScore/g) ?? []).toHaveLength(2);
+    expect(analyze).toContain("knownBaseScore: result && isCountedResult(result) ? result.overallScore : null");
+    // The scan's category scores: the fallback estimate, a does-it-exist
+    // check, the tile's "was", and the model explanation. None is the list.
+    expect(analyze.match(/result\.categoryScores/g) ?? []).toHaveLength(4);
+  });
+
+  it("says what the score was only when the edits moved it", () => {
+    expect(analyze).toMatch(/const scoreBeforeEdits = liveScore\.status === "ready" && liveScore\.after !== liveScore\.before\s*\? liveScore\.before\s*: null;/);
   });
 });
 
