@@ -66,6 +66,16 @@ describe("the job card shown after a scan", () => {
     expect(upsertUserProfile).toHaveBeenCalledWith(expect.objectContaining({ roles: "Pastry Chef" }));
   });
 
+  it("saves a picked preset as title words the API can match", async () => {
+    const onActivated = vi.fn<(roles: string, locations: string) => void>();
+    render(<JobSearchActivationWidget onActivated={onActivated} onSkip={() => {}} />);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "fashion" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fashion / Apparel Designer" }));
+    fireEvent.click(screen.getByRole("button", { name: /find my jobs|save|show/i }));
+    await waitFor(() => expect(onActivated).toHaveBeenCalled());
+    expect(onActivated.mock.calls[0][0]).toBe("fashion designer, apparel designer, technical designer");
+  });
+
   it("adds the typed role on Enter", () => {
     render(<JobSearchActivationWidget onActivated={() => {}} onSkip={() => {}} />);
     const box = screen.getByRole("searchbox");
@@ -115,6 +125,15 @@ describe("the job wizard's role step", () => {
   it("does not repeat a preset as a typed row", () => {
     open("Registered Nurse");
     expect(screen.queryByText("Search job titles for this")).toBeNull();
+  });
+
+  it("searches the whole preset when the typed role is one of its title words", async () => {
+    open("fashion designer");
+    fireEvent.mouseDown(screen.getByText("Search job titles for this"));
+    fireEvent.click(screen.getByText("Search job titles for this"));
+    await waitFor(() =>
+      expect(apiFetch.mock.calls.map((c) => String(c[0])).some((u) => u.includes("title_any=fashion+designer%7Capparel+designer"))).toBe(true),
+    );
   });
 
   it("searches job titles for a typed role once it is picked", async () => {

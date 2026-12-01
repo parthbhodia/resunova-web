@@ -85,6 +85,31 @@ export function rolesFromResume(
   return out;
 }
 
+/** How many title words a preset adds to the saved roles. */
+const SAVED_TERMS_PER_PRESET = 3;
+
+/**
+ * The roles to save for what the person picked. The API matches each saved
+ * role as plain text inside job titles, so a preset label such as
+ * "Fashion / Apparel Designer" or "DevOps / SRE" would match no title at all.
+ * A preset is saved as its first few title words instead; anything typed is
+ * saved as typed. Case-insensitive duplicates are dropped.
+ */
+export function rolesToSave(picked: readonly string[]): string[] {
+  const out: string[] = [];
+  const add = (r: string) => {
+    const v = r.trim();
+    if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+  };
+  for (const r of picked) {
+    const preset = ROLE_SUGGESTIONS.find((p) => p.label.toLowerCase() === r.trim().toLowerCase());
+    // A word under three letters ("rn") would match inside other words ("Intern").
+    if (preset) preset.titleTerms.filter((t) => t.trim().length >= 3).slice(0, SAVED_TERMS_PER_PRESET).forEach(add);
+    else add(r);
+  }
+  return out;
+}
+
 export type MetroSuggestion = {
   label: string;
   /** Short alias hint shown under the label in the dropdown. */

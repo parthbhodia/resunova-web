@@ -12,7 +12,7 @@
 import { useState } from "react";
 import { loadProfile, saveProfile } from "@/lib/profileStorage";
 import { upsertUserProfile } from "@/lib/supabase";
-import { matchRoleSuggestions } from "@/lib/jobsTaxonomy";
+import { matchRoleSuggestions, rolesToSave } from "@/lib/jobsTaxonomy";
 
 const DISMISSED_KEY = "rn_job_activation_dismissed_v1";
 
@@ -67,7 +67,7 @@ export default function JobSearchActivationWidget({
   };
 
   const handleSave = async () => {
-    const rolesStr = selectedRoles.join(", ");
+    const rolesStr = rolesToSave(selectedRoles).join(", ");
     const locStr = location.trim();
     if (!rolesStr) return;
 

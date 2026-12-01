@@ -148,7 +148,15 @@ export default function JobsOnboardingWizard({
   }));
 
   const pickRole = (item: SelectItem) => {
-    const found = ROLE_SUGGESTIONS.find((r) => r.label === item.key);
+    const typedLower = item.label.trim().toLowerCase();
+    // A typed role that is one of a preset's own title words searches the whole
+    // preset: "fashion designer" alone matches no posting title today, while the
+    // fashion preset's words match 21 from the last 30 days.
+    const found =
+      ROLE_SUGGESTIONS.find((r) => r.label === item.key) ??
+      (item.key.startsWith(TYPED_ROLE_KEY)
+        ? ROLE_SUGGESTIONS.find((r) => r.titleTerms.some((t) => t.trim() === typedLower))
+        : undefined);
     setRole(item.label);
     // The typed row says it searches job titles for those words, so it does:
     // without a title term the API falls back to the role's broad family, and

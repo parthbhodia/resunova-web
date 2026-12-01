@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ROLE_SUGGESTIONS, matchRoleSuggestions, rolesFromResume } from "@/lib/jobsTaxonomy";
+import { ROLE_SUGGESTIONS, matchRoleSuggestions, rolesFromResume, rolesToSave } from "@/lib/jobsTaxonomy";
 
 /**
  * Field report, 2026-12-01: a fashion designer could not find her role on the
@@ -65,5 +65,29 @@ describe("rolesFromResume", () => {
     expect(rolesFromResume({ experience }, 2)).toEqual(["A", "B"]);
     expect(rolesFromResume(null)).toEqual([]);
     expect(rolesFromResume({ headline: "  ", experience: [{ role: null }, {}] })).toEqual([]);
+  });
+});
+
+describe("rolesToSave", () => {
+  // The API checks each saved role as plain text inside a job title
+  // (_title_matches_roles in resunova-api routes/jobs.py).
+  const matchesATitle = (role: string, title: string) => title.toLowerCase().includes(role.toLowerCase());
+
+  it("saves a preset as title words a real title contains", () => {
+    const saved = rolesToSave(["Fashion / Apparel Designer"]);
+    expect(saved).toEqual(["fashion designer", "apparel designer", "technical designer"]);
+    expect(saved.some((r) => matchesATitle(r, "Senior Fashion Designer, Womenswear"))).toBe(true);
+    expect(matchesATitle("Fashion / Apparel Designer", "Senior Fashion Designer, Womenswear")).toBe(false);
+  });
+
+  it("does the same for the older slash presets", () => {
+    expect(rolesToSave(["DevOps / SRE"]).some((r) => matchesATitle(r, "Site Reliability Engineer"))).toBe(true);
+  });
+
+  it("keeps a typed role as typed, and drops repeats", () => {
+    expect(rolesToSave(["Pastry Chef", "pastry chef", "Registered Nurse"])).toEqual([
+      "Pastry Chef", "registered nurse", "nurse",
+    ]);
+    expect(rolesToSave(["Registered Nurse"]).some((r) => matchesATitle(r, "Marketing Intern"))).toBe(false);
   });
 });
