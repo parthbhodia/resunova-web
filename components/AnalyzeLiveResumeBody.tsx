@@ -46,7 +46,12 @@ export type { LiveBulletItem } from "@/lib/resumeBulletMatch";
 export { findBulletIndexForLine, normalizeForMatch } from "@/lib/resumeBulletMatch";
 
 export type Block =
-  | { type: "header"; lines: string[] }
+  /** `headline` (the title under the name) and `extras` (header facts with no
+   *  field of their own: portfolio link, work authorization, availability)
+   *  come from the structured builder only. They are shown as given, never
+   *  filtered through the "does this look like contact info" test, because
+   *  that test is what dropped them. */
+  | { type: "header"; lines: string[]; headline?: string; extras?: string[] }
   /** `key` is the stable section identity (`experience`, `skills`, `extra.0`, …)
    *  used to key section name-edits and drive reordering. Only the structured
    *  builder sets it; the legacy text builder leaves it undefined (no reorder). */
@@ -414,7 +419,18 @@ export function buildBlocksFromStructured(
   if ((s.location || "").trim() && !contact.includes(s.location.trim())) {
     headerLines.push(s.location.trim());
   }
-  if (headerLines.length) blocks.push({ type: "header", lines: headerLines });
+  const headline = (s.headline || "").trim();
+  const extras = [s.portfolio, ...(Array.isArray(s.header_notes) ? s.header_notes : [])]
+    .map((c) => (c || "").trim())
+    .filter((c) => c && !contact.includes(c));
+  if (headerLines.length) {
+    blocks.push({
+      type: "header",
+      lines: headerLines,
+      ...(headline ? { headline } : {}),
+      ...(extras.length ? { extras } : {}),
+    });
+  }
 
   // Bullets block builder — fuzzy-match each bullet to its (sparse) analysis entry.
   // `pathPrefix` (e.g. `exp.0.bullets`) makes each bullet inline-editable; the
@@ -501,8 +517,8 @@ export function buildBlocksFromStructured(
         if (!rows.length) return;
         blocks.push({ type: "section", text: "SKILLS", key });
         const lines = rows.map((sk) => {
-          const label = (sk.category || "").trim();
-          const items = (sk.items || []).map((i) => i.trim()).filter(Boolean).join(", ");
+          const label = skillGroupLabel(sk.category || "");
+          const items = joinSkillItems(sk.items || []);
           return label ? `${label}: ${items}` : items;
         });
         if (lines.length) blocks.push({ type: "paragraph", lines, paths: lines.map((_, j) => `skills.${j}`) });
@@ -848,6 +864,65 @@ function mergeWrappedSkillsLines(lines: string[]): string[] {
   return out;
 }
 
+/**
+ * A skills group label as it reads best in a line of text.
+ *
+ * A résumé that sets its groups as headings ("CORE SKILLS") gets them back
+ * here as the start of a sentence, where a run of capitals in bold shouts
+ * over the skills it introduces. A label written entirely in capitals is put
+ * in title case; short all-capital words are left alone because they are
+ * usually names ("AWS", "ML", "UI").
+ */
+export function skillGroupLabel(raw: string): string {
+  const label = raw.trim().replace(/\s*:+$/, "");
+  if (!label || /[a-z]/.test(label)) return label;
+  const small = new Set(["and", "or", "of", "for", "the", "in", "to", "with"]);
+  return label
+    .split(/(\s+|\/|&)/)
+    .map((word, i) => {
+      if (!/^[A-Z][A-Z'’.-]*$/.test(word)) return word;
+      const lower = word.toLowerCase();
+      if (i > 0 && small.has(lower)) return lower;
+      if (word.replace(/[^A-Z]/g, "").length <= 3) return word;
+      return lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join("");
+}
+
+/**
+ * Words that open a soft-skill phrase ("Strong attention to detail"). A résumé
+ * that lists such phrases as bullets capitalises each one; joined into one
+ * line with commas, every phrase after the first then starts with a capital in
+ * the middle of a sentence. Only these openers are lowered, so a tool or
+ * product name ("Python scripting", "Excel modeling") is never touched.
+ */
+const SOFT_PHRASE_OPENERS = new Set([
+  "strong", "highly", "excellent", "quick", "fast", "passion", "passionate", "ability", "able",
+  "proven", "detail", "attention", "team", "effective", "good", "great", "self", "creative",
+  "analytical", "problem", "time", "willingness", "experience", "experienced", "knowledge",
+  "understanding", "proficient", "familiar", "working", "basic", "advanced", "fluent", "native",
+  "comfortable", "organized", "collaborative", "adaptable", "curious", "reliable", "motivated",
+  "skilled", "solid", "deep", "keen", "eager", "clear", "written", "verbal", "critical",
+]);
+
+export function joinSkillItems(items: readonly string[]): string {
+  return items
+    .map((item) => (item || "").trim())
+    .filter(Boolean)
+    .map((item, i) => {
+      if (i === 0) return item;
+      const words = item.split(/\s+/);
+      const first = words[0] ?? "";
+      const opener = first.toLowerCase().replace(/[^a-z]/g, "");
+      // Sentence case only: a title-case item ("Strong Organization and Time
+      // Management") is styled like its neighbours and stays as written.
+      const sentenceCase = words.length >= 2 && words.slice(1).every((w) => !/^[A-Z]/.test(w));
+      if (!sentenceCase || !/^[A-Z][a-z-]+$/.test(first) || !SOFT_PHRASE_OPENERS.has(opener.split("-")[0])) return item;
+      return first.charAt(0).toLowerCase() + item.slice(1);
+    })
+    .join(", ");
+}
+
 function renderSkillsLine(text: string): ReactNode {
   const m = text.match(/^([^:]{2,42}):(\s*)(.+)$/);
   if (!m) return <>{renderInline(text)}</>;
@@ -865,13 +940,55 @@ function renderSkillsLine(text: string): ReactNode {
 
 const RESUME_HEADING_FONT = "var(--az-resume-heading-font, 'Georgia', 'Times New Roman', serif)";
 const RESUME_BODY_FONT = "var(--az-resume-body-font, 'Georgia', 'Times New Roman', serif)";
+/**
+ * A size relative to the body text. Entry headers used fixed pixel sizes, so
+ * they stayed the same when the body size changed (Small / Medium / Large, or
+ * the points-to-pixels conversion in lib/resumeLayout.ts) and the heading of a
+ * job ended up smaller than its bullets.
+ */
+const bodyRel = (ratio: number) => `calc(var(--az-resume-body-font-size, 10.5px) * ${ratio})`;
+
+/**
+ * A header line was split on every comma, so "New York, NY, USA" became three
+ * separate contact items. A comma separates contact items only when every
+ * piece is one by itself (an email, a link or a phone number).
+ */
+const CONTACT_ATOM_RE = /@|https?:\/\/|www\.|\.(com|io|dev|org|net|me|co)\b|\+?\d[\d\s().-]{6,}\d/i;
+export function splitContactOnCommas(part: string): string[] {
+  const pieces = part.split(/,\s*/).map((p) => p.trim()).filter(Boolean);
+  return pieces.length > 1 && pieces.every((p) => CONTACT_ATOM_RE.test(p)) ? pieces : [part];
+}
+
+/**
+ * The paper is laid out at true Letter width and shrunk to fit its column with
+ * CSS `zoom` (AnnotatedResumePanel). Anything this component positions with
+ * `position: fixed` sits inside that zoom, so its size and its coordinates
+ * would shrink with the page.
+ *
+ * `unzoom` cancels the zoom on such an element. `toViewport` turns a rect read
+ * from the DOM into viewport pixels: current engines already report rects in
+ * viewport pixels, older ones report them before zoom, and the paper's own
+ * measured width against its laid-out width says which one this is.
+ */
+function paperFitOf(el: Element | null | undefined): { unzoom: number; toViewport: number } {
+  const paper = el?.closest?.(".az-resume-paper") as HTMLElement | null;
+  if (!paper) return { unzoom: 1, toViewport: 1 };
+  const scale = parseFloat(getComputedStyle(paper).getPropertyValue("--az-fit-scale")) || 1;
+  if (Math.abs(scale - 1) < 0.005) return { unzoom: 1, toViewport: 1 };
+  const laidOut = paper.offsetWidth;
+  const measured = paper.getBoundingClientRect().width;
+  const reportsViewport = laidOut > 0 && measured > 0 && Math.abs(measured / laidOut - 1) > 0.005;
+  return { unzoom: 1 / scale, toViewport: reportsViewport ? 1 : scale };
+}
 const RESUME_UI_FONT = "var(--az-resume-ui-font, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif)";
 
 function roleForKnownSection(text: string): ResumeSectionRole | null {
   const t = text.trim();
   if (!KNOWN_SECTIONS.test(t)) return null;
   if (/\beducation\b/i.test(t)) return "education";
-  if (/\b(skill|technical skills)\b/i.test(t)) return "skills";
+  // "skills?", not "skill": the plain heading SKILLS never matched the old
+  // pattern, so the usual skills section was laid out as "other".
+  if (/\bskills?\b/i.test(t)) return "skills";
   if (/\b(project|portfolio)\b/i.test(t)) return "projects";
   if (/\b(experience|work|employment|career)\b/i.test(t)) return "experience";
   if (/\b(summary|profile|objective)\b/i.test(t)) return "summary";
@@ -1103,17 +1220,17 @@ function EntryHeaderLine({ line }: { line: string }) {
     return (
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0 8px", lineHeight: 1.22 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
-          <span style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: 10.8, fontFamily: RESUME_BODY_FONT }}>
+          <span style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: bodyRel(1.03), fontFamily: RESUME_BODY_FONT }}>
             {mains[0]}
           </span>
           {mains.slice(1).map((p, i) => (
-            <span key={i} style={{ color: "var(--resume-paper-muted)", fontSize: 10, fontStyle: "italic", fontFamily: RESUME_BODY_FONT }}>
+            <span key={i} style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.95), fontStyle: "italic", fontFamily: RESUME_BODY_FONT }}>
               {"·"} {p}
             </span>
           ))}
         </div>
         {datePart && (
-          <span style={{ color: "var(--resume-paper-muted)", fontSize: 9.5, fontFamily: RESUME_BODY_FONT, flexShrink: 0 }}>
+          <span style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.9), fontFamily: RESUME_BODY_FONT, flexShrink: 0 }}>
             {datePart}
           </span>
         )}
@@ -1157,17 +1274,17 @@ function EntryHeaderLine({ line }: { line: string }) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 1, lineHeight: 1.22 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-          <span style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: 10.8, fontFamily: RESUME_BODY_FONT }}>
+          <span style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: bodyRel(1.03), fontFamily: RESUME_BODY_FONT }}>
             {title}
           </span>
           {metaParts.length > 0 && (
-            <span style={{ color: "var(--resume-paper-muted)", fontSize: 9.5, fontFamily: RESUME_BODY_FONT, flexShrink: 0, whiteSpace: "nowrap" }}>
+            <span style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.9), fontFamily: RESUME_BODY_FONT, flexShrink: 0, whiteSpace: "nowrap" }}>
               {metaParts.join(" · ")}
             </span>
           )}
         </div>
         {institutionParts.length > 0 && (
-          <span style={{ color: "var(--resume-paper-muted)", fontSize: 10, fontStyle: "italic", fontFamily: RESUME_BODY_FONT }}>
+          <span style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.95), fontStyle: "italic", fontFamily: RESUME_BODY_FONT }}>
             {institutionParts.join(" · ")}
           </span>
         )}
@@ -1186,7 +1303,7 @@ function EntryHeaderLine({ line }: { line: string }) {
   if (looksLikeDateOnlyRow) {
     return (
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <span style={{ color: "var(--resume-paper-muted)", fontSize: 9.5, fontStyle: "italic", fontFamily: RESUME_BODY_FONT, lineHeight: 1.22 }}>
+        <span style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.9), fontStyle: "italic", fontFamily: RESUME_BODY_FONT, lineHeight: 1.22 }}>
           {renderInline(t)}
         </span>
       </div>
@@ -1299,6 +1416,8 @@ interface PopupState {
   bulletIdx: number;
   top: number;
   left: number;
+  /** Cancels the page's fit zoom so the popup stays full size. */
+  unzoom?: number;
 }
 
 interface Props {
@@ -1571,7 +1690,7 @@ export default function AnalyzeLiveResumeBody({
   const popupDragOffsetRef = useRef<{ dx: number; dy: number } | null>(null);
 
   // Bullet text-selection format toolbar (Bold / Italic / Normal).
-  const [formatToolbar, setFormatToolbar] = useState<{ bulletIdx: number; top: number; left: number } | null>(null);
+  const [formatToolbar, setFormatToolbar] = useState<{ bulletIdx: number; top: number; left: number; unzoom?: number } | null>(null);
   const bulletEditableRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
 
   const structuredPreviewActive =
@@ -1771,10 +1890,12 @@ export default function AnalyzeLiveResumeBody({
     }
     const rect = window.getSelection()?.getRangeAt(0).getBoundingClientRect();
     if (!rect || (rect.width === 0 && rect.height === 0)) return;
+    const fit = paperFitOf(el);
     setFormatToolbar({
       bulletIdx,
-      top: Math.max(8, rect.top - 40),
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - 140)),
+      top: Math.max(8, rect.top * fit.toViewport - 40),
+      left: Math.max(8, Math.min(rect.left * fit.toViewport, window.innerWidth - 140)),
+      unzoom: fit.unzoom,
     });
   };
 
@@ -1874,12 +1995,20 @@ export default function AnalyzeLiveResumeBody({
           for (const ln of contactLines) {
             if (isPlaceholderIdentityLine(ln)) continue;
             const normalizedLine = normalizeHeaderContactGlue(ln);
-            const parts = normalizedLine.split(/[|•·,]\s*|\s{2,}/).map(p => p.trim()).filter(Boolean);
+            const parts = normalizedLine
+              .split(/[|•·]\s*|\s{2,}/)
+              .flatMap(splitContactOnCommas)
+              .map(p => p.trim())
+              .filter(Boolean);
             const chunk = parts.length > 1 ? parts : [normalizedLine.trim()];
             for (const p of chunk) {
               if (!isPlaceholderIdentityLine(p)) contactItems.push(p);
             }
           }
+          for (const extra of blk.extras ?? []) {
+            if (!contactItems.includes(extra)) contactItems.push(extra);
+          }
+          const headlineShown = (blk.headline || "").trim();
 
           // Inline header editing (Analyze): name + each contact item commit to
           // fieldOverrides under stable `header.*` paths. Display substitutes the
@@ -1922,6 +2051,17 @@ export default function AnalyzeLiveResumeBody({
                   fontFamily: RESUME_HEADING_FONT,
                 }}>
                   {renderInline(nameShown)}
+                </div>
+              )}
+              {headlineShown && (
+                <div {...headerEditableProps("header.headline", headlineShown)} style={{
+                  fontSize: bodyRel(1.1),
+                  color: "var(--resume-paper-ink)",
+                  marginBottom: "var(--az-resume-header-name-margin-bottom, 3px)",
+                  fontFamily: RESUME_BODY_FONT,
+                  lineHeight: 1.3,
+                }}>
+                  {renderInline(fieldOverrides["header.headline"] ?? headlineShown)}
                 </div>
               )}
               {contactItems.length > 0 && (
@@ -2099,7 +2239,10 @@ export default function AnalyzeLiveResumeBody({
                 return o ?? l;
               })
             : blk.lines;
-          const paragraphLines = inSkillsSection
+          // Rejoining wrapped lines is for text read off a page. Lines built
+          // from the structured résumé are one per group already, and the
+          // rejoin would glue a group labelled "Tools:" onto the one above.
+          const paragraphLines = inSkillsSection && !blk.paths
             ? mergeWrappedSkillsLines(sourceLines)
             : inExperienceSection
               ? coalesceEmploymentParagraphLines(sourceLines)
@@ -2219,7 +2362,7 @@ export default function AnalyzeLiveResumeBody({
                 if (inEducationSection && looksLikeEducationInstitutionLine(t)) {
                   return (
                     <div key={li} {...editableProps} style={{
-                      fontSize: 10.65,
+                      fontSize: bodyRel(1.015),
                       fontWeight: 700,
                       color: "var(--resume-paper-ink)",
                       lineHeight: 1.22,
@@ -2250,12 +2393,22 @@ export default function AnalyzeLiveResumeBody({
                   <div key={li} {...editableProps} style={{
                     fontSize: summaryLine
                       ? "var(--az-resume-body-font-size, 10px)"
-                      : inEducationSection ? 10.25 : "var(--az-resume-body-font-size, 10px)",
+                      : inEducationSection ? bodyRel(0.98) : "var(--az-resume-body-font-size, 10px)",
                     color: "var(--resume-paper-ink)",
                     lineHeight: summaryLine
                       ? "var(--az-resume-summary-line-height, 1.5)"
                       : inEducationSection ? 1.28 : "var(--az-resume-line-height, 1.45)",
                     marginBottom: isTechnologiesLine(t) ? 0 : summaryLine ? 0 : inEducationSection ? 0 : 0,
+                    // Skills: a little air between groups, and wrapped lines
+                    // tucked in under the label so each group reads as one block.
+                    ...(inSkillsSection
+                      ? {
+                          marginTop: li > 0 ? "calc(var(--az-resume-bullet-gap, 2px) * 2.5)" : 0,
+                          paddingLeft: "1.2em",
+                          textIndent: "-1.2em",
+                          lineHeight: "var(--az-resume-skills-line-height, 1.3)",
+                        }
+                      : null),
                     fontFamily: RESUME_BODY_FONT,
                     overflowWrap: "anywhere",
                     wordBreak: "break-word",
@@ -2509,9 +2662,10 @@ export default function AnalyzeLiveResumeBody({
                     // genuinely read-only previews (no inline editing available).
                     if (presentationOnly && hasRewrite && !bulletInlineEditable) {
                       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      const popupTop = Math.max(8, Math.min(rect.top, window.innerHeight - 340));
-                      const popupLeft = Math.max(8, rect.left - 336);
-                      setPopup({ bulletIdx, top: popupTop, left: popupLeft });
+                      const fit = paperFitOf(e.currentTarget as HTMLElement);
+                      const popupTop = Math.max(8, Math.min(rect.top * fit.toViewport, window.innerHeight - 340));
+                      const popupLeft = Math.max(8, rect.left * fit.toViewport - 336);
+                      setPopup({ bulletIdx, top: popupTop, left: popupLeft, unzoom: fit.unzoom });
                       setPopupDraft(rewriteEdits[bulletIdx] ?? suggested);
                     } else if (!presentationOnly) {
                       setExpandedIdx((prev) => (prev === bulletIdx ? null : bulletIdx));
@@ -2787,6 +2941,7 @@ export default function AnalyzeLiveResumeBody({
         <BulletFormatToolbar
           top={formatToolbar.top}
           left={formatToolbar.left}
+          zoom={formatToolbar.unzoom}
           onFormat={applyBulletFormat}
         />
       )}
@@ -2800,6 +2955,7 @@ export default function AnalyzeLiveResumeBody({
             position: "fixed",
             top: popup.top,
             left: popup.left,
+            zoom: popup.unzoom && popup.unzoom !== 1 ? popup.unzoom : undefined,
             zIndex: 9999,
             width: 320,
             background: "var(--surface)",

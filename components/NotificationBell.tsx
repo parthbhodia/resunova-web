@@ -87,6 +87,18 @@ export function NotificationBell() {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [count, setCount] = useState(0);
+  // What the open panel lists. Opening the bell marks its notices as read,
+  // which takes them out of the live feed; without this copy the row would
+  // vanish from under the person the moment they opened the panel to read it.
+  const [shown, setShown] = useState<AppNotification[] | null>(null);
+  // How many were new when the panel was opened. The panel's own header keeps
+  // saying so while it is open; only the badge on the button clears.
+  const [shownCount, setShownCount] = useState(0);
+  // Rows the person has already looked at by opening the bell. The badge
+  // counts only what arrived since, so opening the bell clears it. Before
+  // this, the number stayed until each row was clicked through, which read as
+  // a bell that does nothing.
+  const [seenIds, setSeenIds] = useState<readonly string[]>([]);
 
   useEffect(() => subscribeNotificationFeed((feed) => {
     setItems(feed.items);
@@ -109,8 +121,28 @@ export function NotificationBell() {
     };
   }, [open]);
 
+  const toggle = () => {
+    if (open) {
+      setOpen(false);
+      setShown(null);
+      return;
+    }
+    setShown(items);
+    setShownCount(items.some((item) => !seenIds.includes(item.id)) ? count : 0);
+    setSeenIds((prev) => Array.from(new Set([...prev, ...items.map((item) => item.id)])));
+    setOpen(true);
+    for (const item of items) {
+      // Referral rows clear when the referrals inbox is opened, not here, so
+      // only the product's own notices are written as read.
+      if (item.id.startsWith(REFERRAL_ITEM_PREFIX)) continue;
+      void persistDismissedNotice(item.id);
+      window.dispatchEvent(new CustomEvent("rn:dismiss-notice", { detail: item.id }));
+    }
+  };
+
   const openItem = (item: AppNotification) => {
     setOpen(false);
+    setShown(null);
     // Referral rows are transient — they clear when the inbox is opened, not
     // by dismissal. ⚠️ This was an equality check against two fixed ids; the
     // per-row ids would have fallen through it and written every referral
@@ -122,8 +154,11 @@ export function NotificationBell() {
     router.push(item.href);
   };
 
-  const label = count > 0 ? `Notifications, ${count} new` : "Notifications";
-  const badge = count > 99 ? "99+" : String(count);
+  const listed = open && shown ? shown : items;
+  const hasUnseen = items.some((item) => !seenIds.includes(item.id));
+  const unread = hasUnseen ? count : 0;
+  const label = unread > 0 ? `Notifications, ${unread} new` : "Notifications";
+  const badge = unread > 99 ? "99+" : String(unread);
 
   return (
     <div ref={rootRef} className="fixed top-3 right-3 z-[70] md:top-4 md:right-5">
@@ -131,7 +166,7 @@ export function NotificationBell() {
         type="button"
         aria-label={label}
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
         /*
           ⚠️ TWO FIXES HERE, BOTH MEASURED.
 
@@ -150,7 +185,7 @@ export function NotificationBell() {
         className="relative flex size-[44px] items-center justify-center rounded-full border border-border bg-card text-foreground shadow-[var(--md-elevation-2)]"
       >
         <BellIcon />
-        {count > 0 ? (
+        {unread > 0 ? (
           <span
             aria-hidden
             /*
@@ -183,17 +218,17 @@ export function NotificationBell() {
         >
           <div className="flex items-center justify-between gap-2 border-b border-border/70 px-3 py-2 text-[13px] font-semibold">
             <span>Notifications</span>
-            {count > 0 ? (
+            {shownCount > 0 ? (
               <span className="rounded-full bg-[var(--accent-bg)] px-2 py-[3px] text-[11px] font-bold text-[var(--accent-ink)]">
-                {count > 99 ? "99+" : count} new
+                {shownCount > 99 ? "99+" : shownCount} new
               </span>
             ) : null}
           </div>
-          {items.length === 0 ? (
+          {listed.length === 0 ? (
             <p className="px-3 py-4 text-[13px] text-muted-foreground">You&apos;re all caught up.</p>
           ) : (
             <ul className="max-h-80 overflow-y-auto">
-              {items.map((item) => {
+              {listed.map((item) => {
                 const chip = KIND_CHIP[item.kind] ?? KIND_CHIP.referral;
                 const when = relativeTime(item.at);
                 return (

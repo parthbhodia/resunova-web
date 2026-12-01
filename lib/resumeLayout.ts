@@ -283,13 +283,46 @@ export function resumeLayoutFromPreviewStyle(
   fontSize: TBFontSize = "medium",
   font?: TBFont,
 ): ResumeLayoutContext {
-  return resolveResumeLayout({
+  const ctx = resolveResumeLayout({
     stylePreset: PREVIEW_STYLE_TO_PRESET[styleId],
     pageWidth: pageWidthId,
     accentColor,
     fontSize,
     font,
   });
+  return { ...ctx, preset: presetInPrintPixels(ctx.preset) };
+}
+
+/**
+ * CSS pixels per typographic point (96 / 72).
+ *
+ * The style presets are written in POINTS (the comments in this file say
+ * "10pt (ATS minimum)", and they came from a renderer that measured in
+ * points), but the Analyze and Tailor paper wrote them straight into CSS as
+ * pixels. On a Letter page that made a "10.5pt" body print at 7.9pt: a
+ * one-page résumé filled about half the downloaded page while the narrower
+ * on-screen preview looked full. Converting here, for the Analyze/Tailor
+ * paper only, makes the download the size the numbers say.
+ *
+ * Template Builder is NOT converted: its preview already shows the page at
+ * true size, so people there have tuned what they see.
+ */
+export const PRINT_PX_PER_PT = 96 / 72;
+
+function presetInPrintPixels(preset: ResumeStylePresetOption): ResumeStylePresetOption {
+  const px = (pt: number) => Math.round(pt * PRINT_PX_PER_PT * 100) / 100;
+  return {
+    ...preset,
+    baseFont: px(preset.baseFont),
+    bodyFont: px(preset.bodyFont),
+    metaFont: px(preset.metaFont),
+    sectionFont: px(preset.sectionFont),
+    nameFont: px(preset.nameFont),
+    sectionGap: px(preset.sectionGap),
+    entryGap: px(preset.entryGap),
+    bulletGap: px(preset.bulletGap),
+    letterSpacing: px(preset.letterSpacing),
+  };
 }
 
 /** CSS custom properties for AnnotatedResumePanel paper + AnalyzeLiveResumeBody. */

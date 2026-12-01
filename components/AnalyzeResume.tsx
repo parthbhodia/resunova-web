@@ -142,6 +142,11 @@ export default function AnalyzeResume() {
   // show the slim score bar instead. What is rendered has to follow it: a
   // control that only sits in the hidden column cannot be reached.
   const narrowScreen = useMediaQuery("(max-width: 1024px)");
+  // Tablet and phone: the résumé and the fixes are two tabs of ONE scrolling
+  // page. They used to be stacked, the résumé in its own scrolling box above
+  // the fixes, so a finger on an iPad scrolled the wrong one, the fixes
+  // started below the fold, and the list of categories sat in a drawer.
+  const [mobileTab, setMobileTab] = useState<"resume" | "fixes">("resume");
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   /** Accordion for category-detail flagged bullets (`bulletAnalysis` index, or null = all collapsed). */
   const [expandedFlaggedBulletIdx, setExpandedFlaggedBulletIdx] = useState<number | null>(null);
@@ -2195,6 +2200,7 @@ export default function AnalyzeResume() {
       </button>
       <main
         className={`az-main${workspaceSplit ? " az-main-workspace-split" : ""}`}
+        data-mobile-tab={mobileTab}
         style={{
           ...(workspaceSplit
             ? {
@@ -2271,13 +2277,55 @@ export default function AnalyzeResume() {
             .az-main.az-main-workspace-split .az-split-work-slot {
               order: 3;
             }
+            /* One scroll for the whole page: the résumé is as tall as it is
+               and nothing inside it scrolls by itself. */
             .az-split-resume-slot {
               height: auto !important;
-              min-height: 54vh !important;
-              max-height: 72vh !important;
-              overflow-y: auto !important;
+              min-height: 0 !important;
+              max-height: none !important;
+              overflow: visible !important;
               border-left: none !important;
-              border-bottom: 1px solid var(--border) !important;
+            }
+            .az-split-resume-slot > div,
+            .az-split-resume-slot .rw-annotated-panel,
+            .az-split-resume-slot .az-resume-scroll {
+              height: auto !important;
+              max-height: none !important;
+              overflow: visible !important;
+              flex: none !important;
+            }
+            .az-main.az-main-workspace-split[data-mobile-tab="resume"] .az-split-work-slot,
+            .az-main.az-main-workspace-split[data-mobile-tab="fixes"] .az-split-resume-slot {
+              display: none !important;
+            }
+            .az-mobile-tabs {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 4px;
+              padding: 4px;
+              border-radius: 12px;
+              background: var(--surface2);
+              border: 1px solid var(--border);
+            }
+            .az-mobile-tabs button {
+              min-height: 44px;
+              border: none;
+              border-radius: 9px;
+              background: transparent;
+              color: var(--muted);
+              font: inherit;
+              font-size: 14px;
+              font-weight: 600;
+              cursor: pointer;
+            }
+            .az-mobile-tabs button[aria-selected="true"] {
+              background: var(--surface);
+              color: var(--text);
+              box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+            }
+            .az-mobile-tabs button[data-nudge="1"] {
+              background: var(--accent-bg);
+              color: var(--accent-ink);
             }
             .az-split-work-slot {
               height: auto !important;
@@ -2317,7 +2365,7 @@ export default function AnalyzeResume() {
               aria-expanded={mobileHeadExpanded}
               aria-label={mobileHeadExpanded ? "Hide score details" : "Show score details"}
               style={{
-                display: "flex", alignItems: "center", gap: 9, width: "100%",
+                display: "flex", alignItems: "center", gap: 9, width: "100%", minHeight: 44,
                 padding: "8px 12px", borderRadius: 10, boxSizing: "border-box",
                 border: "1px solid var(--border)", background: "var(--surface)",
                 cursor: "pointer", fontFamily: "inherit",
@@ -2343,6 +2391,39 @@ export default function AnalyzeResume() {
             {/* The plan's column is not shown at this width, so its button lives here. */}
             {narrowScreen ? (
               <FixLinesBar linesToFix={toFix ? toFix.lines : null} run={fixRunForCard} onFix={fixEveryLine} />
+            ) : null}
+            {narrowScreen ? (
+              <div className="az-mobile-tabs" role="tablist" aria-label="Résumé or fixes">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === "resume"}
+                  onClick={() => setMobileTab("resume")}
+                >
+                  Résumé
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileTab === "fixes"}
+                  // A line picked on the résumé has its fix on the other tab;
+                  // the tab says so instead of moving the person there, which
+                  // would take the line out from under a finger that is editing it.
+                  data-nudge={mobileTab === "resume" && selectedBulletIndex != null ? "1" : undefined}
+                  onClick={() => {
+                    setMobileTab("fixes");
+                    const idx = selectedBulletIndex;
+                    if (idx == null) return;
+                    window.setTimeout(() => {
+                      document
+                        .querySelector(`.az-split-work-slot [data-az-bullet-workspace="${idx}"]`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }, 120);
+                  }}
+                >
+                  {mobileTab === "resume" && selectedBulletIndex != null ? "See the fix for this line" : "Fixes"}
+                </button>
+              </div>
             ) : null}
             {mobileHeadExpanded && (
           <div className="az-mobile-score" style={{ marginBottom: 0 }}>
@@ -2413,6 +2494,7 @@ export default function AnalyzeResume() {
                       if (!clickable) return;
                       setSelectedBulletIndex(null);
                       setActiveCategory(isActive ? null : key);
+                      if (!isActive) setMobileTab("fixes");
                       if (!isActive) {
                         // On mobile the category detail renders in the work slot BELOW
                         // the résumé, so scroll it up just under the sticky head — without

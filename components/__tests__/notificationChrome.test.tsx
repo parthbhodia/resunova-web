@@ -60,7 +60,9 @@ describe("the bell's border and badge are tokens, not hardcoded colours", () => 
     // White on #ef4444 measures 3.76:1. The badge is 10px bold, which is not
     // large text, so the bar is 4.5. --red-ink + --on-fill is 8.31:1 light and
     // 10.03:1 dark, by construction rather than by luck.
-    await openBell({ notice: DATED });
+    // Read before the bell is opened: opening it clears the badge.
+    publishNotificationFeed(notificationFeed({ notice: DATED }));
+    render(<NotificationBell />);
     const badge = screen.getByText("1", { selector: "span" });
     expect(badge.className).toContain("bg-[var(--red-ink)]");
     expect(badge.className).toContain("text-[var(--on-fill)]");
