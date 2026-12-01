@@ -46,7 +46,8 @@ import { JobAlertNudge, JobAlertsCard } from "@/components/jobs/JobAlerts";
 import { alertCriteria, useJobAlertsPref, type JobAlertsPref } from "@/lib/jobAlerts";
 import { useJobTopMatches, type JobTopMatch } from "@/lib/useJobTopMatches";
 import type { JobsBrowseSelection } from "@/lib/jobsTaxonomy";
-import { SENIORITY_BUCKET_VALS, NATIONWIDE_LOCATION, matchRoleSuggestions } from "@/lib/jobsTaxonomy";
+import { SENIORITY_BUCKET_VALS, NATIONWIDE_LOCATION, matchRoleSuggestions, titleTermsForSearch } from "@/lib/jobsTaxonomy";
+import { activeFilterNames, emptyCardCopy, outsideFiltersNote } from "@/lib/jobsEmptyState";
 import { Tip } from "@/components/ui/tip";
 import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { apiFetch } from "@/lib/apiClient";
@@ -1173,7 +1174,7 @@ export default function JobsFeed({
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId); // rank against a chosen past scan
       appendBrowseParams(params, browseSel, !session); // anonymous browse uses the selected title/work-model scope; signed-in ranking uses the résumé family
       if (familyOverride !== null) params.set("feed_family", familyOverride); // role-chip pick: "" broadens to all roles, else scope to it
-      if (debouncedSearch) params.set("title_any", debouncedSearch); // search the DB by title across all roles
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|")); // search the DB by title across all roles
       serverFilterEntries.forEach(([k, v]) => params.set(k, v)); // facet filters → server (DB-wide)
       const qs = params.toString() ? `?${params.toString()}` : "";
       const resp = await apiFetch(`/api/jobs/feed${qs}`);
@@ -1259,7 +1260,7 @@ export default function JobsFeed({
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId);
       appendBrowseParams(params, browseSel, false); // relaxed fallback: no hard title/work-model scope
-      if (debouncedSearch) params.set("title_any", debouncedSearch);
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|"));
       if (companyFilter) params.set("company", companyFilter); // keep the fallback inside the company scope
       // Country scope IS applied even in the relaxed set — a US user shouldn't see
       // foreign postings in "outside your filters" (that was the Malta-under-US leak).
@@ -1662,6 +1663,17 @@ export default function JobsFeed({
   const fallbackSettled = fallback.key === fallbackFkey && !fallback.loading;
   const mainEmpty = state.status === "ready" && state.jobs.length === 0;
   const showEmptyCard = mainEmpty && fallbackSettled && fallback.jobs.length === 0;
+  // The filters that are on, named, so an empty result says which ones to drop.
+  const filterNames = activeFilterNames({
+    experience: SENIORITY_BUCKETS.filter((b) => seniorities.has(b.key)).map((b) => b.label),
+    workModels: WORK_MODELS.filter((w) => workModels.has(w.key)).map((w) => w.label),
+    age: ageFilter !== DEFAULT_AGE_FILTER ? (AGE_FILTERS.find((f) => f.key === ageFilter)?.label ?? null) : null,
+    jobType: empType ? (EMPLOYMENT_OPTIONS.find((o) => o.key === empType)?.label ?? null) : null,
+    location: locationText.trim() || null,
+    more: (yearsBucket !== "any" ? 1 : 0) + (industry ? 1 : 0) + (state.status === "ready" && state.ranked && scoreFilter !== "all" ? 1 : 0)
+      + (clearance !== "any" ? 1 : 0) + (citizenship !== "any" ? 1 : 0),
+  });
+  const emptyCopy = emptyCardCopy(debouncedSearch, filterNames);
   const showFeedLoading = mainEmpty && !fallbackSettled && fallback.jobs.length === 0;
 
   // Fetch the next backend page and append (dedup by id). Mirrors loadFeed's
@@ -1676,7 +1688,7 @@ export default function JobsFeed({
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId); // keep paging ranked against the same scan
       appendBrowseParams(params, browseSel, false); // ranked paging: match loadFeed's scope (no wizard hard filters)
-      if (debouncedSearch) params.set("title_any", debouncedSearch); // page the same DB search
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|")); // page the same DB search
       serverFilterEntries.forEach(([k, v]) => params.set(k, v)); // page the same facet filters
       params.set("offset", String(state.nextOffset));
       params.set("feed_family", state.feedFamily ?? "");
@@ -1906,7 +1918,7 @@ export default function JobsFeed({
                 onSelect={onSearchSelect}
                 items={searchItems}
                 placeholder="Search role, title, or company…"
-                emptyHint="Keep typing to search this text"
+                emptyHint={search.trim().length >= 3 ? "No matching job titles. The results search for these words anyway." : "Keep typing to search this text"}
               />
               {revalidating && (
                 <span aria-hidden style={{
@@ -2148,9 +2160,9 @@ export default function JobsFeed({
         {showEmptyCard && (
           <Card>
             <CardContent style={{ padding: "40px 28px", textAlign: "center" }}>
-              <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", margin: 0 }}>No openings in this window</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", margin: 0 }}>{emptyCopy.title}</h2>
               <p style={{ fontSize: 14, color: "var(--muted)", margin: "10px auto 0", maxWidth: 440 }}>
-                Try a wider posting-age filter above; the feed is restocked by daily scans of company career boards.
+                {emptyCopy.body}
               </p>
             </CardContent>
           </Card>
@@ -2221,9 +2233,7 @@ export default function JobsFeed({
                 Outside your filters
               </h3>
               <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                {debouncedSearch
-                  ? `Matches for “${debouncedSearch}” beyond your current date / location / filters`
-                  : "Roles beyond your current date / location / filters"}
+                {outsideFiltersNote(debouncedSearch, filterNames)}
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -57,6 +57,11 @@ export interface StructuredResume {
   phone: string;
   linkedin: string;
   github: string;
+  /** Portfolio or personal site, when the résumé lists one. */
+  portfolio?: string;
+  /** Header facts with no field of their own, as written on the résumé
+   *  (work authorization, availability, ...). */
+  header_notes?: string[];
   summary: string;
   skills: StructuredResumeSkill[];
   experience: StructuredResumeExperience[];
@@ -87,6 +92,10 @@ export function normalizeStructuredResume(
     phone: s.phone ?? "",
     linkedin: s.linkedin ?? "",
     github: s.github ?? "",
+    portfolio: typeof s.portfolio === "string" ? s.portfolio : "",
+    header_notes: Array.isArray(s.header_notes)
+      ? s.header_notes.filter((x): x is string => typeof x === "string" && x.trim() !== "")
+      : [],
     summary: s.summary ?? "",
     skills: Array.isArray(s.skills) ? s.skills : [],
     experience: Array.isArray(s.experience) ? s.experience : [],

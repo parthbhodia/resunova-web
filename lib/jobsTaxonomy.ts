@@ -39,7 +39,97 @@ export const ROLE_SUGGESTIONS: RoleSuggestion[] = [
   { label: "Recruiter / Talent", titleTerms: ["recruiter", "talent acquisition", "sourcer"] },
   { label: "Financial Analyst", titleTerms: ["financial analyst", "fp&a", "finance analyst"] },
   { label: "Project / Program Manager", titleTerms: ["project manager", "program manager", "delivery manager"] },
+  // Outside tech. The list was twenty tech-leaning roles, so someone in
+  // fashion, nursing or teaching typed their role and got an empty menu.
+  { label: "Fashion / Apparel Designer", titleTerms: ["fashion designer", "apparel designer", "technical designer", "assistant designer", "associate designer", "textile", "apparel design"] },
+  { label: "Merchandiser / Buyer", titleTerms: ["merchandiser", "merchandising", "merchandise planner", "assistant buyer", "buyer"] },
+  { label: "Graphic Designer", titleTerms: ["graphic designer", "visual designer", "brand designer"] },
+  { label: "Registered Nurse", titleTerms: ["registered nurse", "rn ", "nurse"] },
+  { label: "Medical Assistant", titleTerms: ["medical assistant", "clinical assistant", "patient care"] },
+  { label: "Accountant", titleTerms: ["accountant", "accounting", "bookkeeper", "auditor"] },
+  { label: "Teacher / Educator", titleTerms: ["teacher", "instructor", "educator", "tutor"] },
+  { label: "Paralegal / Attorney", titleTerms: ["paralegal", "attorney", "counsel", "legal assistant"] },
+  { label: "Operations Manager", titleTerms: ["operations manager", "operations associate", "operations coordinator"] },
+  { label: "Retail / Store Associate", titleTerms: ["store associate", "sales associate", "retail associate", "store manager"] },
+  { label: "Administrative / Executive Assistant", titleTerms: ["administrative assistant", "executive assistant", "office manager"] },
+  { label: "Human Resources", titleTerms: ["human resources", "hr generalist", "hr coordinator", "people operations"] },
+  { label: "Mechanical / Electrical Engineer", titleTerms: ["mechanical engineer", "electrical engineer", "manufacturing engineer"] },
+  { label: "Content / Social Media", titleTerms: ["content", "social media", "copywriter", "communications"] },
 ];
+
+/**
+ * Roles to suggest from a person's own résumé: the title under their name,
+ * then the job titles they have held, most recent first.
+ *
+ * The card shown after a scan offered twelve fixed software roles to everyone,
+ * so a fashion designer was asked whether she was a Backend Engineer. What she
+ * calls herself is on the page she just uploaded.
+ */
+export function rolesFromResume(
+  resume: { headline?: string | null; experience?: ReadonlyArray<{ role?: string | null }> | null } | null | undefined,
+  limit = 4,
+): string[] {
+  if (!resume) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [resume.headline, ...(resume.experience ?? []).map((e) => e?.role)]) {
+    const title = (raw ?? "").replace(/\s+/g, " ").trim();
+    // A title, not a sentence: summaries sometimes land in the headline field.
+    if (!title || title.length > 48 || title.split(" ").length > 6) continue;
+    const key = title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(title);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** How many title words a preset adds to the saved roles. */
+const SAVED_TERMS_PER_PRESET = 3;
+
+/**
+ * The roles to save for what the person picked. The API matches each saved
+ * role as plain text inside job titles, so a preset label such as
+ * "Fashion / Apparel Designer" or "DevOps / SRE" would match no title at all.
+ * A preset is saved as its first few title words instead; anything typed is
+ * saved as typed. Case-insensitive duplicates are dropped.
+ */
+/**
+ * The title words a typed search should look for.
+ *
+ * A search is matched as text inside job titles, so a phrase no title holds
+ * finds nothing: "fashion designer" is in no active US title, while the
+ * fashion role's other titles ("apparel designer", "technical designer") find
+ * dozens. When the typed text IS a role's name or one of its title words, the
+ * whole role is searched, as the setup wizard does. Anything else is searched
+ * as typed.
+ */
+export function titleTermsForSearch(text: string): string[] {
+  const typed = text.trim();
+  const q = typed.toLowerCase();
+  if (!q) return [];
+  const preset = ROLE_SUGGESTIONS.find((p) => p.label.toLowerCase() === q)
+    ?? ROLE_SUGGESTIONS.find((p) => p.titleTerms.some((t) => t.trim().toLowerCase() === q));
+  // A word under three letters ("rn") would match inside other words ("Intern").
+  const terms = preset ? preset.titleTerms.filter((t) => t.trim().length >= 3) : [];
+  return terms.length ? terms : [typed];
+}
+
+export function rolesToSave(picked: readonly string[]): string[] {
+  const out: string[] = [];
+  const add = (r: string) => {
+    const v = r.trim();
+    if (v && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v);
+  };
+  for (const r of picked) {
+    const preset = ROLE_SUGGESTIONS.find((p) => p.label.toLowerCase() === r.trim().toLowerCase());
+    // A word under three letters ("rn") would match inside other words ("Intern").
+    if (preset) preset.titleTerms.filter((t) => t.trim().length >= 3).slice(0, SAVED_TERMS_PER_PRESET).forEach(add);
+    else add(r);
+  }
+  return out;
+}
 
 export type MetroSuggestion = {
   label: string;

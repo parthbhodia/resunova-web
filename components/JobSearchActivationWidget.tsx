@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { loadProfile, saveProfile } from "@/lib/profileStorage";
 import { upsertUserProfile } from "@/lib/supabase";
+import { matchRoleSuggestions, rolesToSave } from "@/lib/jobsTaxonomy";
 
 const DISMISSED_KEY = "rn_job_activation_dismissed_v1";
 
@@ -23,21 +24,8 @@ function setDismissed() {
   try { localStorage.setItem(DISMISSED_KEY, "1"); } catch { /* ignore */ }
 }
 
-/** Suggested role chips — drawn from common early-career tech roles. */
-const ROLE_SUGGESTIONS = [
-  "Software Engineer",
-  "Backend Engineer",
-  "Frontend Engineer",
-  "Full-Stack Engineer",
-  "Data Engineer",
-  "Data Scientist",
-  "ML Engineer",
-  "DevOps / SRE",
-  "Product Manager",
-  "Platform Engineer",
-  "iOS / Android Engineer",
-  "QA Engineer",
-];
+/** How many role chips the card shows at once. */
+const ROLE_CHIP_LIMIT = 8;
 
 const LOCATION_SUGGESTIONS = [
   "Remote",
@@ -53,7 +41,10 @@ const LOCATION_SUGGESTIONS = [
 export default function JobSearchActivationWidget({
   onActivated,
   onSkip,
+  resumeRoles = [],
 }: {
+  /** Titles from the scanned résumé (see rolesFromResume). Offered first. */
+  resumeRoles?: readonly string[];
   /** Called after profile is saved — parent should refresh jobs count. */
   onActivated: (roles: string, locations: string) => void;
   onSkip: () => void;
@@ -76,7 +67,7 @@ export default function JobSearchActivationWidget({
   };
 
   const handleSave = async () => {
-    const rolesStr = selectedRoles.join(", ");
+    const rolesStr = rolesToSave(selectedRoles).join(", ");
     const locStr = location.trim();
     if (!rolesStr) return;
 
@@ -99,6 +90,17 @@ export default function JobSearchActivationWidget({
   };
 
   const canSave = selectedRoles.length > 0;
+
+  // What the card offers: the person's own titles first, then roles matching
+  // what they are typing (or a general starting set while the box is empty).
+  const typed = customRole.trim();
+  const suggested: string[] = [];
+  for (const r of [...(typed ? [] : resumeRoles), ...matchRoleSuggestions(typed, ROLE_CHIP_LIMIT).map((m) => m.label)]) {
+    if (!suggested.some((x) => x.toLowerCase() === r.toLowerCase())) suggested.push(r);
+  }
+  const ROLE_SUGGESTIONS = suggested.slice(0, ROLE_CHIP_LIMIT);
+  const typedIsNew =
+    !!typed && ![...ROLE_SUGGESTIONS, ...selectedRoles].some((r) => r.toLowerCase() === typed.toLowerCase());
 
   return (
     <div
@@ -150,6 +152,36 @@ export default function JobSearchActivationWidget({
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.7, marginBottom: 8 }}>
             Roles you&apos;re targeting
           </div>
+          {/* Search: filters the suggestions, and any typed role can be added */}
+          <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+            <input
+              type="search"
+              value={customRole}
+              onChange={e => setCustomRole(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCustomRole(); } }}
+              placeholder="Search or type any role"
+              aria-label="Search or type any role"
+              style={{
+                flex: 1, minWidth: 0, padding: "9px 10px", borderRadius: 8, fontSize: 16,
+                border: "1px solid var(--border)", background: "var(--surface2)",
+                color: "var(--text)", fontFamily: "inherit",
+              }}
+            />
+            {typedIsNew ? (
+              <button
+                type="button"
+                onClick={addCustomRole}
+                style={{
+                  padding: "6px 12px", borderRadius: 8, border: "none",
+                  background: "var(--accent)", color: "var(--on-fill)",
+                  fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit",
+                  whiteSpace: "nowrap", maxWidth: "55%", overflow: "hidden", textOverflow: "ellipsis",
+                }}
+              >
+                Add &ldquo;{typed}&rdquo;
+              </button>
+            ) : null}
+          </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {ROLE_SUGGESTIONS.map(r => {
               const active = selectedRoles.includes(r);
@@ -194,35 +226,6 @@ export default function JobSearchActivationWidget({
             ))}
           </div>
 
-          {/* Custom role input */}
-          <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-            <input
-              type="text"
-              value={customRole}
-              onChange={e => setCustomRole(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); addCustomRole(); } }}
-              placeholder="Other role…"
-              style={{
-                flex: 1, padding: "6px 10px", borderRadius: 8, fontSize: 12,
-                border: "1px solid var(--border)", background: "var(--surface2)",
-                color: "var(--text)", fontFamily: "inherit", outline: "none",
-              }}
-            />
-            <button
-              type="button"
-              onClick={addCustomRole}
-              disabled={!customRole.trim()}
-              style={{
-                padding: "6px 12px", borderRadius: 8, border: "none",
-                background: customRole.trim() ? "var(--accent)" : "var(--surface2)",
-                color: customRole.trim() ? "#fff" : "var(--dim)",
-                fontSize: 12, fontWeight: 600, cursor: customRole.trim() ? "pointer" : "default",
-                fontFamily: "inherit",
-              }}
-            >
-              Add
-            </button>
-          </div>
         </div>
 
         {/* Step 2: Location */}

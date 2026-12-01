@@ -7,6 +7,7 @@
 
 import React from "react";
 import JobSearchActivationWidget from "@/components/JobSearchActivationWidget";
+import { rolesFromResume } from "@/lib/jobsTaxonomy";
 import { Badge } from "@/components/ui/badge";
 import { countBulletsInCategory, type CategoryAssignmentOptions } from "@/lib/analysisCategoryMatch";
 import type { AnalyzeRecord } from "@/lib/supabase";
@@ -71,6 +72,7 @@ export default function AnalyzeImprovementPlan({
           {/* Job search activation — shown once after first scan if roles not set */}
           {showJobActivation && (
             <JobSearchActivationWidget
+              resumeRoles={rolesFromResume(result?.structuredResume)}
               onActivated={(_roles, _locs) => {
                 setShowJobActivation(false);
                 setFeedbackToast("Job preferences saved — check the Jobs tab for matching openings.");

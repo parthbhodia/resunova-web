@@ -9,10 +9,13 @@ import type { InlineFormat } from "@/lib/inlineMarkdown";
 export function BulletFormatToolbar({
   top,
   left,
+  zoom,
   onFormat,
 }: {
   top: number;
   left: number;
+  /** Cancels a zoomed ancestor so the toolbar stays full size (see paperFitOf). */
+  zoom?: number;
   onFormat: (format: InlineFormat) => void;
 }) {
   return (
@@ -27,6 +30,7 @@ export function BulletFormatToolbar({
         position: "fixed",
         top,
         left,
+        zoom: zoom && zoom !== 1 ? zoom : undefined,
         zIndex: 60,
         display: "flex",
         alignItems: "center",

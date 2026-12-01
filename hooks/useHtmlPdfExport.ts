@@ -20,7 +20,7 @@ import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
  *  5. Strip [data-bullet-idx] annotation backgrounds — defense-in-depth for
  *     the non-live-doc fallback path.
  */
-function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElement {
+export function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElement {
   const clone = source.cloneNode(true) as HTMLElement;
 
   // 1. Remove all explicitly marked UI chrome
@@ -135,7 +135,9 @@ function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElem
     [data-field-path]            { background: transparent !important; box-shadow: none !important; text-decoration: none !important; outline: none !important; }
     [data-section-idx]           { background: transparent !important; outline: none !important; }
     .az-pdf-ignore               { display: none !important; }
-    .az-highlights-off .az-metric { font-weight: inherit !important; color: inherit !important; background: transparent !important; }
+    /* <mark> is yellow by default and the export has no globals.css to clear
+       it, so a number in a bullet printed with a highlighter over it. */
+    .az-metric { font-weight: inherit !important; color: inherit !important; background: transparent !important; }
     mark.az-change-hl,
     mark.az-gap-pill,
     mark.az-kw-pill {

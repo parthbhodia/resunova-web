@@ -16,6 +16,9 @@ import {
 } from "@/lib/analysisCategoryMatch";
 import { useHtmlPdfExport } from "@/hooks/useHtmlPdfExport";
 import { PageBoundaryRule, usePageOverflow } from "@/components/canvas/PageBoundaryRule";
+
+/** US Letter width at 96dpi: the width the exported PDF page actually has. */
+const LETTER_WIDTH_PX = 816;
 import type { ScoreEstimate } from "@/lib/analyzeScoreEstimate";
 import type { StructuredBulletOp } from "@/lib/structuredBulletOps";
 import { useResumeAnalyzeStore, type StructuredResume } from "@/store/resumeAnalyzeStore";
@@ -576,6 +579,29 @@ export default function AnnotatedResumePanel({
   // on every edit — and the answer was only discoverable by downloading.
   const pageFit = usePageOverflow(paperRef);
 
+  // The paper is laid out at true Letter width (816px) and shrunk to fit this
+  // column, so the preview shows the page the PDF will be. It used to reflow
+  // at whatever width the column had: the same text on a 590px "page" looked
+  // full, then filled half of the real 816px one in the download, and the
+  // "page 1 ends" rule sat at a height that meant nothing at that width.
+  const [fitScale, setFitScale] = useState(1);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const avail = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      if (!(avail > 0)) return;
+      // Three decimals: a subpixel wobble must not restart layout on every frame.
+      const next = Math.min(1, Math.round((avail / LETTER_WIDTH_PX) * 1000) / 1000);
+      setFitScale((prev) => (prev === next ? prev : next));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
+
   // Callback to handle section selection from preview
   const onSectionSelected = useCallback((blockIdx: number) => {
     setSelectedSectionIdx(selectedSectionIdx === blockIdx ? null : blockIdx);
@@ -636,7 +662,10 @@ export default function AnnotatedResumePanel({
     if (!el || typeof ResizeObserver === "undefined") return;
     const compute = () => {
       const w = el.offsetWidth;
-      const h = el.scrollHeight;
+      // The paper's own height, not scrollHeight: the "page 1 ends" rule is
+      // absolutely positioned at 11in inside the paper, so scrollHeight always
+      // reached past page one and a half-page résumé was labelled "~2 pages".
+      const h = el.offsetHeight;
       if (!w || !h) return;
       const pageH = w * (11 / 8.5);
       // Small tolerance so a 1-2px rounding overflow doesn't claim a new page.
@@ -827,10 +856,14 @@ export default function AnnotatedResumePanel({
     const paperRect = paper.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const pad = 6;
+    // The frame is positioned in the paper's own pixels, and the paper is
+    // shown zoomed to fit. Both rects come back in the same units, so their
+    // ratio to the paper's laid-out width converts either kind to paper pixels.
+    const shown = paper.offsetWidth > 0 && paperRect.width > 0 ? paperRect.width / paper.offsetWidth : 1;
     // Whole pixels. A subpixel read that flips between 100.2 and 100.4 would
     // otherwise write a new box on every measurement and restart the layout effect.
-    const top = Math.round(elRect.top - paperRect.top - pad * 0.35);
-    const height = Math.round(elRect.height + pad);
+    const top = Math.round((elRect.top - paperRect.top) / shown - pad * 0.35);
+    const height = Math.round(elRect.height / shown + pad);
     if (!Number.isFinite(top) || !Number.isFinite(height)) {
       setMirrorBox(withMirrorHidden);
       return;
@@ -1511,6 +1544,16 @@ export default function AnnotatedResumePanel({
         }}
       >
         <div
+          className="az-resume-fit"
+          style={{
+            zoom: fitScale,
+            width: LETTER_WIDTH_PX,
+            margin: "0 auto",
+            flexShrink: 0,
+            ["--az-fit-scale" as string]: String(fitScale),
+          }}
+        >
+        <div
           ref={paperRef}
           className={`az-resume-paper${highlightsEnabled ? "" : " az-highlights-off"}`}
           style={{
@@ -1520,8 +1563,8 @@ export default function AnnotatedResumePanel({
             borderRadius: 3,
             boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 14px 42px rgba(15,23,42,0.14)",
             border: "1px solid var(--resume-paper-border)",
-            maxWidth: "100%",
-            margin: "0 auto",
+            width: LETTER_WIDTH_PX,
+            boxSizing: "border-box",
           }}
         >
           <PageBoundaryRule overflowPx={pageFit.overflowPx} />
@@ -1773,6 +1816,7 @@ export default function AnnotatedResumePanel({
         )}
         </>
           )}
+        </div>
         </div>
       </div>
     </div>
