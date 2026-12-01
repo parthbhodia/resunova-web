@@ -319,3 +319,21 @@ describe("Fix all lines is wired to the text and the count on screen", () => {
     expect(at).toBeLessThan(plan.indexOf("Save a version"));
   });
 });
+
+describe("a rewrite filed under two lists says so on its card", () => {
+  it("the flagged-line card is told which other list the same rewrite clears", () => {
+    expect(analyze).toContain("alsoFixesNote(categoriesSharingRewrite(bullet, activeCategory, rawCategoryRewrite))");
+    expect(analyze).toContain("suggestionNote={suggestionNote || undefined}");
+  });
+
+  it("not once the person has typed their own text over it", () => {
+    const note = analyze.slice(analyze.indexOf("const suggestionNote = ["), analyze.indexOf("const isFirstFlaggedCard"));
+    expect(note).toContain("rewriteEdits[safeIdx] === undefined");
+  });
+
+  it("and the note about example numbers is still there beside it", () => {
+    const note = analyze.slice(analyze.indexOf("const suggestionNote = ["), analyze.indexOf("const isFirstFlaggedCard"));
+    expect(note).toContain('hasReferenceFigures ? "Figures below are examples. Swap in your real numbers." : ""');
+    expect(note).toContain('.filter(Boolean).join(" ")');
+  });
+});
