@@ -52,6 +52,9 @@ export const BLOCKED_CRAWLERS = [
   "Omgilibot",
   "Timpibot",
   "AI2Bot",
+  // Parallel Web Systems' index for the web-search API it sells to AI agents.
+  // 4,200 requests in one 15-minute window on 2026-12-01 (Vercel Firewall).
+  "ShapBot",
 ] as const;
 
 /**
@@ -73,6 +76,10 @@ export const NEVER_BLOCK = [
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)",
   "DuckAssistBot/1.2; (+http://duckduckgo.com/duckassistbot.html)",
+  // Parallel's user-initiated fetcher (a person's agent asked for this page).
+  // Written in the form Parallel publishes for ShapBot; the exact string is not
+  // confirmed. What matters is that "ShapBot" never matches it.
+  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; Shap-User/0.1.0",
   "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
   "meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)",
   "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
