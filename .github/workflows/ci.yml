@@ -86,10 +86,12 @@ jobs:
       # Literals also keep this job working on a fork PR, which cannot read
       # secrets.
       #
-      # NEXT_PUBLIC_API_URL points at a host that does not exist on purpose: the
-      # build must not call the API. The public job pages and the sitemap are
-      # rendered on request, so a build that needed the API would be a build
-      # that fails whenever the API is down.
+      # NEXT_PUBLIC_API_URL points at a port where nothing listens during the
+      # build, on purpose: the build must not call the API. The public job
+      # pages and the sitemap are rendered on request, so a build that needed
+      # the API would be a build that fails whenever the API is down. The next
+      # step starts a fake API on that port, which is why it is this address
+      # and not an invalid host: Next bakes the value into the build.
       #
       # `build:seo-data` is deliberately skipped: it calls the backend, and the
       # generator falls back to the committed snapshot when that fails, so
@@ -97,7 +99,16 @@ jobs:
       - name: Build
         env:
           NEXT_PUBLIC_SITE_URL: https://www.resunova.io
-          NEXT_PUBLIC_API_URL: https://api.invalid
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8799
           NEXT_PUBLIC_SUPABASE_URL: https://ci.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_000000000000
         run: npm run build
+
+      # Renders every page that calls the API on the server against a fake API
+      # answering at production size, and fails when a render pulls more than
+      # its budget or reads a response too big for Next to cache. A job page
+      # that downloaded a 5 MB list on every render passed every unit test and
+      # cost about 823 GB of Railway egress in one week. Part of the required
+      # "Build" check on purpose, so it blocks a merge.
+      - name: Request budget
+        run: node scripts/request-budget.mjs

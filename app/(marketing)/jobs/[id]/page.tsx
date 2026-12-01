@@ -16,7 +16,7 @@ import { SITE_URL } from "@/lib/brand";
 import { SEN_LABEL, WM_LABEL, employmentTypeLabel, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { schemaCountry, schemaEmploymentType } from "@/lib/jobSchema";
-import { fetchPublicJob, fetchSimilarJobs, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
+import { fetchMoreAtCompany, fetchPublicJob, fetchSimilarJobs, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
 // Rendered when first asked for, then cached for a day. Nothing is generated
 // at build time, so a deploy never depends on the API being up and never
@@ -151,9 +151,9 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
   const inApp = `/?view=jobs&job=${encodeURIComponent(job.id)}`;
   const applyJob = { id: job.id, company: job.company, url: job.url, jd: job.description };
   const requirements = job.totalRequirements ?? 0;
-  // Never throws, and asks only for this posting's few nearest roles. Never the
+  // Neither throws, and each asks only for the few rows its card shows. Never the
   // full list of postings: see components/seo/SimilarJobsCards.tsx.
-  const nearest = await fetchSimilarJobs(job.id);
+  const [nearest, atCompany] = await Promise.all([fetchSimilarJobs(job.id), fetchMoreAtCompany(job.id)]);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
@@ -295,7 +295,7 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             Renders nothing when the API has no answer or too few postings
             are near this one. It must never be able to fail the page.
           */}
-          <SimilarJobsCards job={job} nearest={nearest} />
+          <SimilarJobsCards job={job} nearest={nearest} atCompany={atCompany} />
         </aside>
       </div>
     </div>
