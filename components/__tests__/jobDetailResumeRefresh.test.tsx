@@ -6,7 +6,7 @@
  * server was right all along; the pane loaded once per posting and never again.
  */
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useEffect } from "react";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JobDetail as JobDetailData } from "@/lib/jobsApi";
 
@@ -32,12 +32,16 @@ vi.mock("@/lib/jobsApi", async (importOriginal) => ({
   trackJobEvent: vi.fn(),
 }));
 // Optimize is its own component; here it only matters when it is (re)mounted.
+// Mounts are counted in a state initializer, which runs during the render that
+// mounts the stub. A useEffect counter ran after that render and raced the
+// test's findByText: on Vercel's slower build machine the assertion read 0.
 vi.mock("@/components/BoostPanel", () => {
   function BoostPanelStub(props: { open: boolean; onClose: () => void }) {
     boost.lastProps = props;
-    useEffect(() => {
+    useState(() => {
       boost.mounts += 1;
-    }, []);
+      return null;
+    });
     return null;
   }
   return { default: BoostPanelStub };
