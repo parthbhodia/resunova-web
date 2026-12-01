@@ -95,6 +95,27 @@ const SAVED_TERMS_PER_PRESET = 3;
  * A preset is saved as its first few title words instead; anything typed is
  * saved as typed. Case-insensitive duplicates are dropped.
  */
+/**
+ * The title words a typed search should look for.
+ *
+ * A search is matched as text inside job titles, so a phrase no title holds
+ * finds nothing: "fashion designer" is in no active US title, while the
+ * fashion role's other titles ("apparel designer", "technical designer") find
+ * dozens. When the typed text IS a role's name or one of its title words, the
+ * whole role is searched, as the setup wizard does. Anything else is searched
+ * as typed.
+ */
+export function titleTermsForSearch(text: string): string[] {
+  const typed = text.trim();
+  const q = typed.toLowerCase();
+  if (!q) return [];
+  const preset = ROLE_SUGGESTIONS.find((p) => p.label.toLowerCase() === q)
+    ?? ROLE_SUGGESTIONS.find((p) => p.titleTerms.some((t) => t.trim().toLowerCase() === q));
+  // A word under three letters ("rn") would match inside other words ("Intern").
+  const terms = preset ? preset.titleTerms.filter((t) => t.trim().length >= 3) : [];
+  return terms.length ? terms : [typed];
+}
+
 export function rolesToSave(picked: readonly string[]): string[] {
   const out: string[] = [];
   const add = (r: string) => {
