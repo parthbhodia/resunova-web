@@ -163,19 +163,17 @@ function posting(postingId, n) {
 
 /**
  * Answers keyed by path, each the size production gives:
- * - /api/seo/jobs (the full list, descriptions included): 973 postings were
- *   4,137,410 bytes, about 4.25 KB each.
  * - /api/seo/job-urls: up to 20,000 ids and dates.
  * - /api/seo/jobs-page: 50 short rows.
  * - /api/jobs/{id}: one posting with its description.
  * - /api/seo/jobs/{id}/similar: up to five short rows.
  * - /api/seo/jobs/{id}/more-at-company: up to five short rows.
+ *
+ * Deliberately absent: /api/seo/jobs, the full list with descriptions (973
+ * postings were 4,137,410 bytes). It is retired, so a render that asks for it
+ * gets a 404 here and fails the check.
  */
 export function apiAnswer(pathname, searchParams) {
-  if (pathname === "/api/seo/jobs") {
-    const jobs = Array.from({ length: 1000 }, (_, n) => ({ ...posting(id(100000 + n), n), description: text(4200) }));
-    return { jobs, generatedAt: POSTED };
-  }
   if (pathname === "/api/seo/job-urls") {
     const max = Math.min(Number(searchParams.get("max_urls") || 20000), 20000);
     return { jobs: Array.from({ length: max }, (_, n) => ({ id: id(200000 + n), postedAt: POSTED })), generatedAt: POSTED };

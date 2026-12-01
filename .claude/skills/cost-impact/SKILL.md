@@ -65,8 +65,8 @@ Red flags:
   shows a title.
 - A list endpoint whose cap is in the thousands, called from a page.
 - Any answer over 2 MB read during a server render: Next's data cache refuses it,
-  so it is downloaded on EVERY render. (lib/publicJobs.ts `fetchPublicJobIndex`
-  is about 5 MB and must never be read per posting.)
+  so it is downloaded on EVERY render. (The 5 MB full list, `/api/seo/jobs`, is
+  retired for that reason; do not bring back an endpoint shaped like it.)
 
 ### 3. Is it cached, and does the cache actually hold?
 

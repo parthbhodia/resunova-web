@@ -59,8 +59,9 @@ describe("evaluateRender", () => {
 });
 
 describe("the fake API answers at production size", () => {
-  it("serves the full list at over 2 MB, as production does, so a page that reads it fails", () => {
-    expect(size("/api/seo/jobs", "max_age_days=90&max_postings=5000")).toBeGreaterThan(NEXT_CACHE_LIMIT_BYTES);
+  it("does not serve the retired full list, so a render that asks for it fails", () => {
+    expect(apiAnswer("/api/seo/jobs", new URLSearchParams("max_age_days=90&max_postings=5000"))).toBeNull();
+    expect(evaluateRender(route, 200, [{ path: "/api/seo/jobs?max_postings=5000", status: 404, bytes: 20 }]).join()).toMatch(/does not serve/);
   });
 
   it("serves the sitemap's 20,000 URLs under 2 MB", () => {
