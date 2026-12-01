@@ -46,6 +46,21 @@ export const CATEGORY_LABELS: Array<{ key: keyof AnalysisResult["categoryScores"
   { key: "technicalBranding", label: "Field & depth" },
 ];
 
+/**
+ * "Also fixes Achievement." for a rewrite that is filed under other lists too,
+ * or "" when it is filed under this one alone.
+ */
+export function alsoFixesNote(categoryKeys: readonly string[]): string {
+  const labels = categoryKeys
+    .map((key) => CATEGORY_LABELS.find((c) => c.key === key)?.label)
+    .filter((label): label is string => !!label);
+  if (labels.length === 0) return "";
+  const list = labels.length === 1
+    ? labels[0]
+    : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+  return `Also fixes ${list}.`;
+}
+
 export function flaggedBulletFixChip(
   activeCategory: keyof AnalysisResult["categoryScores"] | null,
   isLanguageMicroEdit: boolean,

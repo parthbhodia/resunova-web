@@ -11,8 +11,10 @@ import {
   bulletIndexInResumeSection,
   formatExperienceTenureChip,
   flaggedBulletFixChip,
+  alsoFixesNote,
   getBulletsForCategory,
 } from "@/components/analyze/analyzeViewHelpers";
+import { categoriesSharingRewrite } from "@/lib/analysisCategoryMatch";
 import type { AnalysisResult } from "@/components/analyze/analyzeTypes";
 
 // Characterization tests locking the behavior of the pure helpers extracted from
@@ -146,5 +148,86 @@ describe("getBulletsForCategory", () => {
     const out = getBulletsForCategory("quantification", bullets);
     expect(out).toHaveLength(1);
     expect(out[0].originalBullet).toBe("a");
+  });
+});
+
+// ── One rewrite filed under two lists ───────────────────────────────────────
+//
+// A line weak in both numbers and opening used to carry two different
+// rewrites, one under each category, and only one can be applied. The scan now
+// files one rewrite under each category it fixes; the card says which other
+// list the same rewrite clears.
+describe("a rewrite filed under two lists", () => {
+  const LED = "Led collection planning from concept to launch for [X] seasonal lines.";
+  const OWNED = "Owned collection planning from concept to launch, delivering [N] styles.";
+  const line = (rewrites: Record<string, string>, listed: string[]) => ({
+    originalBullet: "Assisted in collection planning from concept through sampling and launch",
+    improvedBullet: LED,
+    categoryRewrites: rewrites,
+    issueCategories: listed,
+    primaryCategory: "achievementQuality",
+    score: 30,
+  });
+  const both = ["achievementQuality", "quantification"];
+
+  it("names the other list when the same rewrite is filed under both", () => {
+    const bullet = line({ quantification: LED, achievementQuality: LED }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual(["achievementQuality"]);
+    expect(categoriesSharingRewrite(bullet, "achievementQuality", LED)).toEqual(["quantification"]);
+  });
+
+  it("says nothing when the other list holds a different rewrite", () => {
+    const bullet = line({ quantification: LED, achievementQuality: OWNED }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual([]);
+    expect(categoriesSharingRewrite(bullet, "achievementQuality", OWNED)).toEqual([]);
+  });
+
+  it("says nothing about a list the line is not in", () => {
+    const bullet = line({ quantification: LED, achievementQuality: LED }, ["quantification"]);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual([]);
+  });
+
+  it("says nothing when the line has one rewrite under one list", () => {
+    const bullet = line({ quantification: LED }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual([]);
+  });
+
+  it("treats spacing alone as the same rewrite", () => {
+    const bullet = line({ quantification: LED, achievementQuality: `  ${LED.replace(" for ", "  for ")} ` }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual(["achievementQuality"]);
+  });
+
+  it("treats spacing on the shown rewrite as the same rewrite too", () => {
+    const bullet = line({ quantification: LED, achievementQuality: LED }, both);
+    const shown = `  ${LED.replace(" for ", "  for ")} `;
+    expect(categoriesSharingRewrite(bullet, "quantification", shown)).toEqual(["achievementQuality"]);
+  });
+
+  it("does not name the list the card is under, or an empty rewrite", () => {
+    const bullet = line({ quantification: LED, achievementQuality: LED }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", "")).toEqual([]);
+    expect(categoriesSharingRewrite(bullet, "quantification", LED)).not.toContain("quantification");
+  });
+
+  it("does not match one empty rewrite with another", () => {
+    // Nothing is shown and the other list holds only spaces: no shared fix.
+    const bullet = line({ quantification: "", achievementQuality: "   " }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", "")).toEqual([]);
+    expect(categoriesSharingRewrite(bullet, "quantification", "  ")).toEqual([]);
+  });
+
+  it("copes with a line that has no rewrites or no list of categories", () => {
+    const bare = { originalBullet: "x", score: 30 };
+    expect(categoriesSharingRewrite(bare, "quantification", LED)).toEqual([]);
+  });
+
+  it("writes the note in words a person reads", () => {
+    expect(alsoFixesNote([])).toBe("");
+    expect(alsoFixesNote(["achievementQuality"])).toBe("Also fixes Achievement.");
+    expect(alsoFixesNote(["quantification"])).toBe("Also fixes Quantification.");
+    expect(alsoFixesNote(["achievementQuality", "readability"])).toBe("Also fixes Achievement and Readability.");
+    expect(alsoFixesNote(["achievementQuality", "readability", "languageQuality"]))
+      .toBe("Also fixes Achievement, Readability and Language.");
+    expect(alsoFixesNote(["not-a-category"])).toBe("");
   });
 });

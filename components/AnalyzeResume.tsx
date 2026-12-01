@@ -11,6 +11,7 @@ import {
   bulletBelongsToCategory,
   bulletMatchesAnalysisCategory,
   getRewriteForCategory,
+  categoriesSharingRewrite,
   cleanAiArtifacts,
   inferPrimaryCategoryFromBullet,
   isLanguageQualityMicroRewrite,
@@ -70,7 +71,7 @@ import { shouldShowJobActivation } from "@/components/JobSearchActivationWidget"
 import type { AnalysisResult } from "./analyze/analyzeTypes";
 import {
   SCORE_NEEDS_EXPLANATION, scoreColor, scoreLabel, severityColor, severityBg,
-  CATEGORY_LABELS, flaggedBulletFixChip, CATEGORY_COACH, COACH_BODY_STYLE,
+  CATEGORY_LABELS, flaggedBulletFixChip, alsoFixesNote, CATEGORY_COACH, COACH_BODY_STYLE,
   CATEGORY_DESCRIPTIONS, issueCategoryOf, issueResumeSection, bulletIndexForIssue,
   bulletIndexInResumeSection, getBulletsForCategory,
   formatExperienceTenureChip,
@@ -3090,6 +3091,16 @@ export default function AnalyzeResume() {
                     const { text: categoryRewriteBase, examples: referenceFigures } =
                       cleanAiArtifacts(rawCategoryRewrite);
                     const hasReferenceFigures = referenceFigures.length > 0;
+                    // One rewrite can be filed under two lists (a line weak in
+                    // both numbers and opening). Say so, so nobody looks for a
+                    // second fix for this line. Not once the person has typed
+                    // their own text: that is no longer the scan's rewrite.
+                    const suggestionNote = [
+                      hasReferenceFigures ? "Figures below are examples. Swap in your real numbers." : "",
+                      activeCategory && rewriteEdits[safeIdx] === undefined
+                        ? alsoFixesNote(categoriesSharingRewrite(bullet, activeCategory, rawCategoryRewrite))
+                        : "",
+                    ].filter(Boolean).join(" ");
                     const isFirstFlaggedCard = i === 0;
                     const isLanguageMicroEdit = categoryRewriteBase.trim().length > 0
                       && activeCategory === "languageQuality"
@@ -3273,7 +3284,7 @@ export default function AnalyzeResume() {
                         variant="compact"
                         layout="card"
                         suggestionLabel={hasReferenceFigures ? "Suggested · example numbers" : "Suggested"}
-                        suggestionNote={hasReferenceFigures ? "Figures below are examples. Swap in your real numbers." : undefined}
+                        suggestionNote={suggestionNote || undefined}
                         highlightTerms={hasReferenceFigures ? referenceFigures : undefined}
                         value={draft}
                         onChange={v => patchBulletRewrite(safeIdx, v)}
