@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import JsonLd from "@/components/seo/JsonLd";
 import OpenJobInApp from "@/components/seo/OpenJobInApp";
-import SimilarJobsCards, { loadSimilarPool } from "@/components/seo/SimilarJobsCards";
+import SimilarJobsCards from "@/components/seo/SimilarJobsCards";
 import { AccountAction, MatchResumeAction, PublicApplyLink, ReaderText } from "@/components/seo/PublicJobActions";
 import {
   IconExternal, IconPin, JobChip, JobDescriptionBlocks, JobFact,
@@ -151,8 +151,9 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
   const inApp = `/?view=jobs&job=${encodeURIComponent(job.id)}`;
   const applyJob = { id: job.id, company: job.company, url: job.url, jd: job.description };
   const requirements = job.totalRequirements ?? 0;
-  // Never throws: an unavailable index yields an empty pool and no card.
-  const [similarPool, nearest] = await Promise.all([loadSimilarPool(), fetchSimilarJobs(job.id)]);
+  // Never throws, and asks only for this posting's few nearest roles. Never the
+  // full list of postings: see components/seo/SimilarJobsCards.tsx.
+  const nearest = await fetchSimilarJobs(job.id);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
@@ -291,10 +292,10 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             stays. It also interlinks pages that are otherwise near-orphans in
             the sitemap, which is arguably the larger win.
 
-            Renders nothing when the index is unavailable or too few postings
+            Renders nothing when the API has no answer or too few postings
             are near this one. It must never be able to fail the page.
           */}
-          <SimilarJobsCards job={job} pool={similarPool} nearest={nearest} />
+          <SimilarJobsCards job={job} nearest={nearest} />
         </aside>
       </div>
     </div>

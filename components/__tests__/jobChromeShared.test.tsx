@@ -35,10 +35,7 @@ vi.mock("@/lib/publicJobs", async (importOriginal) => ({
 }));
 // The related-jobs card has its own index and its own tests; it renders no job
 // action, so here it is only in the way.
-vi.mock("@/components/seo/SimilarJobsCards", () => ({
-  default: () => null,
-  loadSimilarPool: async () => [],
-}));
+vi.mock("@/components/seo/SimilarJobsCards", () => ({ default: () => null }));
 vi.mock("@/hooks/useReaderSignedIn", () => ({ useReaderSignedIn: () => false }));
 
 // ── The in-app pane's harness ──────────────────────────────────────────────

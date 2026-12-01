@@ -1,8 +1,8 @@
 /**
- * Embedding neighbours for "Similar roles", and the title-word fallback.
+ * Embedding neighbours for "Similar roles".
  *
  * The behaviour that matters: whatever goes wrong with the neighbour call, the
- * page keeps the list it had before, and no row ever claims a match.
+ * page shows no card rather than a broken one, and no row ever claims a match.
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -29,7 +29,7 @@ const neighbour = (n: number, title: string): SimilarJob => ({
   employmentType: "full_time",
 });
 
-const job = (n: number, title: string, company: string): PublicJob => ({
+const posting = (n: number, title: string, company: string): PublicJob => ({
   ...neighbour(n, title),
   company,
   companySlug: company.toLowerCase(),
@@ -43,9 +43,7 @@ const job = (n: number, title: string, company: string): PublicJob => ({
   industry: null,
 });
 
-const current = job(0, "Backend Engineer", "Acme");
-// What the title matcher picks when there are no neighbours.
-const pool = [job(90, "Backend Engineer", "Titleco"), job(91, "Backend Developer", "Wordco")];
+const current = posting(0, "Backend Engineer", "Acme");
 
 const similarTitles = () => {
   const heading = screen.queryByRole("heading", { name: "Similar roles" });
@@ -56,23 +54,22 @@ const similarTitles = () => {
 afterEach(cleanup);
 
 describe("SimilarJobsCards with neighbours", () => {
-  it("shows the neighbours in the order given, instead of the title matches", () => {
-    render(<SimilarJobsCards job={current} pool={pool} nearest={[neighbour(1, "Platform Developer"), neighbour(2, "API Engineer")]} />);
+  it("shows the neighbours in the order given", () => {
+    render(<SimilarJobsCards job={current} nearest={[neighbour(1, "Platform Developer"), neighbour(2, "API Engineer")]} />);
     const rows = similarTitles();
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain("Platform Developer");
     expect(rows[1]).toContain("API Engineer");
-    expect(screen.queryByText(/Titleco/)).toBeNull();
   });
 
   it("claims no match percentage", () => {
-    const { container } = render(<SimilarJobsCards job={current} pool={[]} nearest={[neighbour(1, "A"), neighbour(2, "B")]} />);
+    const { container } = render(<SimilarJobsCards job={current} nearest={[neighbour(1, "A"), neighbour(2, "B")]} />);
     expect(container.textContent).not.toMatch(/%|\bmatch\b/i);
   });
 
   it("shows at most five and never the posting itself", () => {
     const nearest = [{ ...neighbour(0, "Itself") }, ...[1, 2, 3, 4, 5, 6].map((n) => neighbour(n, `Role ${n}`))];
-    render(<SimilarJobsCards job={current} pool={[]} nearest={nearest} />);
+    render(<SimilarJobsCards job={current} nearest={nearest} />);
     const rows = similarTitles();
     expect(rows).toHaveLength(5);
     expect(rows.join()).not.toContain("Itself");
@@ -82,17 +79,16 @@ describe("SimilarJobsCards with neighbours", () => {
     ["no answer", null],
     ["an empty answer", []],
     ["a single neighbour", [neighbour(1, "Lonely Role")]],
-  ])("falls back to the title list on %s", (_name, nearest) => {
-    render(<SimilarJobsCards job={current} pool={pool} nearest={nearest} />);
-    const rows = similarTitles();
-    expect(rows).toHaveLength(2);
-    expect(rows.join()).toContain("Titleco");
+    ["only the posting itself and one other", [neighbour(0, "Itself"), neighbour(1, "Lonely Role")]],
+  ])("renders no card on %s", (_name, nearest) => {
+    const { container } = render(<SimilarJobsCards job={current} nearest={nearest} />);
+    expect(container.innerHTML).toBe("");
     expect(screen.queryByText("Lonely Role")).toBeNull();
   });
 
-  it("shows neighbours even when the public index could not be read", () => {
-    render(<SimilarJobsCards job={current} pool={[]} nearest={[neighbour(1, "A"), neighbour(2, "B")]} />);
-    expect(similarTitles()).toHaveLength(2);
+  it("has no card for more roles at the same employer", () => {
+    render(<SimilarJobsCards job={current} nearest={[neighbour(1, "A"), neighbour(2, "B")]} />);
+    expect(screen.queryByRole("heading", { name: /More roles at/ })).toBeNull();
   });
 });
 
