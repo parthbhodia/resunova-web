@@ -57,6 +57,9 @@ const H2: React.CSSProperties = { fontSize: 18, fontWeight: 700, color: "var(--t
 const SUB: React.CSSProperties = { fontSize: 13, color: "var(--muted)", margin: "8px 0 18px", lineHeight: 1.55 };
 const SKIP: React.CSSProperties = { background: "none", border: "none", color: "var(--accent)", fontSize: 13, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit", padding: 0 };
 
+/** Key prefix of the menu row that offers the role exactly as typed. */
+const TYPED_ROLE_KEY = "typed:";
+
 export default function JobsOnboardingWizard({
   onBrowse,
   onResumeUploadStart,
@@ -132,7 +135,14 @@ export default function JobsOnboardingWizard({
     return () => { cancelled = true; clearTimeout(t); };
   }, [selection, role]);
 
-  const roleItems: SelectItem[] = matchRoleSuggestions(role).map((r) => ({ key: r.label, label: r.label }));
+  const presetRoles: SelectItem[] = matchRoleSuggestions(role).map((r) => ({ key: r.label, label: r.label }));
+  // The typed role is always something to pick. With no preset match the menu
+  // used to be empty apart from a grey hint, which read as "no such role".
+  const typedRole = role.trim();
+  const roleItems: SelectItem[] =
+    typedRole && !presetRoles.some((r) => r.label.toLowerCase() === typedRole.toLowerCase())
+      ? [...presetRoles, { key: `${TYPED_ROLE_KEY}${typedRole}`, label: typedRole, sub: "Search job titles for this" }]
+      : presetRoles;
   const metroItems: SelectItem[] = matchMetros(location).map((m) => ({
     key: m.label, label: m.label, sub: m.sub, icon: m.remote ? GlobeIcon : PinIcon,
   }));
@@ -140,7 +150,11 @@ export default function JobsOnboardingWizard({
   const pickRole = (item: SelectItem) => {
     const found = ROLE_SUGGESTIONS.find((r) => r.label === item.key);
     setRole(item.label);
-    setRoleTerms(found ? found.titleTerms : null);
+    // The typed row says it searches job titles for those words, so it does:
+    // without a title term the API falls back to the role's broad family, and
+    // "fashion designer" came back as product design jobs.
+    const typed = item.key.startsWith(TYPED_ROLE_KEY) ? [item.label.toLowerCase()] : null;
+    setRoleTerms(found ? found.titleTerms : typed);
   };
   const pickMetro = (item: SelectItem) => {
     const found = US_METROS.find((m) => m.label === item.key);
@@ -178,7 +192,7 @@ export default function JobsOnboardingWizard({
                 onSelect={pickRole}
                 items={roleItems}
                 leadingIcon={SearchIcon}
-                placeholder="e.g. Frontend Engineer, Data Scientist…"
+                placeholder="Any role: Nurse, Fashion Designer, Data Analyst…"
                 autoFocus={initialStep === 1}
                 emptyHint="No preset match. We'll still search for that role."
               />

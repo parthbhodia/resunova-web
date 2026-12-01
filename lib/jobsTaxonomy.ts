@@ -39,7 +39,51 @@ export const ROLE_SUGGESTIONS: RoleSuggestion[] = [
   { label: "Recruiter / Talent", titleTerms: ["recruiter", "talent acquisition", "sourcer"] },
   { label: "Financial Analyst", titleTerms: ["financial analyst", "fp&a", "finance analyst"] },
   { label: "Project / Program Manager", titleTerms: ["project manager", "program manager", "delivery manager"] },
+  // Outside tech. The list was twenty tech-leaning roles, so someone in
+  // fashion, nursing or teaching typed their role and got an empty menu.
+  { label: "Fashion / Apparel Designer", titleTerms: ["fashion designer", "apparel designer", "technical designer", "assistant designer", "associate designer", "textile", "apparel design"] },
+  { label: "Merchandiser / Buyer", titleTerms: ["merchandiser", "merchandising", "merchandise planner", "assistant buyer", "buyer"] },
+  { label: "Graphic Designer", titleTerms: ["graphic designer", "visual designer", "brand designer"] },
+  { label: "Registered Nurse", titleTerms: ["registered nurse", "rn ", "nurse"] },
+  { label: "Medical Assistant", titleTerms: ["medical assistant", "clinical assistant", "patient care"] },
+  { label: "Accountant", titleTerms: ["accountant", "accounting", "bookkeeper", "auditor"] },
+  { label: "Teacher / Educator", titleTerms: ["teacher", "instructor", "educator", "tutor"] },
+  { label: "Paralegal / Attorney", titleTerms: ["paralegal", "attorney", "counsel", "legal assistant"] },
+  { label: "Operations Manager", titleTerms: ["operations manager", "operations associate", "operations coordinator"] },
+  { label: "Retail / Store Associate", titleTerms: ["store associate", "sales associate", "retail associate", "store manager"] },
+  { label: "Administrative / Executive Assistant", titleTerms: ["administrative assistant", "executive assistant", "office manager"] },
+  { label: "Human Resources", titleTerms: ["human resources", "hr generalist", "hr coordinator", "people operations"] },
+  { label: "Mechanical / Electrical Engineer", titleTerms: ["mechanical engineer", "electrical engineer", "manufacturing engineer"] },
+  { label: "Content / Social Media", titleTerms: ["content", "social media", "copywriter", "communications"] },
 ];
+
+/**
+ * Roles to suggest from a person's own résumé: the title under their name,
+ * then the job titles they have held, most recent first.
+ *
+ * The card shown after a scan offered twelve fixed software roles to everyone,
+ * so a fashion designer was asked whether she was a Backend Engineer. What she
+ * calls herself is on the page she just uploaded.
+ */
+export function rolesFromResume(
+  resume: { headline?: string | null; experience?: ReadonlyArray<{ role?: string | null }> | null } | null | undefined,
+  limit = 4,
+): string[] {
+  if (!resume) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [resume.headline, ...(resume.experience ?? []).map((e) => e?.role)]) {
+    const title = (raw ?? "").replace(/\s+/g, " ").trim();
+    // A title, not a sentence: summaries sometimes land in the headline field.
+    if (!title || title.length > 48 || title.split(" ").length > 6) continue;
+    const key = title.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(title);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 
 export type MetroSuggestion = {
   label: string;
