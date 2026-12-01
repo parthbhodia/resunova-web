@@ -61,8 +61,15 @@ export class PublicJobsUnavailableError extends Error {
   }
 }
 
-/** A posting page is rebuilt at most this often. */
-export const JOB_REVALIDATE_SECONDS = 3600;
+/**
+ * A posting page is rebuilt at most this often: once a day.
+ *
+ * Crawlers walk the ~20,000 job URLs in the sitemap around the clock, and each
+ * rebuild is a Vercel function call plus API requests. A posting rarely
+ * changes within a day. The cost: a posting that closes can stay up for up to
+ * a day before its page turns into a 404.
+ */
+export const JOB_REVALIDATE_SECONDS = 86400;
 /** The listing and the sitemap move faster than any one posting. */
 export const INDEX_REVALIDATE_SECONDS = 900;
 /** Give up on a hung API well inside the platform's function limit. */

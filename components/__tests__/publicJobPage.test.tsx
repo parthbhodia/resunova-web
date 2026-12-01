@@ -384,7 +384,8 @@ describe("public job page route config", () => {
     expect(generateStaticParams()).toEqual([]);
   });
 
-  it("caches a rendered posting for exactly the window the data layer declares", () => {
+  it("rebuilds a posting at most once a day, the window the data layer declares", () => {
+    expect(JOB_REVALIDATE_SECONDS).toBe(86400);
     const literal = /export const revalidate = (\d+);/.exec(src);
     expect(literal).not.toBeNull();
     expect(Number(literal![1])).toBe(JOB_REVALIDATE_SECONDS);

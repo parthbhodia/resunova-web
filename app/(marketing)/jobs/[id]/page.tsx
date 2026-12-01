@@ -18,14 +18,14 @@ import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { schemaCountry, schemaEmploymentType } from "@/lib/jobSchema";
 import { fetchPublicJob, fetchSimilarJobs, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
-// Rendered when first asked for, then cached for an hour. Nothing is generated
+// Rendered when first asked for, then cached for a day. Nothing is generated
 // at build time, so a deploy never depends on the API being up and never
 // replaces the set of pages that exist: any posting the API holds as open has a
 // page, whether or not it existed at the last deploy. These must stay literals
-// (Next reads them statically); `lib/__tests__/jobPageOnDemand.test.ts` pins
-// the 3600 to JOB_REVALIDATE_SECONDS.
+// (Next reads them statically); `components/__tests__/publicJobPage.test.tsx`
+// pins the 86400 to JOB_REVALIDATE_SECONDS.
 export const dynamicParams = true;
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export function generateStaticParams() {
   return [];
