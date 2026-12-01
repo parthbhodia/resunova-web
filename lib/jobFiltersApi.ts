@@ -24,6 +24,7 @@ export type FilterSnapshot = {
   sortBy: string;
   clearance?: string;     // "any" | "required" | "exclude"
   citizenship?: string;   // "any" | "required" | "exclude"
+  hideLongOpen?: boolean; // hide jobs open more than 90 days
 };
 
 export type SavedFilter = {

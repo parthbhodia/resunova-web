@@ -35,6 +35,8 @@ import {
 } from "@/components/jobs/JobPresentation";
 import JobApplyLink from "@/components/jobs/JobApplyLink";
 import { SEN_LABEL, WM_LABEL, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
+import { GhostDetail } from "@/components/jobs/GhostJobSignals";
+import { ghostFacts } from "@/lib/ghostJob";
 
 type LoadState =
   | { status: "loading" }
@@ -466,6 +468,11 @@ function JobBody({
               {job.seniority && SEN_LABEL[job.seniority] && (
                 <JobFact label="Level">
                   <JobChip>{SEN_LABEL[job.seniority]}</JobChip>
+                </JobFact>
+              )}
+              {(job.ghost?.level || ghostFacts(job.ghost).length > 0) && (
+                <JobFact label="Job activity">
+                  <GhostDetail ghost={job.ghost} />
                 </JobFact>
               )}
               {(job.h1bSponsor || job.visaSponsorship === "yes") && (
