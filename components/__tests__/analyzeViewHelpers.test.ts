@@ -197,10 +197,23 @@ describe("a rewrite filed under two lists", () => {
     expect(categoriesSharingRewrite(bullet, "quantification", LED)).toEqual(["achievementQuality"]);
   });
 
+  it("treats spacing on the shown rewrite as the same rewrite too", () => {
+    const bullet = line({ quantification: LED, achievementQuality: LED }, both);
+    const shown = `  ${LED.replace(" for ", "  for ")} `;
+    expect(categoriesSharingRewrite(bullet, "quantification", shown)).toEqual(["achievementQuality"]);
+  });
+
   it("does not name the list the card is under, or an empty rewrite", () => {
     const bullet = line({ quantification: LED, achievementQuality: LED }, both);
     expect(categoriesSharingRewrite(bullet, "quantification", "")).toEqual([]);
     expect(categoriesSharingRewrite(bullet, "quantification", LED)).not.toContain("quantification");
+  });
+
+  it("does not match one empty rewrite with another", () => {
+    // Nothing is shown and the other list holds only spaces: no shared fix.
+    const bullet = line({ quantification: "", achievementQuality: "   " }, both);
+    expect(categoriesSharingRewrite(bullet, "quantification", "")).toEqual([]);
+    expect(categoriesSharingRewrite(bullet, "quantification", "  ")).toEqual([]);
   });
 
   it("copes with a line that has no rewrites or no list of categories", () => {
