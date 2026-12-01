@@ -169,6 +169,7 @@ function posting(postingId, n) {
  * - /api/seo/jobs-page: 50 short rows.
  * - /api/jobs/{id}: one posting with its description.
  * - /api/seo/jobs/{id}/similar: up to five short rows.
+ * - /api/seo/jobs/{id}/more-at-company: up to five short rows.
  */
 export function apiAnswer(pathname, searchParams) {
   if (pathname === "/api/seo/jobs") {
@@ -187,8 +188,8 @@ export function apiAnswer(pathname, searchParams) {
     });
     return { jobs, hasMore: true, generatedAt: POSTED };
   }
-  const similar = /^\/api\/seo\/jobs\/([^/]+)\/similar$/.exec(pathname);
-  if (similar) {
+  const sideCard = /^\/api\/seo\/jobs\/([^/]+)\/(similar|more-at-company)$/.exec(pathname);
+  if (sideCard) {
     return {
       jobs: [1, 2, 3, 4, 5].map((n) => {
         const { id: rowId, title, company, companySlug, companyDomain, location, workModel, employmentType } =

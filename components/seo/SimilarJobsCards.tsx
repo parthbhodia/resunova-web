@@ -1,14 +1,15 @@
 /**
- * "Similar roles" on a public job page: the API's nearest postings at other
- * employers, from `fetchSimilarJobs` (a few small rows, at most MAX_SIMILAR).
+ * "Similar roles" and "More roles at X" on a public job page: the API's nearest
+ * postings at other employers (`fetchSimilarJobs`) and the employer's other open
+ * roles (`fetchMoreAtCompany`), each a few small rows, at most MAX_SIMILAR.
  *
  * ⚠️ THIS CARD MUST NEVER READ THE FULL LIST OF POSTINGS. It used to rank the
  * whole public index by title words and pick "More roles at X" from it. That
  * index is about 5 MB, over Next's 2 MB data-cache limit, so it was downloaded
  * again on every page render, and crawlers render job pages about twice a
  * second: most of a $41 week of Railway egress came from this one card. The
- * page test fails if the job page reads the index again. A "More roles at X"
- * card needs a small per-company endpoint on the API first.
+ * page test fails if the job page reads the index again, and CI's request
+ * budget (scripts/request-budget.mjs) fails a render that reads too much.
  *
  * Nothing here claims a match. The reader is signed out with no résumé on
  * file, so each row states facts about the POSTING and never how well it fits
@@ -58,23 +59,40 @@ function JobRow({ job }: { job: SimilarJob }) {
   );
 }
 
-export default function SimilarJobsCards({ job, nearest }: {
-  job: PublicJob;
-  /** From `fetchSimilarJobs`, closest first; null or absent when there is no answer. */
-  nearest?: readonly SimilarJob[] | null;
-}) {
-  const similar = (nearest ?? []).filter((row) => row.id !== job.id).slice(0, MAX_SIMILAR);
-  // A heading over one link reads as a section that failed to load.
-  if (similar.length < MIN_SIMILAR) return null;
-
+function RowsCard({ title, rows }: { title: string; rows: readonly SimilarJob[] }) {
   return (
     <Card>
       <CardContent style={CARD}>
-        <h2 style={HEAD}>Similar roles</h2>
+        <h2 style={HEAD}>{title}</h2>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          {similar.map((row) => <JobRow key={row.id} job={row} />)}
+          {rows.map((row) => <JobRow key={row.id} job={row} />)}
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+/** At most MAX_SIMILAR rows, never the posting itself, and none below MIN_SIMILAR. */
+function cardRows(job: PublicJob, rows: readonly SimilarJob[] | null | undefined): SimilarJob[] {
+  const kept = (rows ?? []).filter((row) => row.id !== job.id).slice(0, MAX_SIMILAR);
+  // A heading over one link reads as a section that failed to load.
+  return kept.length >= MIN_SIMILAR ? kept : [];
+}
+
+export default function SimilarJobsCards({ job, nearest, atCompany }: {
+  job: PublicJob;
+  /** From `fetchSimilarJobs`, closest first; null or absent when there is no answer. */
+  nearest?: readonly SimilarJob[] | null;
+  /** From `fetchMoreAtCompany`, newest first; null or absent when there is no answer. */
+  atCompany?: readonly SimilarJob[] | null;
+}) {
+  const similar = cardRows(job, nearest);
+  const company = cardRows(job, atCompany);
+  if (!similar.length && !company.length) return null;
+  return (
+    <>
+      {similar.length > 0 && <RowsCard title="Similar roles" rows={similar} />}
+      {company.length > 0 && <RowsCard title={`More roles at ${job.company}`} rows={company} />}
+    </>
   );
 }

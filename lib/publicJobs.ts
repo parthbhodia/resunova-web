@@ -298,15 +298,13 @@ export type SimilarJob = Pick<
 export const SIMILAR_TIMEOUT_MS = 2500;
 
 /**
- * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
- * by their stored embeddings, closest first.
+ * A side card's rows: a short list of postings in the lean shape both
+ * `/similar` and `/more-at-company` answer with.
  *
  * Unlike the rest of this module it NEVER THROWS: a side card must not fail the
  * page, so null here means "show no card", whatever went wrong.
  */
-export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
-  if (!isPostingId(id)) return null;
-  const path = `/api/seo/jobs/${encodeURIComponent(id)}/similar`;
+async function fetchSideCardRows(path: string): Promise<SimilarJob[] | null> {
   try {
     const res = await getFromApi(path, JOB_REVALIDATE_SECONDS, SIMILAR_TIMEOUT_MS);
     if (!res.ok) return null;
@@ -330,6 +328,25 @@ export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null>
   } catch {
     return null;
   }
+}
+
+/**
+ * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
+ * by their stored embeddings, closest first. Never throws.
+ */
+export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/similar`);
+}
+
+/**
+ * `GET /api/seo/jobs/{id}/more-at-company`: up to five other open roles at this
+ * posting's employer, newest first, a few hundred bytes each. Never throws; an
+ * API that has not deployed the route answers 404, which means no card.
+ */
+export async function fetchMoreAtCompany(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/more-at-company`);
 }
 
 /** How many postings one /jobs/ page asks for. */

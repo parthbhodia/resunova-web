@@ -72,6 +72,7 @@ describe("the fake API answers at production size", () => {
   it("serves the small endpoints small", () => {
     expect(size("/api/seo/jobs-page", "per_page=50")).toBeLessThan(32 * KB);
     expect(size("/api/seo/jobs/3f2b1c9e-8a47-4d1e-9c55-000000000001/similar")).toBeLessThan(4 * KB);
+    expect(size("/api/seo/jobs/3f2b1c9e-8a47-4d1e-9c55-000000000001/more-at-company")).toBeLessThan(4 * KB);
     expect(size("/api/jobs/3f2b1c9e-8a47-4d1e-9c55-000000000001")).toBeLessThan(16 * KB);
   });
 
