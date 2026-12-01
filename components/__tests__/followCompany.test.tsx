@@ -19,6 +19,14 @@ vi.mock("@/lib/companyReferrers", async (orig) => ({
   listOpenReferralCompanies: mocks.listCompanies,
   listOpenReferrersForCompany: mocks.listPeople,
 }));
+// The directory first asks the API for company logos. Without this mock that is
+// a real request: it fails at once where no API is configured, but where one is
+// (Vercel's build sets the address) it can outlast the test's wait, and the
+// company list never appears.
+vi.mock("@/lib/jobsApi", async (orig) => ({
+  ...(await orig<typeof import("@/lib/jobsApi")>()),
+  fetchFeaturedCompanies: async () => [],
+}));
 vi.mock("@/lib/deskAlerts", async (orig) => ({
   ...(await orig<typeof import("@/lib/deskAlerts")>()),
   followCompany: mocks.followCompany,
