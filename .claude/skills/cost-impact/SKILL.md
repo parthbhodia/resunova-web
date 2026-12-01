@@ -17,6 +17,18 @@ often is this called, and how big is the answer?"
 
 That question is now part of writing the code, not something found on the bill.
 
+## Start from the map, not a search
+
+`docs/API_ENDPOINTS.md` in resunova-api lists every route, its access gate, the
+web files that call it, and, for the hot paths, how often each is called, how
+big the answer is and how it is cached. Look the endpoint up there first. Update
+it in the same PR that adds, removes or re-points a caller: a new hot path gets
+a row in the hand-written section, and the generated table is refreshed with
+
+    PYTHONPATH=.:linkedin_agent python scripts/api_endpoint_map.py --web ../resunova-web
+
+A test in resunova-api fails when a route is missing from that table.
+
 ## The checklist (do all of it, in order)
 
 ### 1. Who calls it, and how often?
@@ -121,5 +133,6 @@ before anything else.
 ## Where to write it down
 
 - The estimate goes in the PR body (step 2's one line, plus the query time).
+- The endpoint's row in resunova-api `docs/API_ENDPOINTS.md` (hot paths: caller, size, cache).
 - A new rule goes in the CLAUDE.md "Validators + invariants" list, and the change
   in its "Recent changes" log.
