@@ -3,34 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light">
-<title>Your sign-in link</title>
+<meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<title>Your Resunova sign-in link</title>
+<style>
+  @media (max-width: 620px) {
+    .wrap { padding: 16px 8px !important; }
+    .card { width: 100% !important; border-radius: 12px !important; }
+    .px { padding-left: 20px !important; padding-right: 20px !important; }
+  }
+</style>
 </head>
-<body style="margin:0;padding:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#111827;">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;">Your one-tap sign-in link for Resunova.</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;">
-  <tr><td align="center" style="padding:40px 16px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
-      <tr><td align="center" style="padding-bottom:24px;">
-        <a href="https://www.resunova.io" style="text-decoration:none;color:#111827;">
-          <img src="https://www.resunova.io/icon-192.png" width="44" height="44" alt="Resunova" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px;">
-          <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:22px;font-weight:700;letter-spacing:-0.3px;">Resunova</span>
-        </a>
+<body style="margin:0;padding:0;width:100%;background-color:#f3efe9;">
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:#f3efe9;">One tap to sign in to Resunova. The link works once.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3efe9" style="background-color:#f3efe9;">
+  <tr><td class="wrap" align="center" style="padding:32px 12px;">
+    <table role="presentation" class="card" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background-color:#ffffff;border:1px solid #e6ddd2;border-radius:16px;overflow:hidden;">
+      <tr><td bgcolor="#1b1815" style="background-color:#1b1815;padding:20px 32px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:700;color:#ffffff;">
+        <a href="https://www.resunova.io/" style="color:#ffffff;text-decoration:none;">Resunova</a>
       </td></tr>
-      <tr><td style="background:#ffffff;border-radius:16px;padding:36px 32px;border:1px solid #e5e7eb;">
-        <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;font-weight:700;color:#111827;">Your sign-in link</h1>
-        <p style="margin:0 0 28px;font-size:16px;line-height:1.6;color:#4b5563;">Tap the button below to sign in to Resunova. No password needed. This link works once and expires in 1 hour.</p>
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-          <tr><td align="center" style="border-radius:999px;background:#1a73e8;">
-            <a href="{{ .ConfirmationURL }}" style="display:block;padding:14px 24px;font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">Sign in to Resunova</a>
+      <tr><td height="3" bgcolor="#b2621f" style="height:3px;line-height:3px;font-size:3px;background-color:#b2621f;">&nbsp;</td></tr>
+      <tr><td class="px" style="padding:32px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#374151;">
+        <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;font-weight:700;color:#1b1815;">Your sign-in link</h1>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#374151;">Press the button to sign in to Resunova. No password needed. This link works once and expires in 1 hour.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px;">
+          <tr><td bgcolor="#a85a1f" style="border-radius:8px;background-color:#a85a1f;">
+            <a href="{{ .ConfirmationURL }}" style="display:inline-block;padding:14px 26px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Sign in to Resunova</a>
           </td></tr>
         </table>
-        <p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">Button not working? Paste this link into your browser:<br>
-          <a href="{{ .ConfirmationURL }}" style="color:#1a73e8;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
       </td></tr>
-      <tr><td align="center" style="padding:24px 8px 0;font-size:12px;line-height:1.6;color:#9ca3af;">
-        Didn't ask to sign in? You can safely ignore this email. Your account is unchanged.<br>
-        Resunova &middot; <a href="https://www.resunova.io" style="color:#9ca3af;">resunova.io</a> &middot; <a href="mailto:contact@resunova.io" style="color:#9ca3af;">contact@resunova.io</a>
+      <tr><td class="px" style="padding:24px 32px 8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <p style="margin:4px 0 0;font-size:13px;line-height:1.6;color:#6b7280;">Button not working? Paste this link into your browser:<br>
+          <a href="{{ .ConfirmationURL }}" style="color:#a85a1f;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+      <tr><td class="px" style="padding:18px 32px 26px;border-top:1px solid #e6ddd2;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#374151;">Questions, or something not working? Write to <a href="mailto:contact@resunova.io" style="color:#374151;">contact@resunova.io</a> and a person will answer.</p>
+        <p style="margin:0;font-size:12px;line-height:1.6;color:#6b7280;">Didn't ask to sign in? You can ignore this email; nothing happens without the button.</p>
       </td></tr>
     </table>
   </td></tr>
