@@ -61,27 +61,19 @@ export class PublicJobsUnavailableError extends Error {
   }
 }
 
-/** A posting page is rebuilt at most this often. */
-export const JOB_REVALIDATE_SECONDS = 3600;
+/**
+ * A posting page is rebuilt at most this often: once a day.
+ *
+ * Crawlers walk the ~20,000 job URLs in the sitemap around the clock, and each
+ * rebuild is a Vercel function call plus API requests. A posting rarely
+ * changes within a day. The cost: a posting that closes can stay up for up to
+ * a day before its page turns into a 404.
+ */
+export const JOB_REVALIDATE_SECONDS = 86400;
 /** The listing and the sitemap move faster than any one posting. */
 export const INDEX_REVALIDATE_SECONDS = 900;
 /** Give up on a hung API well inside the platform's function limit. */
 export const FETCH_TIMEOUT_MS = 8000;
-
-/**
- * The widest window and cap `GET /api/seo/jobs` will serve: its own
- * `_int_param` clamps `max_age_days` to 90 and `max_postings` to 5000
- * (resunova-api `resume_gui/routes/seo.py`), deliberately, so the sitemap and
- * listing stay "a useful, fresh subset rather than hundreds of thousands of
- * thin or expired documents." This used to ask for 30/1000 — the same window
- * a retired build-time snapshot generator used — which left the sitemap
- * surfacing a small fraction of what the API would actually serve once job
- * pages started rendering on demand for any id (see `fetchPublicJob`). Asking
- * for the API's real ceiling is the most this endpoint will ever discover;
- * raising discovery further means raising the API's own cap, a deliberate
- * product choice made there, not here.
- */
-const INDEX_QUERY = "max_age_days=90&max_postings=5000";
 
 export function jobHref(id: string): string {
   return `/jobs/${encodeURIComponent(id)}`;
@@ -196,53 +188,6 @@ export function isIndexablePosting(job: PublicJob): boolean {
   );
 }
 
-function fromIndexRow(raw: unknown): PublicJob | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  const id = str(r.id);
-  if (!isPostingId(id)) return null;
-  return {
-    id,
-    title: str(r.title),
-    company: str(r.company),
-    companySlug: str(r.companySlug),
-    companyDomain: str(r.companyDomain),
-    url: str(r.url),
-    location: str(r.location),
-    postedAt: strOrNull(r.postedAt),
-    description: str(r.description),
-    salaryMin: numOrNull(r.salaryMin),
-    salaryMax: numOrNull(r.salaryMax),
-    salaryCurrency: strOrNull(r.salaryCurrency),
-    salaryPeriod: strOrNull(r.salaryPeriod),
-    workModel: strOrNull(r.workModel),
-    employmentType: strOrNull(r.employmentType),
-    industry: strOrNull(r.industry),
-    country: null,
-  };
-}
-
-export type PublicJobIndex = { jobs: PublicJob[]; generatedAt: string | null };
-
-/**
- * The freshest public postings, for the `/jobs/` listing and the sitemap.
- * Throws when the API cannot be reached: an empty list caused by an outage
- * must not be cached as if the board were empty.
- */
-export const fetchPublicJobIndex = cache(async (): Promise<PublicJobIndex> => {
-  const path = `/api/seo/jobs?${INDEX_QUERY}`;
-  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
-  if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
-
-  const body = await readJson(res, path);
-  const rows = body && typeof body === "object" ? (body as Record<string, unknown>).jobs : undefined;
-  if (!Array.isArray(rows)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
-
-  const jobs = rows.map(fromIndexRow).filter((j): j is PublicJob => j !== null && isIndexablePosting(j));
-  const generatedAt = strOrNull((body as Record<string, unknown>).generatedAt);
-  return { jobs, generatedAt };
-});
-
 export type SitemapJobs = { jobs: { id: string; postedAt: string | null }[]; generatedAt: string | null };
 
 /**
@@ -252,14 +197,15 @@ export type SitemapJobs = { jobs: { id: string; postedAt: string | null }[]; gen
 export const SITEMAP_TIMEOUT_MS = 30_000;
 
 /**
- * Postings for the sitemap. Separate from the index above because that one
- * carries full descriptions, which keeps it to about 1,000 postings.
+ * Postings for the sitemap: ids and dates only, up to 20,000.
+ *
+ * There is no fallback. The full list with descriptions (`GET /api/seo/jobs`,
+ * about 5 MB) was retired after reading it once per render cost a week of
+ * Railway egress; a 404 here is an outage like any other and throws.
  */
 export async function fetchSitemapJobs(): Promise<SitemapJobs> {
   const path = "/api/seo/job-urls?max_age_days=90&max_urls=20000";
   const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS, SITEMAP_TIMEOUT_MS);
-  // An API that has not deployed this route yet. Any other failure throws.
-  if (res.status === 404) return fetchPublicJobIndex();
   if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
 
   const body = await readJson(res, path);
@@ -285,16 +231,13 @@ export type SimilarJob = Pick<
 export const SIMILAR_TIMEOUT_MS = 2500;
 
 /**
- * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
- * by their stored embeddings, closest first.
+ * A side card's rows: a short list of postings in the lean shape both
+ * `/similar` and `/more-at-company` answer with.
  *
- * Unlike the rest of this module it NEVER THROWS. The card has its own fallback
- * (title words, lib/similarJobs.ts), so null here means "use that", whatever
- * went wrong.
+ * Unlike the rest of this module it NEVER THROWS: a side card must not fail the
+ * page, so null here means "show no card", whatever went wrong.
  */
-export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
-  if (!isPostingId(id)) return null;
-  const path = `/api/seo/jobs/${encodeURIComponent(id)}/similar`;
+async function fetchSideCardRows(path: string): Promise<SimilarJob[] | null> {
   try {
     const res = await getFromApi(path, JOB_REVALIDATE_SECONDS, SIMILAR_TIMEOUT_MS);
     if (!res.ok) return null;
@@ -320,6 +263,25 @@ export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null>
   }
 }
 
+/**
+ * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
+ * by their stored embeddings, closest first. Never throws.
+ */
+export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/similar`);
+}
+
+/**
+ * `GET /api/seo/jobs/{id}/more-at-company`: up to five other open roles at this
+ * posting's employer, newest first, a few hundred bytes each. Never throws; an
+ * API that has not deployed the route answers 404, which means no card.
+ */
+export async function fetchMoreAtCompany(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/more-at-company`);
+}
+
 /** How many postings one /jobs/ page asks for. */
 export const JOBS_PER_PAGE = 50;
 
@@ -335,16 +297,7 @@ export type JobListPage = { jobs: ListedJob[]; hasMore: boolean; generatedAt: st
 export async function fetchJobListPage(page: number): Promise<JobListPage> {
   const path = `/api/seo/jobs-page?max_age_days=90&per_page=${JOBS_PER_PAGE}&page=${page}`;
   const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
-  // An API that has not deployed this route yet. Any other failure throws.
-  if (res.status === 404) {
-    const index = await fetchPublicJobIndex();
-    const start = (page - 1) * JOBS_PER_PAGE;
-    return {
-      jobs: index.jobs.slice(start, start + JOBS_PER_PAGE),
-      hasMore: index.jobs.length > start + JOBS_PER_PAGE,
-      generatedAt: index.generatedAt,
-    };
-  }
+  // No fallback to the retired full list: a 404 throws like any other failure.
   if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
 
   const body = await readJson(res, path);

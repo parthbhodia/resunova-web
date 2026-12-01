@@ -11,7 +11,7 @@ import { stashAnalyzeJd } from "@/lib/anonScan";
 
 /**
  * The interactive parts of the public job page (`/jobs/<id>`). The page itself
- * is a server component cached for an hour, so it cannot know who is looking;
+ * is a server component cached for a day, so it cannot know who is looking;
  * these read the session in the browser.
  *
  * ⚠️ THE WORDS HAVE TO LIVE IN HERE, AND THAT IS THE WHOLE POINT OF THIS FILE.

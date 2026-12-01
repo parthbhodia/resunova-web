@@ -12,11 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JOB_REVALIDATE_SECONDS, PublicJobsUnavailableError, type PublicJob } from "@/lib/publicJobs";
 
 const fetchPublicJob = vi.fn();
-const fetchPublicJobIndex = vi.fn();
 vi.mock("@/lib/publicJobs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/publicJobs")>()),
   fetchPublicJob: (id: string) => fetchPublicJob(id),
-  fetchPublicJobIndex: () => fetchPublicJobIndex(),
 }));
 
 /**
@@ -63,7 +61,7 @@ const ldBlocks = (c: HTMLElement) =>
 afterEach(() => {
   cleanup();
   fetchPublicJob.mockReset();
-  fetchPublicJobIndex.mockReset();
+  vi.unstubAllGlobals();
   reader.signedIn = null;
 });
 
@@ -80,6 +78,19 @@ describe("public job page: an open posting", () => {
     expect(ld.title).toBe("Backend Engineer");
     expect(ld.url).toBe(`https://www.resunova.io/jobs/${ID}/`);
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
+  });
+
+  // The full list (`GET /api/seo/jobs`) was about 5 MB. Over Next's 2 MB cache
+  // limit, so it was downloaded again on every render, and crawlers render job
+  // pages about twice a second: that was most of a $41 week of Railway egress.
+  // The endpoint is retired; this pins what a render may still ask for.
+  it("asks the API only for its side cards, never the retired full list", async () => {
+    const fetchSpy = vi.fn(async () => new Response("Not Found", { status: 404 }));
+    vi.stubGlobal("fetch", fetchSpy);
+    fetchPublicJob.mockResolvedValue(job());
+    render(await PublicJobPage(params()));
+    const paths = fetchSpy.mock.calls.map((call) => new URL(String((call as unknown[])[0])).pathname);
+    expect(paths.sort()).toEqual([`/api/seo/jobs/${ID}/more-at-company`, `/api/seo/jobs/${ID}/similar`]);
   });
 
   it("carries a Home › Jobs › posting breadcrumb trail", async () => {
@@ -375,7 +386,8 @@ describe("public job page route config", () => {
     expect(generateStaticParams()).toEqual([]);
   });
 
-  it("caches a rendered posting for exactly the window the data layer declares", () => {
+  it("rebuilds a posting at most once a day, the window the data layer declares", () => {
+    expect(JOB_REVALIDATE_SECONDS).toBe(86400);
     const literal = /export const revalidate = (\d+);/.exec(src);
     expect(literal).not.toBeNull();
     expect(Number(literal![1])).toBe(JOB_REVALIDATE_SECONDS);
@@ -396,6 +408,6 @@ describe("jobs listing route config", () => {
     expect(src).toMatch(/export const dynamic = "force-dynamic"/);
     expect(src).not.toMatch(/force-static|jobsSeoData|PUBLIC_JOBS/);
     expect(src).toMatch(/fetchJobListPage/);
-    expect(src).not.toMatch(/fetchPublicJobIndex/);
+    expect(src).not.toMatch(/fetchPublicJobIndex|\/api\/seo\/jobs["?`]/);
   });
 });
