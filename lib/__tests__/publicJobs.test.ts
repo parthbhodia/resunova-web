@@ -14,7 +14,6 @@ import {
   PublicJobsUnavailableError,
   fetchJobListPage,
   fetchPublicJob,
-  fetchPublicJobIndex,
   fetchSitemapJobs,
   isIndexablePosting,
   jobHref,
@@ -254,81 +253,6 @@ describe("isIndexablePosting", () => {
   });
 });
 
-describe("fetchPublicJobIndex", () => {
-  const row = (id: string, over: Record<string, unknown> = {}) => ({
-    id,
-    title: "Engineer",
-    company: "Acme",
-    companySlug: "acme",
-    companyDomain: "acme.com",
-    url: "https://acme.com/j",
-    location: "Austin, TX",
-    postedAt: "2026-11-21T00:00:00+00:00",
-    description: "Do the work.",
-    salaryMin: null,
-    salaryMax: null,
-    salaryCurrency: null,
-    salaryPeriod: null,
-    workModel: null,
-    employmentType: null,
-    industry: null,
-    ...over,
-  });
-
-  it("returns the postings and when the API generated them", async () => {
-    fetchMock.mockReturnValue(
-      respond(200, { jobs: [row("aaa"), row("bbb")], generatedAt: "2026-11-24T10:00:00+00:00" }),
-    );
-    const index = await fetchPublicJobIndex();
-    expect(index.jobs.map((j) => j.id)).toEqual(["aaa", "bbb"]);
-    expect(index.generatedAt).toBe("2026-11-24T10:00:00+00:00");
-  });
-
-  it("asks for the API's own max window and cap, with a revalidate window", async () => {
-    fetchMock.mockReturnValue(respond(200, { jobs: [] }));
-    await fetchPublicJobIndex();
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(`${BASE}/api/seo/jobs?max_age_days=90&max_postings=5000`);
-    expect(init.next).toEqual({ revalidate: INDEX_REVALIDATE_SECONDS });
-  });
-
-  it("drops rows that are not a usable id or not worth indexing", async () => {
-    fetchMock.mockReturnValue(
-      respond(200, {
-        jobs: [
-          row("good"),
-          row("../bad"),
-          row("thin", { description: "" }),
-          row("many", { location: "9 locations" }),
-          null,
-          "string",
-        ],
-      }),
-    );
-    expect((await fetchPublicJobIndex()).jobs.map((j) => j.id)).toEqual(["good"]);
-  });
-
-  it("an empty list from a healthy API is an empty list, not an error", async () => {
-    fetchMock.mockReturnValue(respond(200, { jobs: [] }));
-    expect(await fetchPublicJobIndex()).toEqual({ jobs: [], generatedAt: null });
-  });
-
-  it("throws on a failed API instead of returning an empty list", async () => {
-    fetchMock.mockReturnValue(respond(502, { jobs: [], error: "fetch_failed" }));
-    await expect(fetchPublicJobIndex()).rejects.toBeInstanceOf(PublicJobsUnavailableError);
-  });
-
-  it("throws when the response has no jobs array", async () => {
-    fetchMock.mockReturnValue(respond(200, { error: "unavailable" }));
-    await expect(fetchPublicJobIndex()).rejects.toThrow(/no jobs array/);
-  });
-
-  it("throws when the network fails", async () => {
-    fetchMock.mockRejectedValue(new Error("ECONNRESET"));
-    await expect(fetchPublicJobIndex()).rejects.toThrow(/ECONNRESET/);
-  });
-});
-
 describe("jobHref", () => {
   it("builds the public path and encodes the id", () => {
     expect(jobHref(ID)).toBe(`/jobs/${ID}`);
@@ -348,10 +272,10 @@ describe("fetchSitemapJobs", () => {
     expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/api/seo/job-urls?max_age_days=90&max_urls=20000`);
   });
 
-  it("uses the older list while the API does not have the new route", async () => {
-    fetchMock.mockReturnValueOnce(respond(404, "Not Found")).mockReturnValueOnce(respond(200, { jobs: [] }));
-    expect((await fetchSitemapJobs()).jobs).toEqual([]);
-    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/seo/jobs?");
+  it("throws on a 404 and never falls back to the retired full list", async () => {
+    fetchMock.mockReturnValue(respond(404, "Not Found"));
+    await expect(fetchSitemapJobs()).rejects.toThrow(/HTTP 404/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("throws on any other failure, so jobs are not silently dropped", async () => {
@@ -369,15 +293,10 @@ describe("fetchJobListPage", () => {
     expect(await fetchJobListPage(1)).toEqual({ jobs: [row], hasMore: true, generatedAt: null });
   });
 
-  it("slices the older list while the API does not have the new route", async () => {
-    const older = Array.from({ length: 60 }, (_, i) => ({ ...detail(), description: "Build payment systems.", id: `0000000${i}-8a47-4d1e-9c55-0a1b2c3d4e5f` }));
-    fetchMock.mockImplementation((url: unknown) =>
-      String(url).includes("/api/seo/jobs-page") ? respond(404, "Not Found") : respond(200, { jobs: older }),
-    );
-    const first = await fetchJobListPage(1);
-    const second = await fetchJobListPage(2);
-    expect([first.jobs.length, first.hasMore]).toEqual([50, true]);
-    expect([second.jobs.length, second.hasMore]).toEqual([10, false]);
+  it("throws on a 404 and never falls back to the retired full list", async () => {
+    fetchMock.mockReturnValue(respond(404, "Not Found"));
+    await expect(fetchJobListPage(1)).rejects.toThrow(/HTTP 404/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("throws on any other failure, so an outage is not an empty board", async () => {

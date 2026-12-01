@@ -35,7 +35,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 // 44px outright: the root font size is 14px, so `min-h-11` is only 38.5px.
-const PAGE_LINK = "inline-flex min-h-[44px] items-centerrounded-lg border border-border bg-surface px-4 text-text no-underline hover:text-accent";
+const PAGE_LINK = "inline-flex min-h-[44px] items-center rounded-lg border border-border bg-surface px-4 text-text no-underline hover:text-accent";
 
 export default async function JobsIndexPage({ searchParams }: Props) {
   const page = await requestedPage(searchParams);
