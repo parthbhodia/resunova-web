@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
+import { FollowCompany } from "@/components/refer/FollowCompany";
 import {
   AccentLink,
   OpenChip,
@@ -91,7 +92,10 @@ function CompanyDirectory({ heading }: { heading: "h1" | "h2" }) {
       {!selectedCompany && directory.status === "empty" && directory.companies.length === 0 ? <BeTheFirst /> : null}
 
       {!selectedCompany && directory.status === "empty" && directory.companies.length > 0 ? (
-        <ReferNote>No companies match that filter.</ReferNote>
+        <Stack spacing={1.5}>
+          <ReferNote>No companies match that filter.</ReferNote>
+          {directory.query.trim().length >= 2 ? <FollowCompany company={directory.query} /> : null}
+        </Stack>
       ) : null}
 
       {showSort ? <ReferSortToggle value={directory.sort} onChange={directory.setSort} /> : null}
@@ -120,7 +124,10 @@ function CompanyDirectory({ heading }: { heading: "h1" | "h2" }) {
       {selectedCompany && people.status === "loading" ? <ReferNote>Loading referrers...</ReferNote> : null}
       {selectedCompany && people.status === "error" && people.error ? <ReferAlert>{people.error}</ReferAlert> : null}
       {selectedCompany && people.status === "empty" ? (
-        <ReferNote>No open referral profiles at this company right now. Browse companies or try again later.</ReferNote>
+        <Stack spacing={1.5}>
+          <ReferNote>No open referral profiles at this company right now. Browse companies or try again later.</ReferNote>
+          <FollowCompany company={selectedCompany.company} />
+        </Stack>
       ) : null}
       {selectedCompany && people.status === "ready" ? (
         <Stack component="ul" aria-label={`Open referrers at ${selectedCompany.company}`} spacing={1.5} sx={{ listStyle: "none", m: 0, p: 0 }}>

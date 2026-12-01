@@ -58,6 +58,7 @@ export type SignInAskKey =
   | "tracker"
   | "advisor"
   | "referral_ask"
+  | "referral_follow"
   | "extension_connect";
 
 /** Lift the gate's wording for a destination both surfaces can reach. */
@@ -137,6 +138,11 @@ const ASKS: Record<SignInAskKey, () => SignInAsk> = {
     eyebrow: "Referral",
     headline: "Track the ask, and hear back in one place.",
     why: "Your request is saved to your account so you can see where it stands.",
+  }),
+  referral_follow: () => ({
+    eyebrow: "Referral",
+    headline: "Hear the moment someone there can refer you.",
+    why: "When a referral desk opens at that company, we email you once and it shows in your notifications.",
   }),
   advisor: () => ({
     eyebrow: "Advisor",

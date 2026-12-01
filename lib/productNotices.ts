@@ -203,6 +203,11 @@ export function notificationFeed(input: {
   /** Live (non-revoked) ledger rows, for the rewards row on the bell. */
   rewardUnread?: number | undefined;
   rewardDays?: number | undefined;
+  /**
+   * Referral desks that opened recently (lib/deskAlerts.ts). Built there and
+   * passed through, so the follow rule and the 14-day window live in one place.
+   */
+  deskItems?: readonly AppNotification[];
 }): NotificationFeed {
   const items: AppNotification[] = [];
   if (input.notice) {
@@ -240,6 +245,9 @@ export function notificationFeed(input: {
     });
   }
 
+  const deskItems = input.deskItems ?? [];
+  items.push(...deskItems);
+
   const rewardUnread = finiteCount(input.rewardUnread);
   if (rewardUnread > 0) {
     const days = finiteCount(input.rewardDays);
@@ -261,7 +269,7 @@ export function notificationFeed(input: {
   }
 
   return {
-    count: (input.notice ? 1 : 0) + inboxRows.length + outcomeRows.length + rewardUnread,
+    count: (input.notice ? 1 : 0) + inboxRows.length + outcomeRows.length + deskItems.length + rewardUnread,
     items,
   };
 }

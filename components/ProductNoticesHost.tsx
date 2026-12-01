@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FeedbackToastCard } from "@/components/FeedbackToastCard";
 import { fetchLiveAnnouncements } from "@/lib/announcements";
+import { deskAlertItems, fetchMyDeskFollows, fetchNewOpenDesks } from "@/lib/deskAlerts";
 import { fetchMyReferralRequests, fetchMyReferrerProfile, fetchMySentReferralRequests,
   type CompanyReferralRequest } from "@/lib/companyReferrers";
 import {
@@ -40,6 +41,7 @@ import {
   subscribeSentReferralSeen,
   unreadReferralRequests,
   unseenReferralOutcomes,
+  type AppNotification,
   type ProductNotice,
 } from "@/lib/productNotices";
 import { fetchMyReferralRewards, rewardToastCopy } from "@/lib/referralRewards";
@@ -69,6 +71,9 @@ export function ProductNoticesHost() {
   const [outcomeRows, setOutcomeRows] = useState<ReferralOutcome[]>([]);
   const [reward, setReward] = useState<ToastCopy | null>(null);
   const [rewardSummary, setRewardSummary] = useState({ count: 0, days: 0 });
+  // Referral desks that opened recently. Read once per sign-in, not polled:
+  // desks open a few times a month, and the email covers a followed company.
+  const [deskItems, setDeskItems] = useState<AppNotification[]>([]);
 
   useEffect(() => {
     if (!toast) return;
@@ -105,8 +110,9 @@ export function ProductNoticesHost() {
       notice, inboxRows, inboxCompany, inboxLastSeenAt: inboxLastSeen, outcomeRows,
       rewardUnread: rewardSummary.count,
       rewardDays: rewardSummary.days,
+      deskItems,
     }));
-  }, [notice, inboxRows, inboxCompany, inboxLastSeen, outcomeRows, rewardSummary]);
+  }, [notice, inboxRows, inboxCompany, inboxLastSeen, outcomeRows, rewardSummary, deskItems]);
 
   useEffect(() => () => {
     publishNotificationFeed(notificationFeed({ notice: null }));
@@ -130,6 +136,7 @@ export function ProductNoticesHost() {
       // about the item, not about being interrupted.
       setNotice((current) => (current?.id === id ? null : current));
       setToastNotice((current) => (current?.id === id ? null : current));
+      setDeskItems((current) => current.filter((item) => item.id !== id));
     };
     window.addEventListener("rn:dismiss-notice", onDismiss);
     return () => window.removeEventListener("rn:dismiss-notice", onDismiss);
@@ -168,6 +175,12 @@ export function ProductNoticesHost() {
       const bell = pendingProductNotice(state.dismissedIds, announcements);
       setNotice(bell);
       setToastNotice(pendingToastNotice(bell, readToastedNoticeIds()));
+
+      // Both reads fail quiet, so a missing table (before migration 075) or an
+      // outage leaves the bell as it was.
+      const [desks, follows] = await Promise.all([fetchNewOpenDesks(userId), fetchMyDeskFollows()]);
+      if (cancelled || gen !== generation) return;
+      setDeskItems(deskAlertItems({ desks, follows, dismissedIds: state.dismissedIds }));
 
       const profile = await fetchMyReferrerProfile();
       if (cancelled || gen !== generation) return;
@@ -345,6 +358,7 @@ export function ProductNoticesHost() {
         setInboxCompany("");
         setReward(null);
         setRewardSummary({ count: 0, days: 0 });
+        setDeskItems([]);
         publishReferralAlerts({ unread: 0, company: "" });
         return;
       }
