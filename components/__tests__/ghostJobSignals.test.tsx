@@ -89,3 +89,18 @@ describe("wiring", () => {
     expect(feed).toMatch(/setCitizenship\("any"\); setHideLongOpen\(false\); setCompanyFilter/);
   });
 });
+
+describe("signed-out readers", () => {
+  const detail = readFileSync(join(__dirname, "../JobDetail.tsx"), "utf8");
+  const feed = readFileSync(join(__dirname, "../JobsFeed.tsx"), "utf8");
+
+  it("job details show a locked row instead of the ghost-job facts", () => {
+    expect(detail).toMatch(/signedIn === false \? \(\s*<JobFact label="Job activity">\s*<LockedGhostCheck onSignIn=\{onGhostSignIn\} \/>/);
+    expect(detail).toContain('onGhostSignIn={() => openSignIn({ ask: "ghost_check" })}');
+  });
+
+  it("the 90-day filter asks a guest to sign in instead of filtering", () => {
+    expect(feed).toContain('onClick={() => (guest ? openSignIn({ ask: "ghost_check" }) : setHideLongOpen(true))}');
+    expect(feed).toContain("setGuest(!session);");
+  });
+});

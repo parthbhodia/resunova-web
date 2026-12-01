@@ -820,6 +820,7 @@ export default function JobsFeed({
   const [citizenship, setCitizenship] = useState<string>(() => urlInit("citizenship") ?? "any");
   // Hide jobs open more than 90 days (the API's hide_long_open filter).
   const [hideLongOpen, setHideLongOpen] = useState<boolean>(() => urlInit("open90") === "1");
+  const [guest, setGuest] = useState(false);
   // Role-family override for the ranked feed's role chip. null = use the résumé's
   // inferred family (default); "" = broaden to ALL roles; "data"/etc = scope to a
   // chosen family. Sent as ?feed_family= on page 0 (backend honors it there).
@@ -1180,6 +1181,7 @@ export default function JobsFeed({
       if (days) params.set("max_age_days", String(days));
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId); // rank against a chosen past scan
+      setGuest(!session); // the ghost-job filter is for signed-in readers (the API ignores it for a guest)
       appendBrowseParams(params, browseSel, !session); // anonymous browse uses the selected title/work-model scope; signed-in ranking uses the résumé family
       if (familyOverride !== null) params.set("feed_family", familyOverride); // role-chip pick: "" broadens to all roles, else scope to it
       if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|")); // search the DB by title across all roles
@@ -2001,7 +2003,11 @@ export default function JobsFeed({
               width={210}>
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--dim)", padding: "2px 9px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>Job age</div>
               <MenuOption label="Any" selected={!hideLongOpen} onClick={() => setHideLongOpen(false)} />
-              <MenuOption label="Hide jobs open over 90 days" selected={hideLongOpen} onClick={() => setHideLongOpen(true)} />
+              <MenuOption
+                label={guest ? "🔒 Hide jobs open over 90 days" : "Hide jobs open over 90 days"}
+                selected={hideLongOpen}
+                onClick={() => (guest ? openSignIn({ ask: "ghost_check" }) : setHideLongOpen(true))}
+              />
               <div style={{ fontSize: 11, fontWeight: 700, color: "var(--dim)", padding: "8px 9px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>🔒 Security clearance</div>
               <MenuOption label="Any" selected={clearance === "any"} onClick={() => setClearance("any")} />
               <MenuOption label="Required only" selected={clearance === "required"} onClick={() => setClearance("required")} />
