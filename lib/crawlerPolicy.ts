@@ -5,7 +5,8 @@
  * search. Every render costs a Vercel function call and API requests, and the
  * crawlers that walk all of them for their own purposes (SEO tool indexes, AI
  * training sets) send nobody back. Search engines, and AI search that cites and
- * links its sources, do send people back, so they stay allowed.
+ * links its sources, do send people back, so they stay allowed. PerplexityBot
+ * is the exception: blocked for its volume, on the founder's word.
  *
  * Two layers read this one list:
  *   - `app/robots.ts` asks these crawlers to stay off `/jobs/` (honest ones obey).
@@ -52,6 +53,10 @@ export const BLOCKED_CRAWLERS = [
   "Omgilibot",
   "Timpibot",
   "AI2Bot",
+  // Perplexity's answer-engine index. Blocked on the founder's word on
+  // 2026-12-01: 16k requests a day for very few visitors. Perplexity-User (a
+  // person asking about this page) stays allowed.
+  "PerplexityBot",
   // Parallel Web Systems' index for the web-search API it sells to AI agents.
   // 4,200 requests in one 15-minute window on 2026-12-01 (Vercel Firewall).
   "ShapBot",
@@ -71,7 +76,6 @@ export const NEVER_BLOCK = [
   "Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot",
-  "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +Claude-SearchBot@anthropic.com)",
   "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)",
