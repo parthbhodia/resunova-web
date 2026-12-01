@@ -3,7 +3,7 @@
  *
  * A job renders in the in-app pane (`components/JobDetail.tsx`, a client
  * component) and on the public page (`app/(marketing)/jobs/[id]`, a server
- * component cached for an hour). The public page carried a hand-copied set of
+ * component cached for a day). The public page carried a hand-copied set of
  * styles under a comment claiming "same shapes as the in-app job pane", and the
  * copies had drifted with nobody deciding to: the heading style was written out
  * three times byte-identically, the padding of the same three cards had become
@@ -35,10 +35,7 @@ vi.mock("@/lib/publicJobs", async (importOriginal) => ({
 }));
 // The related-jobs card has its own index and its own tests; it renders no job
 // action, so here it is only in the way.
-vi.mock("@/components/seo/SimilarJobsCards", () => ({
-  default: () => null,
-  loadSimilarPool: async () => [],
-}));
+vi.mock("@/components/seo/SimilarJobsCards", () => ({ default: () => null }));
 vi.mock("@/hooks/useReaderSignedIn", () => ({ useReaderSignedIn: () => false }));
 
 // ── The in-app pane's harness ──────────────────────────────────────────────

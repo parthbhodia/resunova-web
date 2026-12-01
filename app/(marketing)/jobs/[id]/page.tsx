@@ -5,7 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import JsonLd from "@/components/seo/JsonLd";
 import OpenJobInApp from "@/components/seo/OpenJobInApp";
-import SimilarJobsCards, { loadSimilarPool } from "@/components/seo/SimilarJobsCards";
+import SimilarJobsCards from "@/components/seo/SimilarJobsCards";
 import { AccountAction, MatchResumeAction, PublicApplyLink, ReaderText } from "@/components/seo/PublicJobActions";
 import {
   IconExternal, IconPin, JobChip, JobDescriptionBlocks, JobFact,
@@ -18,14 +18,14 @@ import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
 import { schemaCountry, schemaEmploymentType } from "@/lib/jobSchema";
 import { fetchPublicJob, fetchSimilarJobs, isIndexablePosting, jobHref, type PublicJob } from "@/lib/publicJobs";
 
-// Rendered when first asked for, then cached for an hour. Nothing is generated
+// Rendered when first asked for, then cached for a day. Nothing is generated
 // at build time, so a deploy never depends on the API being up and never
 // replaces the set of pages that exist: any posting the API holds as open has a
 // page, whether or not it existed at the last deploy. These must stay literals
-// (Next reads them statically); `lib/__tests__/jobPageOnDemand.test.ts` pins
-// the 3600 to JOB_REVALIDATE_SECONDS.
+// (Next reads them statically); `components/__tests__/publicJobPage.test.tsx`
+// pins the 86400 to JOB_REVALIDATE_SECONDS.
 export const dynamicParams = true;
-export const revalidate = 3600;
+export const revalidate = 86400;
 
 export function generateStaticParams() {
   return [];
@@ -151,8 +151,9 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
   const inApp = `/?view=jobs&job=${encodeURIComponent(job.id)}`;
   const applyJob = { id: job.id, company: job.company, url: job.url, jd: job.description };
   const requirements = job.totalRequirements ?? 0;
-  // Never throws: an unavailable index yields an empty pool and no card.
-  const [similarPool, nearest] = await Promise.all([loadSimilarPool(), fetchSimilarJobs(job.id)]);
+  // Never throws, and asks only for this posting's few nearest roles. Never the
+  // full list of postings: see components/seo/SimilarJobsCards.tsx.
+  const nearest = await fetchSimilarJobs(job.id);
 
   return (
     <div className="mx-auto min-h-screen max-w-6xl px-4 py-8 text-text sm:px-6">
@@ -291,10 +292,10 @@ export default async function PublicJobPage({ params }: { params: Promise<{ id: 
             stays. It also interlinks pages that are otherwise near-orphans in
             the sitemap, which is arguably the larger win.
 
-            Renders nothing when the index is unavailable or too few postings
+            Renders nothing when the API has no answer or too few postings
             are near this one. It must never be able to fail the page.
           */}
-          <SimilarJobsCards job={job} pool={similarPool} nearest={nearest} />
+          <SimilarJobsCards job={job} nearest={nearest} />
         </aside>
       </div>
     </div>

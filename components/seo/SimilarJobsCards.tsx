@@ -1,29 +1,26 @@
 /**
- * "Similar roles" and "More roles at X" on a public job page.
+ * "Similar roles" on a public job page: the API's nearest postings at other
+ * employers, from `fetchSimilarJobs` (a few small rows, at most MAX_SIMILAR).
  *
- * "Similar roles" shows the API's embedding neighbours (`nearest`) when there
- * are enough of them, and otherwise ranks the public index by title words.
- *
- * ⚠️ THE INDEX FETCH THROWS. `fetchPublicJobIndex` raises when the API cannot
- * be reached, deliberately, so an outage is never cached as "the board is
- * empty". That is right for `/jobs/`, whose whole job is the list, and fatal
- * here: an unguarded call would turn a routine API blip into a 500 on every
- * job page, taking down the thing a visitor actually came for in order to
- * render a sidebar they did not ask for. A supporting card must degrade to
- * nothing. Hence the try/catch, and hence this comment, because the catch
- * looks like the kind of thing a later tidy-up removes.
+ * ⚠️ THIS CARD MUST NEVER READ THE FULL LIST OF POSTINGS. It used to rank the
+ * whole public index by title words and pick "More roles at X" from it. That
+ * index is about 5 MB, over Next's 2 MB data-cache limit, so it was downloaded
+ * again on every page render, and crawlers render job pages about twice a
+ * second: most of a $41 week of Railway egress came from this one card. The
+ * page test fails if the job page reads the index again. A "More roles at X"
+ * card needs a small per-company endpoint on the API first.
  *
  * Nothing here claims a match. The reader is signed out with no résumé on
  * file, so each row states facts about the POSTING and never how well it fits
- * the person reading it. See lib/similarJobs.ts for the rules.
+ * the person reading it.
  */
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import { Card, CardContent } from "@/components/ui/card";
 import { WM_LABEL, employmentTypeLabel } from "@/lib/jobFacts";
-import { fetchPublicJobIndex, jobHref, type PublicJob, type SimilarJob } from "@/lib/publicJobs";
-import { MAX_SIMILAR, MIN_SIMILAR, pickMoreAtCompany, pickSimilarJobs, similarityReason } from "@/lib/similarJobs";
+import { jobHref, type PublicJob, type SimilarJob } from "@/lib/publicJobs";
+import { MAX_SIMILAR, MIN_SIMILAR, similarityReason } from "@/lib/similarJobs";
 
 const CARD: CSSProperties = { padding: "22px 24px", display: "flex", flexDirection: "column", gap: 12 };
 const HEAD: CSSProperties = { fontSize: 15, fontWeight: 700, color: "var(--text)", margin: 0 };
@@ -61,62 +58,23 @@ function JobRow({ job }: { job: SimilarJob }) {
   );
 }
 
-/**
- * The pool, or an empty one.
- *
- * ⚠️ SEPARATE FROM THE COMPONENT ON PURPOSE, twice over. First, the component
- * stays synchronous and pure, so it can be unit-tested: an async component
- * rendered in jsdom raises "async Client Component" and takes the page's whole
- * test file down with it, which is exactly what happened. Second, the catch
- * lives at the one call site that can throw rather than being spread through a
- * render.
- */
-export async function loadSimilarPool(): Promise<PublicJob[]> {
-  try {
-    return (await fetchPublicJobIndex()).jobs;
-  } catch {
-    // See the header. No card beats a broken page.
-    return [];
-  }
-}
-
-export default function SimilarJobsCards({ job, pool, nearest }: {
+export default function SimilarJobsCards({ job, nearest }: {
   job: PublicJob;
-  pool: readonly PublicJob[];
   /** From `fetchSimilarJobs`, closest first; null or absent when there is no answer. */
   nearest?: readonly SimilarJob[] | null;
 }) {
-  const neighbours = (nearest ?? []).filter((row) => row.id !== job.id).slice(0, MAX_SIMILAR);
-  const similar = neighbours.length >= MIN_SIMILAR ? neighbours : pickSimilarJobs(job, pool);
-  const atCompany = pickMoreAtCompany(job, pool);
-
+  const similar = (nearest ?? []).filter((row) => row.id !== job.id).slice(0, MAX_SIMILAR);
   // A heading over one link reads as a section that failed to load.
-  const showSimilar = similar.length >= MIN_SIMILAR;
-  const showCompany = atCompany.length >= MIN_SIMILAR;
-  if (!showSimilar && !showCompany) return null;
+  if (similar.length < MIN_SIMILAR) return null;
 
   return (
-    <>
-      {showSimilar && (
-        <Card>
-          <CardContent style={CARD}>
-            <h2 style={HEAD}>Similar roles</h2>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {similar.map((row) => <JobRow key={row.id} job={row} />)}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-      {showCompany && (
-        <Card>
-          <CardContent style={CARD}>
-            <h2 style={HEAD}>More roles at {job.company}</h2>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              {atCompany.map((row) => <JobRow key={row.id} job={row} />)}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </>
+    <Card>
+      <CardContent style={CARD}>
+        <h2 style={HEAD}>Similar roles</h2>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {similar.map((row) => <JobRow key={row.id} job={row} />)}
+        </div>
+      </CardContent>
+    </Card>
   );
 }

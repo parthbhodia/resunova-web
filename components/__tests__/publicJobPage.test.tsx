@@ -82,6 +82,15 @@ describe("public job page: an open posting", () => {
     expect(fetchPublicJob).toHaveBeenCalledWith(ID);
   });
 
+  // The full list is about 5 MB. Over Next's 2 MB cache limit, so it was
+  // downloaded again on every render, and crawlers render job pages about
+  // twice a second: that was most of a $41 week of Railway egress.
+  it("never downloads the full list of postings", async () => {
+    fetchPublicJob.mockResolvedValue(job());
+    render(await PublicJobPage(params()));
+    expect(fetchPublicJobIndex).not.toHaveBeenCalled();
+  });
+
   it("carries a Home › Jobs › posting breadcrumb trail", async () => {
     fetchPublicJob.mockResolvedValue(job());
     const { container } = render(await PublicJobPage(params()));
@@ -375,7 +384,8 @@ describe("public job page route config", () => {
     expect(generateStaticParams()).toEqual([]);
   });
 
-  it("caches a rendered posting for exactly the window the data layer declares", () => {
+  it("rebuilds a posting at most once a day, the window the data layer declares", () => {
+    expect(JOB_REVALIDATE_SECONDS).toBe(86400);
     const literal = /export const revalidate = (\d+);/.exec(src);
     expect(literal).not.toBeNull();
     expect(Number(literal![1])).toBe(JOB_REVALIDATE_SECONDS);

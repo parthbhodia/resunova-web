@@ -61,8 +61,15 @@ export class PublicJobsUnavailableError extends Error {
   }
 }
 
-/** A posting page is rebuilt at most this often. */
-export const JOB_REVALIDATE_SECONDS = 3600;
+/**
+ * A posting page is rebuilt at most this often: once a day.
+ *
+ * Crawlers walk the ~20,000 job URLs in the sitemap around the clock, and each
+ * rebuild is a Vercel function call plus API requests. A posting rarely
+ * changes within a day. The cost: a posting that closes can stay up for up to
+ * a day before its page turns into a 404.
+ */
+export const JOB_REVALIDATE_SECONDS = 86400;
 /** The listing and the sitemap move faster than any one posting. */
 export const INDEX_REVALIDATE_SECONDS = 900;
 /** Give up on a hung API well inside the platform's function limit. */
@@ -225,9 +232,15 @@ function fromIndexRow(raw: unknown): PublicJob | null {
 export type PublicJobIndex = { jobs: PublicJob[]; generatedAt: string | null };
 
 /**
- * The freshest public postings, for the `/jobs/` listing and the sitemap.
+ * The freshest public postings, now only a fallback for the `/jobs/` listing
+ * and the sitemap when their own light endpoints answer 404.
  * Throws when the API cannot be reached: an empty list caused by an outage
  * must not be cached as if the board were empty.
+ *
+ * ⚠️ ABOUT 5 MB, descriptions included. That is over Next's 2 MB data-cache
+ * limit, so every call downloads it again. Never call it from a page that is
+ * rendered per posting: the job page did, and crawlers turned that into most of
+ * a $41 week of Railway egress.
  */
 export const fetchPublicJobIndex = cache(async (): Promise<PublicJobIndex> => {
   const path = `/api/seo/jobs?${INDEX_QUERY}`;
@@ -288,9 +301,8 @@ export const SIMILAR_TIMEOUT_MS = 2500;
  * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
  * by their stored embeddings, closest first.
  *
- * Unlike the rest of this module it NEVER THROWS. The card has its own fallback
- * (title words, lib/similarJobs.ts), so null here means "use that", whatever
- * went wrong.
+ * Unlike the rest of this module it NEVER THROWS: a side card must not fail the
+ * page, so null here means "show no card", whatever went wrong.
  */
 export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
   if (!isPostingId(id)) return null;
