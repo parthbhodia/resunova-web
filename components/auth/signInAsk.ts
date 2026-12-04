@@ -53,6 +53,7 @@ export type SignInAskKey =
   | "jobs_optimize"
   | "interview_prep"
   | "contacts"
+  | "ghost_check"
   | "apply"
   | "library"
   | "tracker"
@@ -122,6 +123,11 @@ const ASKS: Record<SignInAskKey, () => SignInAsk> = {
     eyebrow: "Hiring contacts",
     headline: "The recruiter or HR address attached to this posting.",
     why: "Where we have one. Available on Pro.",
+  }),
+  ghost_check: () => ({
+    eyebrow: "Ghost-job check",
+    headline: "How long this job has been open, and how often it has been reposted.",
+    why: "From our own records of the listing.",
   }),
   apply: () => ({
     eyebrow: "Apply",

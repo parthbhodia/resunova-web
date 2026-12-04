@@ -35,6 +35,8 @@ import {
 } from "@/components/jobs/JobPresentation";
 import JobApplyLink from "@/components/jobs/JobApplyLink";
 import { SEN_LABEL, WM_LABEL, formatPostedAt, formatSalaryFull } from "@/lib/jobFacts";
+import { GhostDetail } from "@/components/jobs/GhostJobSignals";
+import { ghostFacts } from "@/lib/ghostJob";
 
 type LoadState =
   | { status: "loading" }
@@ -270,6 +272,7 @@ export default function JobDetail({ jobId, embedded = false }: { jobId: string; 
           prepStatus={prepStatus}
           prepLaunching={prepLaunching}
           onContactSignIn={() => openSignIn({ ask: "contacts" })}
+          onGhostSignIn={() => openSignIn({ ask: "ghost_check" })}
         />
       )}
 
@@ -328,6 +331,7 @@ function JobBody({
   prepStatus,
   prepLaunching,
   onContactSignIn,
+  onGhostSignIn,
 }: {
   job: JobDetailData;
   embedded?: boolean;
@@ -337,6 +341,7 @@ function JobBody({
   prepStatus: JobPrepStatus | null;
   prepLaunching: boolean;
   onContactSignIn: () => void;
+  onGhostSignIn: () => void;
 }) {
   const salaryFull = formatSalaryFull(job);
   const posted = formatPostedAt(job.postedAt);
@@ -468,6 +473,15 @@ function JobBody({
                   <JobChip>{SEN_LABEL[job.seniority]}</JobChip>
                 </JobFact>
               )}
+              {signedIn === false ? (
+                <JobFact label="Job activity">
+                  <LockedGhostCheck onSignIn={onGhostSignIn} />
+                </JobFact>
+              ) : (job.ghost?.level || ghostFacts(job.ghost).length > 0) && (
+                <JobFact label="Job activity">
+                  <GhostDetail ghost={job.ghost} />
+                </JobFact>
+              )}
               {(job.h1bSponsor || job.visaSponsorship === "yes") && (
                 <JobFact label="Visa">
                   <JobChip tone="green">
@@ -530,6 +544,27 @@ function JobBody({
         <PrepCard job={job} onPrep={onPrep} prepStatus={prepStatus} prepLaunching={prepLaunching} />
         {signedIn === false ? <LockedHiringContacts onSignIn={onContactSignIn} /> : <ContactHiringCard job={job} />}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The ghost-job check for a signed-out reader. The API sends them no ghost
+ * data, so this row is the same on every job and says nothing about this one.
+ */
+function LockedGhostCheck({ onSignIn }: { onSignIn: () => void }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+      <span style={{ fontSize: 13, color: "var(--muted)" }}>
+        <span aria-hidden="true">🔒 </span>See how long this job has been open and whether it has been reposted.
+      </span>
+      <button
+        type="button"
+        onClick={onSignIn}
+        style={{ border: "1px solid var(--border)", background: "var(--surface2)", color: "var(--text)", borderRadius: 8, padding: "6px 12px", fontSize: 13, fontWeight: 600, cursor: "pointer", minHeight: 36 }}
+      >
+        Sign in to see the ghost-job check
+      </button>
     </div>
   );
 }
