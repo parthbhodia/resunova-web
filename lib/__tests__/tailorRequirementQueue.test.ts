@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DANGLING_MODIFIER_TAILS,
   NO_SCORE_MOVE_NOTE,
   SCORER_ONLY_DETAIL,
   WORDING_DETAIL,
@@ -104,6 +105,7 @@ describe("joining the two lists", () => {
   it("merges wordings that clearly name the same requirement", () => {
     expect(sameRequirement("Kubernetes", "kubernetes")).toBe(true);
     expect(sameRequirement("Kubernetes", "Kubernetes orchestration at scale")).toBe(true);
+    expect(sameRequirement("qualitative metrics", "automated qualitative and quantitative metrics")).toBe(true);
   });
 
   it("refuses to merge on a short token", () => {
@@ -278,6 +280,28 @@ describe("banding comes from the requirement's own type", () => {
       expect(deriveScorerQueue([typed(duty, "experience")], EMPTY_RATER)[0].kind)
         .toBe("keyword");
     }
+  });
+
+  it("keeps employer products, and routes nice-to-have and fragments out of Worth adding", () => {
+    // The employer's own products stay in "Worth adding": naming them on a
+    // résumé is useful, so they are never demoted for being product names.
+    const [ov] = deriveScorerQueue([typed("AI Overviews", "experience")], EMPTY_RATER);
+    const [mode] = deriveScorerQueue([typed("AI Mode on Search", "experience")], EMPTY_RATER);
+    expect(ov.kind).toBe("keyword");
+    expect(mode.kind).toBe("keyword");
+
+    const [nice] = deriveScorerQueue(
+      [{ id: "n1", canonical: "custom win/loss classifiers", importance: "nice_to_have", type: "technical_skill" }],
+      EMPTY_RATER,
+    );
+    expect(nice.band).toBe("stronger");
+
+    // Dangling modifiers and umbrella phrases from older cached scans drop cleanly.
+    expect(deriveScorerQueue([typed("automated qualitative", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("near real-time", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("real-time analytics", "technical_skill")], EMPTY_RATER)).toHaveLength(1);
+    expect(deriveScorerQueue([typed("new model capabilities", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("AI tools", "tool")], EMPTY_RATER)).toEqual([]);
   });
 
   it("reads the extraction's own ranking: a preferred threshold is not a hard filter", () => {
@@ -825,5 +849,18 @@ describe("only a real check on the résumé may claim absence", () => {
     // rewrite that drops "if you do this work" turns benefit-first copy into
     // an instruction to fabricate.
     expect(SCORER_ONLY_DETAIL).toMatch(/if you do this work/i);
+  });
+});
+
+describe("parity with the API's word lists", () => {
+  it("keeps DANGLING_MODIFIER_TAILS identical to concept_filter.DANGLING_MODIFIER_TAILS", () => {
+    // resunova-api pins the same list in test_concept_filter.py. Change both or neither.
+    expect([...DANGLING_MODIFIER_TAILS].sort()).toEqual([
+      "analytical", "automated", "clinical", "cross-functional", "cross-team",
+      "end-to-end", "external", "financial", "high-level", "internal",
+      "large-scale", "long-term", "low-level", "manual", "multi-step",
+      "operational", "qualitative", "quantitative", "real-time", "short-term",
+      "statistical", "strategic", "structured", "unstructured",
+    ]);
   });
 });

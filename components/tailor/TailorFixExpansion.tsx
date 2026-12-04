@@ -559,9 +559,10 @@ export function TailorFixExpansion({
         <div>
           <div style={label}>Worth knowing</div>
           <p style={{ margin: "2px 0 10px", fontSize: FS.small, lineHeight: 1.55, color: "var(--text)" }}>
-            &ldquo;{item.name}&rdquo; describes the employer&rsquo;s business, not a skill you&rsquo;d
-            list. Forcing it into a bullet reads as keyword stuffing. If you&rsquo;ve genuinely worked
-            in that area, a fix can weave it in honestly; otherwise it&rsquo;s safe to ignore.
+            &ldquo;{item.name}&rdquo; is context from the posting rather than a specific tool or
+            hard requirement. Forcing it into a bullet can read as keyword stuffing. If you&rsquo;ve
+            genuinely worked in that area, a fix can weave it in honestly; otherwise it&rsquo;s safe
+            to ignore.
           </p>
           <div style={{ display: "flex", gap: 8 }}>
             {onTryFix ? (

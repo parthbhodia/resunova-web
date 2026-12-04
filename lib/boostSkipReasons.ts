@@ -23,6 +23,8 @@ export const SKIP_REASON_LABEL: Record<string, string> = {
   // "learn our systems": the employer's sentence, not a skill. Writing it in
   // gave a nurse's bullet "while learning our systems".
   employer_wording: "it's the posting's own phrasing, not a skill to put on a résumé",
+  hiring_process: "it's about the interview process, not a skill for past experience",
+  works_with: "it names who the role works with or serves, not a skill",
   not_keyword_shaped: "a full phrase, not a keyword",
   over_limit: "over the per-run limit — boost again to cover it",
   no_honest_bridge: "no honest match in your experience",

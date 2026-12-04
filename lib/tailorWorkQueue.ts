@@ -83,7 +83,7 @@ export interface QueueItem {
  *  nothing is silently "missing", but the UI offers explanation + a summary
  *  weave instead of a bullet rewrite. */
 export const CONTEXTUAL_DETAIL =
-  "A word about the employer's business, not a skill. Worth adding only if you've genuinely worked in that area.";
+  "Optional context from the posting, not a specific tool or hard requirement. Worth adding only if your actual work covers it.";
 
 /** Detail line stamped when the user ignores an item. */
 export const IGNORED_DETAIL = "Ignored. It stays here if you change your mind.";

@@ -322,7 +322,17 @@ export function sameRequirement(a: string, b: string): boolean {
   if (x === y) return true;
   const [short, long] = x.length <= y.length ? [x, y] : [y, x];
   if (short.length < MIN_CONTAINMENT_LEN) return false;
-  return long.includes(short);
+  if (long.includes(short)) return true;
+  // Multi-word coordinated phrases ("automated qualitative and quantitative metrics"
+  // vs "qualitative metrics") share every significant word without contiguous
+  // substring containment. Require >= 2 tokens of >= 4 chars so short tokens
+  // never over-merge.
+  const shortTokens = short.split(/\s+/).filter((t) => t.length >= 4);
+  if (shortTokens.length >= 2) {
+    const longSet = new Set(long.split(/\s+/));
+    if (shortTokens.every((t) => longSet.has(t))) return true;
+  }
+  return false;
 }
 
 /** Pull every requirement string out of one side of a rater ratings payload. */
@@ -451,8 +461,26 @@ function verdictFor(
 const FRAGMENT_RE =
   /^(?:or\s+)?(?:an?\s+)?(?:equivalent|comparable|relevant|related)(?:\s+(?:practical|professional|work|industry))?\s+(?:experience|field)$|^(?:or\s+)?equivalent$/i;
 
+const DANGLING_TAIL_OR_UMBRELLA_RE =
+  /^(?:automated\s+qualitative|new\s+model\s+capabilities|model\s+capabilities|ai\s+tools?|user\s+experiences|cross-team\s+collaboration)$/i;
+
+// Same words as the API's concept_filter.DANGLING_MODIFIER_TAILS — keep the two
+// lists identical (tailorRequirementQueue.test.ts pins this copy).
+export const DANGLING_MODIFIER_TAILS = [
+  "qualitative", "quantitative", "automated", "manual", "statistical",
+  "operational", "analytical", "clinical", "financial", "strategic",
+  "cross-functional", "cross-team", "structured", "unstructured",
+  "short-term", "long-term", "real-time", "large-scale", "high-level",
+  "low-level", "end-to-end", "multi-step", "internal", "external",
+] as const;
+const DANGLING_TAILS = new Set<string>(DANGLING_MODIFIER_TAILS);
+
 export function isRequirementFragment(name: string): boolean {
-  return FRAGMENT_RE.test(name.trim().replace(/[.;,]+$/, ""));
+  const clean = name.trim().replace(/[.;,]+$/, "");
+  if (FRAGMENT_RE.test(clean) || DANGLING_TAIL_OR_UMBRELLA_RE.test(clean)) return true;
+  const words = clean.split(/\s+/);
+  const last = (words[words.length - 1] ?? "").toLowerCase().replace(/[.,;:]+$/, "");
+  return words.length <= 3 && DANGLING_TAILS.has(last);
 }
 
 /**
@@ -549,6 +577,10 @@ export function deriveScorerQueue(
       const required = String(req?.importance ?? "required") === "required";
       if (!YEARS_RE.test(name) || !required) kind = "keyword";
     }
+    const band =
+      kind === "keyword" && String(req?.importance ?? "") === "nice_to_have"
+        ? ("stronger" as const)
+        : undefined;
     const id = queueItemId(kind, name);
     if (seen.has(id)) continue;
     seen.add(id);
@@ -599,6 +631,7 @@ export function deriveScorerQueue(
               : [nature?.why, SCORER_ONLY_DETAIL].filter(Boolean).join(" "),
       source: raterMissing ? "both" : "scorer",
       nature: nature?.label,
+      band,
       // Both classes are unmatched by the scorer, so both move the number.
       movesScore: true,
       // Reaching here with a degree level means the guard at the top of the
