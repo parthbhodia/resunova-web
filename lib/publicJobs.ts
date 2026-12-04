@@ -197,14 +197,28 @@ export type SitemapJobs = { jobs: { id: string; postedAt: string | null }[]; gen
 export const SITEMAP_TIMEOUT_MS = 30_000;
 
 /**
- * Postings for the sitemap: ids and dates only, up to 20,000.
+ * How many postings the sitemap offers, and how old they may be.
+ *
+ * Every URL here invites a crawler to fetch it, and on Vercel each fetch of a
+ * page not rendered in the last day is a fresh render: a function call, CPU
+ * time and a cache write. At 20,000 URLs crawlers kept ~26,000 renders a day
+ * going, which used up the Hobby plan's monthly allowance and got the whole
+ * account switched off on 2026-11-30. 3,000 recent postings keeps a full daily
+ * recrawl to ~90,000 renders a month. Older postings keep their pages; they
+ * are just not advertised.
+ */
+export const SITEMAP_MAX_URLS = 3000;
+export const SITEMAP_MAX_AGE_DAYS = 30;
+
+/**
+ * Postings for the sitemap: ids and dates only, the newest SITEMAP_MAX_URLS.
  *
  * There is no fallback. The full list with descriptions (`GET /api/seo/jobs`,
  * about 5 MB) was retired after reading it once per render cost a week of
  * Railway egress; a 404 here is an outage like any other and throws.
  */
 export async function fetchSitemapJobs(): Promise<SitemapJobs> {
-  const path = "/api/seo/job-urls?max_age_days=90&max_urls=20000";
+  const path = `/api/seo/job-urls?max_age_days=${SITEMAP_MAX_AGE_DAYS}&max_urls=${SITEMAP_MAX_URLS}`;
   const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS, SITEMAP_TIMEOUT_MS);
   if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
 
