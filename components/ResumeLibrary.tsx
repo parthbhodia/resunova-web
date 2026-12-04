@@ -30,6 +30,7 @@ import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
 import ShareButton from "./ShareButton";
 import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, type LibraryItem } from "@/lib/supabase";
+import { topIssueLabels } from "@/lib/libraryCardText";
 import { RESUME_LIBRARY_CHANGED_EVENT } from "@/lib/resumeLibraryEvents";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
 import { stashTemplateBuilderStructuredPrefillFromAnalysisResult } from "@/lib/templateBuilderPrefill";
@@ -65,21 +66,12 @@ function analysisResult(item: LibraryItem): Record<string, unknown> {
     : {};
 }
 
-function issueLabel(raw: unknown): string {
-  if (typeof raw === "string") return raw.trim();
-  if (!raw || typeof raw !== "object") return "";
-  const obj = raw as Record<string, unknown>;
-  for (const key of ["issue", "title", "description", "whyItMatters", "suggestion"]) {
-    const value = obj[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return "";
-}
-
 function getAnalysisIssues(item: LibraryItem, limit = 2): string[] {
-  const issues = analysisResult(item).topIssues;
-  if (!Array.isArray(issues)) return [];
-  return issues.map(issueLabel).filter(Boolean).slice(0, limit);
+  if (item.kind !== "analyzed") return [];
+  // The list query projects topIssues; `result` is only loaded on open.
+  const listed = item.analysis.topIssues;
+  if (listed && listed.length) return listed.slice(0, limit);
+  return topIssueLabels(analysisResult(item).topIssues, limit);
 }
 
 function getAnalysisExtractedText(item: LibraryItem): string {

@@ -4,6 +4,7 @@ import type { ResumeRecord, Criterion, RatingsData } from "./types";
 import { type ProfileFormState, EMPTY_PROFILE } from "./profileStorage";
 import { type ExtractedProfileState, INITIAL_EXTRACTED_PROFILE } from "./resumeExtractorService";
 import { dispatchResumeLibraryChanged } from "./resumeLibraryEvents";
+import { analysisSubtitle, analysisTitle, tailoredCardText, topIssueLabels } from "./libraryCardText";
 import { coerceTemplateBuilderData } from "./coerceTemplateBuilderData";
 import { apiFetch } from "@/lib/apiClient";
 
@@ -30,6 +31,9 @@ export interface AnalyzeRecord {
    *  text, absent for a scan from before that (a model's reading). Two scores
    *  are only ever compared when this matches. */
   scoreMethod?: string | null;
+  /** Up to three issue lines, projected from `result->topIssues` by the list
+   *  query so a Library card can show them without loading `result`. */
+  topIssues?: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   result:    any;
 }
@@ -440,7 +444,7 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
 
   const { data, error } = await db
     .from("resume_analyses")
-    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source, score_method:result->>scoreMethod")
+    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source, score_method:result->>scoreMethod, top_issues:result->topIssues")
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -459,6 +463,7 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
     rootId:    (row.root_id as string | null) ?? (row.id as string),
     scoreSource: (row.score_source as string | null) ?? null,
     scoreMethod: ((row as { score_method?: string | null }).score_method as string | null) ?? null,
+    topIssues: topIssueLabels((row as { top_issues?: unknown }).top_issues),
     result:    null,
   }));
 }
@@ -817,8 +822,7 @@ export async function fetchLibraryItems(): Promise<LibraryItem[]> {
     kind: "tailored",
     key: `tailored:${record.folder}`,
     id: record.id,
-    title: record.company || "Tailored résumé",
-    subtitle: record.role || "Generated for a job",
+    ...tailoredCardText(record.company, record.role),
     score: record.score,
     createdAt: record.created_at,
     isDefault: !!record.is_default,
@@ -829,8 +833,8 @@ export async function fetchLibraryItems(): Promise<LibraryItem[]> {
     kind: "analyzed",
     key: `analyzed:${analysis.id}`,
     id: analysis.id,
-    title: analysis.label || "Analyzed résumé",
-    subtitle: "Resume analysis",
+    title: analysisTitle(analysis.label),
+    subtitle: analysisSubtitle(analysis.sourceFilename),
     score: analysis.score,
     createdAt: analysis.createdAt,
     isDefault: false,
