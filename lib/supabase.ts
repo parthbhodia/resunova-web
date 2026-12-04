@@ -815,7 +815,7 @@ export async function deleteCoverLetter(id: string): Promise<void> {
 
 /** A tailored Library item for one run, carrying every run of its job. */
 export function tailoredItem(record: ResumeRecord, runs: ResumeRecord[] = [record]): LibraryItem {
-  const text = tailoredCardText(record.company, record.role);
+  const text = tailoredCardText(record.company, record.role, record.job_description);
   return {
     kind: "tailored",
     key: `tailored:${runs[0]?.folder ?? record.folder}`,

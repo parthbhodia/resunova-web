@@ -168,3 +168,35 @@ describe("fetchLibraryItems groups tailored runs", () => {
     expect(tailored[0].kind === "tailored" && tailored[0].runs?.map(r => r.id)).toEqual(["r3", "r2", "r1"]);
   });
 });
+
+/* ── Cards and run rows that said nothing (2026-12-04) ───────────────────── */
+
+import { jobDescriptionLabel, resumeRunLabel } from "@/lib/libraryCardText";
+
+describe("job name from the description", () => {
+  it("uses the first line, or a posting URL's host", () => {
+    expect(jobDescriptionLabel("\n  Staff ML Engineer, Search\nWe build...")).toBe("Staff ML Engineer, Search");
+    expect(jobDescriptionLabel("https://www.careers.example.com/jobs/123\nRole")).toBe("careers.example.com");
+    expect(jobDescriptionLabel("x".repeat(80), 20)).toHaveLength(20);
+    expect(jobDescriptionLabel(null)).toBe("");
+  });
+
+  it("titles a run that saved no company or role by its job", () => {
+    expect(tailoredCardText("—", "—", "Staff ML Engineer, Search\nWe build..."))
+      .toEqual({ title: "Staff ML Engineer, Search", subtitle: "Tailored résumé" });
+    expect(tailoredCardText("—", "—", "")).toEqual({ title: "Tailored résumé", subtitle: "Generated for a job" });
+    expect(jobHeadline("—", "—", "Staff ML Engineer\n...")).toBe("Staff ML Engineer");
+  });
+});
+
+describe("telling runs' résumés apart", () => {
+  it("prefers the headline, else the first non-contact line after the name", () => {
+    expect(resumeRunLabel({ structured: { headline: "AI Platform Engineer" }, profile: "Jane Doe\nOther" }))
+      .toBe("AI Platform Engineer");
+    expect(resumeRunLabel({
+      profile: "Jane Doe\njane@example.com | (555) 010-0000\nlinkedin.com/in/jane\nSenior Fullstack Developer",
+    })).toBe("Senior Fullstack Developer");
+    expect(resumeRunLabel({ profile: "Jane Doe" })).toBe("");
+    expect(resumeRunLabel(null)).toBe("");
+  });
+});

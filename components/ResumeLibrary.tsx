@@ -30,7 +30,7 @@ import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
 import ShareButton from "./ShareButton";
 import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, tailoredItem, type LibraryItem } from "@/lib/supabase";
-import { topIssueLabels } from "@/lib/libraryCardText";
+import { previewLines, topIssueLabels } from "@/lib/libraryCardText";
 import { analysisDownloadKind, fixedDownloadHref } from "@/lib/fixedPdfDownload";
 import { hasPersistedEdits } from "@/store/resumeAnalyzeStore";
 import { RESUME_LIBRARY_CHANGED_EVENT } from "@/lib/resumeLibraryEvents";
@@ -1050,6 +1050,12 @@ function ResumeCard({
     [item, displayPdf],
   );
   const shareTarget = useMemo(() => shareTargetFor(item), [item]);
+  const tailoredLines = useMemo(
+    () => item.kind === "tailored" && typeof item.record.resume_doc?.profile === "string"
+      ? previewLines(item.record.resume_doc.profile, 18)
+      : [],
+    [item],
+  );
   const sc = item.score;
   const dateStr = item.createdAt
     ? new Date(item.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
@@ -1274,6 +1280,45 @@ function ResumeCard({
             </div>
             <Badge variant="outline" style={{ fontSize: 10, fontWeight: 700, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.1em" }}>
               Improvement plan saved
+            </Badge>
+          </div>
+        ) : item.kind === "tailored" && !thumbUrl && tailoredLines.length ? (
+          // A match run has no PDF; show the résumé it was scored on, the way
+          // a scan card shows its upload, instead of an empty "No PDF yet".
+          <div
+            data-testid="library-card-text-thumb"
+            style={{
+              position: "relative",
+              zIndex: 1,
+              width: "100%",
+              height: "100%",
+              overflow: "hidden",
+              background: "var(--resume-paper-bg, #fff)",
+              color: "var(--resume-ink, #111827)",
+              padding: "14px 16px",
+            }}
+          >
+            {tailoredLines.map((line, i) => (
+              <p
+                key={`${i}-${line.slice(0, 16)}`}
+                style={{
+                  margin: i ? "3px 0 0" : "0 0 4px",
+                  fontSize: i ? 8 : 13,
+                  fontWeight: i ? 400 : 700,
+                  lineHeight: 1.35,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {line}
+              </p>
+            ))}
+            <Badge
+              variant="secondary"
+              style={{ ...kindBadgeTailored, position: "absolute", right: 10, bottom: 10 }}
+            >
+              {item.isDefault ? "Default" : "Tailored"}
             </Badge>
           </div>
         ) : (

@@ -46,8 +46,31 @@ export function analysisSubtitle(sourceFilename: string | null | undefined): str
   return displayFilename(sourceFilename) ?? "Resume analysis";
 }
 
+/**
+ * A short name for a job from its pasted description: the first line, or the
+ * host of a pasted posting URL. Used only when the run saved no company or
+ * role, so a card never reads "Tailored résumé / Generated for a job" while
+ * the job's own text is stored on the row.
+ */
+export function jobDescriptionLabel(jobDescription: string | null | undefined, max = 60): string {
+  const first = (jobDescription ?? "").split(/\r?\n/).map(l => l.trim()).find(Boolean) ?? "";
+  if (!first) return "";
+  if (/^https?:\/\//i.test(first)) {
+    try {
+      return new URL(first).hostname.replace(/^www\./, "");
+    } catch {
+      /* fall through to the text */
+    }
+  }
+  return first.length > max ? `${first.slice(0, max - 1).trimEnd()}…` : first;
+}
+
 /** Title + subtitle for a tailored (Tailor match / generated) card. */
-export function tailoredCardText(company: string | null | undefined, role: string | null | undefined): {
+export function tailoredCardText(
+  company: string | null | undefined,
+  role: string | null | undefined,
+  jobDescription?: string | null,
+): {
   title: string;
   subtitle: string;
 } {
@@ -57,7 +80,27 @@ export function tailoredCardText(company: string | null | undefined, role: strin
     return { title: company!.trim(), subtitle: hasRole ? role!.trim() : "Generated for a job" };
   }
   if (hasRole) return { title: role!.trim(), subtitle: "Tailored résumé" };
+  const fromJd = jobDescriptionLabel(jobDescription);
+  if (fromJd) return { title: fromJd, subtitle: "Tailored résumé" };
   return { title: "Tailored résumé", subtitle: "Generated for a job" };
+}
+
+/**
+ * What tells one run's résumé apart from another's in "Scans of this job":
+ * the résumé's headline, else its first line after the name. Every run starts
+ * with the same name, so the name alone labels nothing.
+ */
+export function resumeRunLabel(resumeDoc: Record<string, unknown> | null | undefined): string {
+  const doc = resumeDoc ?? {};
+  const structured = doc.structured && typeof doc.structured === "object"
+    ? doc.structured as Record<string, unknown>
+    : null;
+  const headline = typeof structured?.headline === "string" ? structured.headline.trim() : "";
+  if (headline) return headline;
+  const lines = previewLines(typeof doc.profile === "string" ? doc.profile : "", 4);
+  // Skip the name line and contact lines (an @, a phone number or a URL).
+  const descriptive = lines.slice(1).find(l => !/@|\+?\d[\d\s().-]{6,}|https?:|linkedin\.com/i.test(l));
+  return descriptive ?? "";
 }
 
 /** One readable line from a `topIssues` entry (string or issue object). */
@@ -116,11 +159,15 @@ export function groupTailoredRuns<T extends { job_description?: string | null; c
 }
 
 /** "Role · Company" (or whichever is real) for the detail panel's Job row. */
-export function jobHeadline(company: string | null | undefined, role: string | null | undefined): string {
+export function jobHeadline(
+  company: string | null | undefined,
+  role: string | null | undefined,
+  jobDescription?: string | null,
+): string {
   const c = isPlaceholder(company) ? "" : company!.trim();
   const r = isPlaceholder(role) ? "" : role!.trim();
   if (c && r) return `${r} · ${c}`;
-  return r || c || "—";
+  return r || c || jobDescriptionLabel(jobDescription) || "—";
 }
 
 /** Non-empty lines of a stored résumé text, for a paper-style preview. */
