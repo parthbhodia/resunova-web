@@ -144,6 +144,21 @@ function loadPersistedEdits(id: string): PersistedEdits | null {
   } catch { return null; }
 }
 
+/**
+ * Has this browser kept any applied edits for this analysis? Cheap: reads
+ * localStorage only, no hydration. The Library uses it to offer the fixed
+ * résumé's PDF instead of the original upload.
+ */
+export function hasPersistedEdits(id: string): boolean {
+  const p = loadPersistedEdits(id);
+  if (!p) return false;
+  const any = (rec: Record<string, unknown> | undefined) => !!rec && Object.keys(rec).length > 0;
+  return (
+    any(p.lineOverrides) || any(p.rewriteEdits) || any(p.acceptedBullets)
+    || any(p.fieldOverrides) || any(p.hiddenPaths) || !!(p.summaryOverride && p.summaryOverride.trim())
+  );
+}
+
 function savePersistedEdits(
   id: string,
   lineOverrides: Record<number, string>,

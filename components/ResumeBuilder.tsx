@@ -99,6 +99,7 @@ import { prefillPrepFromTailor } from "@/lib/interviewPrepLaunch";
 import type { AddressedGapAction } from "@/lib/types";
 import { mergeAnalyzeApiJson } from "@/lib/mergeAnalyzeApiJson";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
+import { handOffForTemplateChange } from "@/lib/tailorTemplateHandoff";
 import { useSuggestionsStore } from "@/store/suggestionsStore";
 import type { StructuredResume } from "@/store/resumeAnalyzeStore";
 import { normalizeStructuredResume } from "@/store/resumeAnalyzeStore";
@@ -5255,6 +5256,39 @@ export default function ResumeBuilder({
                     }}
                   >
                     Try another résumé
+                  </Button>
+                  {/* Tailor exports through one fixed LaTeX layout, so the
+                      visual templates live in the Template Builder. This
+                      carries the résumé as it stands NOW (upload + accepted
+                      rewrites + field edits) there and opens the gallery —
+                      see lib/tailorTemplateHandoff.ts. */}
+                  <Button
+                    variant="outline"
+                    size="default"
+                    data-tailor-change-template
+                    disabled={!tailorStructuredResume}
+                    onClick={() => {
+                      if (!tailorStructuredResume) return;
+                      const url = handOffForTemplateChange(
+                        applyFieldOverridesToStructured(
+                          patchStructuredWithOverrides(tailorStructuredResume, tailorBulletAnalysis, tailorLineOverrides),
+                          tailorFieldOverrides,
+                        ),
+                      );
+                      if (url) router.push(url);
+                      else setAnalyzeError("Couldn't carry this résumé to the templates. Try again, or download it first.");
+                    }}
+                    title={tailorStructuredResume
+                      ? "Open this résumé in another template — your content comes with it"
+                      : "Available once your résumé has been read"}
+                    style={{
+                      color: "var(--text)",
+                      fontWeight: 600,
+                      borderColor: "var(--border-strong, var(--border))",
+                      background: "var(--surface)",
+                    }}
+                  >
+                    Change template
                   </Button>
                 </div>
               </header>

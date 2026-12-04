@@ -29,7 +29,10 @@ import { stashTailorPrefillFromLibrary } from "@/lib/tailorPrefill";
 import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
 import ShareButton from "./ShareButton";
-import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, type LibraryItem } from "@/lib/supabase";
+import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, tailoredItem, type LibraryItem } from "@/lib/supabase";
+import { topIssueLabels } from "@/lib/libraryCardText";
+import { analysisDownloadKind, fixedDownloadHref } from "@/lib/fixedPdfDownload";
+import { hasPersistedEdits } from "@/store/resumeAnalyzeStore";
 import { RESUME_LIBRARY_CHANGED_EVENT } from "@/lib/resumeLibraryEvents";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
 import { stashTemplateBuilderStructuredPrefillFromAnalysisResult } from "@/lib/templateBuilderPrefill";
@@ -53,6 +56,16 @@ const LIBRARY_TABS: { key: FilterKey; label: string }[] = [
 ];
 
 /** Aligns with Analyze bullet bands: strong ≥70, improvable 55–69, weak &lt;55 */
+/** Fixed résumé (edits applied) or the original upload — see lib/fixedPdfDownload. */
+function downloadKindFor(item: LibraryItem): "fixed" | "original" | null {
+  if (item.kind !== "analyzed") return null;
+  return analysisDownloadKind({
+    hasBrowserEdits: hasPersistedEdits(item.id),
+    isSavedVersion: !!item.analysis.parentId || (item.analysis.version ?? 1) > 1,
+    hasOriginalPdf: !!item.analysis.sourcePdfUrl,
+  });
+}
+
 function matchScoreBand(score: number): "strong" | "mid" | "weak" {
   if (score >= 70) return "strong";
   if (score >= 55) return "mid";
@@ -65,21 +78,12 @@ function analysisResult(item: LibraryItem): Record<string, unknown> {
     : {};
 }
 
-function issueLabel(raw: unknown): string {
-  if (typeof raw === "string") return raw.trim();
-  if (!raw || typeof raw !== "object") return "";
-  const obj = raw as Record<string, unknown>;
-  for (const key of ["issue", "title", "description", "whyItMatters", "suggestion"]) {
-    const value = obj[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return "";
-}
-
 function getAnalysisIssues(item: LibraryItem, limit = 2): string[] {
-  const issues = analysisResult(item).topIssues;
-  if (!Array.isArray(issues)) return [];
-  return issues.map(issueLabel).filter(Boolean).slice(0, limit);
+  if (item.kind !== "analyzed") return [];
+  // The list query projects topIssues; `result` is only loaded on open.
+  const listed = item.analysis.topIssues;
+  if (listed && listed.length) return listed.slice(0, limit);
+  return topIssueLabels(analysisResult(item).topIssues, limit);
 }
 
 function getAnalysisExtractedText(item: LibraryItem): string {
@@ -174,7 +178,14 @@ export default function ResumeLibrary({ onUseAsBase }: {
       return items.find(item => item.kind === "cover_letter" && item.id === selectedCoverLetterId) ?? null;
     }
     if (selectedFolder) {
-      return items.find(item => item.kind === "tailored" && item.record.folder === selectedFolder) ?? null;
+      for (const item of items) {
+        if (item.kind !== "tailored") continue;
+        if (item.record.folder === selectedFolder) return item;
+        // An earlier run of a job is folded under the job's newest card.
+        const run = item.runs?.find(r => r.folder === selectedFolder);
+        if (run) return tailoredItem(run, item.runs);
+      }
+      return null;
     }
     return null;
   }, [items, selectedAnalysisId, selectedBuilderId, selectedFolder, selectedCoverLetterId, selectedVersionId]);
@@ -240,6 +251,11 @@ export default function ResumeLibrary({ onUseAsBase }: {
 
   const exportAnalysisPdf = async (item: LibraryItem) => {
     if (item.kind !== "analyzed" || exportingPdfId) return;
+    if (downloadKindFor(item) === "fixed") {
+      // Analyze re-applies this browser's fixes and exports its preview.
+      router.push(fixedDownloadHref(item.id));
+      return;
+    }
     const url = resolvePdfUrl(item.analysis.sourcePdfUrl);
     if (!url) {
       setPdfExportError({ id: item.id, message: "No PDF is stored for this résumé." });
@@ -379,7 +395,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
             top: 0;
             right: 0;
             bottom: 0;
-            width: min(100%, 400px) !important;
+            width: min(100%, 560px) !important;
             max-width: 100vw;
             z-index: 200;
             box-shadow: -12px 0 36px rgba(15, 23, 42, 0.18);
@@ -793,6 +809,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
                           : item.kind === "cover_letter"
                             ? selectedCoverLetterId === item.id
                             : selectedFolder === item.record.folder
+                              || !!item.runs?.some(r => r.folder === selectedFolder)
                     }
                     stagger={Math.min(i % 5, 4)}
                     userId={userId}
@@ -816,6 +833,8 @@ export default function ResumeLibrary({ onUseAsBase }: {
         {selectedFolder || selectedAnalysisId || selectedBuilderId || selectedCoverLetterId || selectedVersionId ? (
           <LibraryResumeDetailPanel
             item={selectedItem}
+            onSelectRun={(folder) => router.push(`/?view=library&resume=${encodeURIComponent(folder)}`)}
+            exportLabel={selectedItem && downloadKindFor(selectedItem) === "fixed" ? "Download fixed PDF" : "Download PDF"}
             loading={loading}
             notFound={!loading && !selectedItem}
             onClose={closeDetail}
@@ -1124,10 +1143,12 @@ function ResumeCard({
               onExportPdf();
             }}
             disabled={exportingPdf}
-            title="Download the stored résumé PDF"
+            title={downloadKindFor(item) === "fixed"
+              ? "Download the résumé with your fixes applied"
+              : "Download the résumé PDF you uploaded"}
             style={actionBtnGhost}
           >
-            {exportingPdf ? "Exporting…" : "Export PDF"}
+            {exportingPdf ? "Exporting…" : downloadKindFor(item) === "fixed" ? "Download fixed PDF" : "Download PDF"}
           </Button>
           {exportPdfError ? (
             <span style={{ flexBasis: "100%", fontSize: 12, color: "var(--red)", lineHeight: 1.4 }}>
