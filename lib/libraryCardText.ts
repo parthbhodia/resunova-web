@@ -77,3 +77,57 @@ export function topIssueLabels(topIssues: unknown, limit = 3): string[] {
   if (!Array.isArray(topIssues)) return [];
   return topIssues.map(issueLabel).filter(Boolean).slice(0, limit);
 }
+
+/* ── Tailored runs of one job ───────────────────────────────────────────── */
+
+/**
+ * One job, one card. A Tailor match is saved per folder, and the folder is
+ * built from company + role, so scanning one posting before and after filling
+ * the company field (or with a different résumé) left near-identical cards
+ * side by side. Runs that share a job description are grouped; the newest is
+ * the card, and the detail panel lists every run so none is hidden.
+ */
+export function jdGroupKey(jobDescription: string | null | undefined): string | null {
+  const s = (jobDescription ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+  return s ? s : null;
+}
+
+export function groupTailoredRuns<T extends { job_description?: string | null; created_at: string }>(
+  records: T[],
+): { latest: T; runs: T[] }[] {
+  const groups = new Map<string, T[]>();
+  const out: { latest: T; runs: T[] }[] = [];
+  const sorted = [...records].sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+  for (const r of sorted) {
+    const key = jdGroupKey(r.job_description);
+    if (!key) {
+      out.push({ latest: r, runs: [r] });
+      continue;
+    }
+    const g = groups.get(key);
+    if (g) g.push(r);
+    else {
+      const runs = [r];
+      groups.set(key, runs);
+      out.push({ latest: r, runs });
+    }
+  }
+  return out;
+}
+
+/** "Role · Company" (or whichever is real) for the detail panel's Job row. */
+export function jobHeadline(company: string | null | undefined, role: string | null | undefined): string {
+  const c = isPlaceholder(company) ? "" : company!.trim();
+  const r = isPlaceholder(role) ? "" : role!.trim();
+  if (c && r) return `${r} · ${c}`;
+  return r || c || "—";
+}
+
+/** Non-empty lines of a stored résumé text, for a paper-style preview. */
+export function previewLines(text: string | null | undefined, limit = 60): string[] {
+  return (text ?? "")
+    .split(/\n+/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(0, limit);
+}

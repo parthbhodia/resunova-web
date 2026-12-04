@@ -116,3 +116,55 @@ describe("fetchLibraryItems", () => {
     expect(items.map(i => i.id)).toEqual(["r1", "a1"]);
   });
 });
+
+/* ── one job, one card ─────────────────────────────────────────────────── */
+
+import { groupTailoredRuns, jobHeadline, previewLines } from "@/lib/libraryCardText";
+
+describe("groupTailoredRuns", () => {
+  const JD = "AI Search Product Engineer\n\nBuild LLM search.";
+  it("folds runs of the same job description into one, newest first", () => {
+    const groups = groupTailoredRuns([
+      { folder: "a", job_description: JD, created_at: "2026-12-02T04:38:53Z" },
+      { folder: "b", job_description: "  ai search product engineer build llm search. ", created_at: "2026-12-03T08:24:22Z" },
+      { folder: "c", job_description: "Data Engineer", created_at: "2026-11-27T02:45:40Z" },
+      { folder: "d", job_description: JD, created_at: "2026-12-02T04:41:10Z" },
+      { folder: "e", job_description: null, created_at: "2026-12-04T00:00:00Z" },
+      { folder: "f", job_description: "", created_at: "2026-12-04T00:00:01Z" },
+    ]);
+    expect(groups.map(g => g.latest.folder)).toEqual(["f", "e", "b", "c"]);
+    expect(groups[2].runs.map(r => r.folder)).toEqual(["b", "d", "a"]);
+    // Runs without a job description are never merged with each other.
+    expect(groups[0].runs).toHaveLength(1);
+    expect(groups[1].runs).toHaveLength(1);
+  });
+
+  it("names the job for the panel's Job row", () => {
+    expect(jobHeadline("Google", "AI Search Engineer")).toBe("AI Search Engineer · Google");
+    expect(jobHeadline("—", "AI Search Engineer")).toBe("AI Search Engineer");
+    expect(jobHeadline("Google", "—")).toBe("Google");
+    expect(jobHeadline("—", "")).toBe("—");
+  });
+
+  it("previews non-empty lines", () => {
+    expect(previewLines("Jane Doe\n\n  Engineer  \n\nSkills", 2)).toEqual(["Jane Doe", "Engineer"]);
+    expect(previewLines(null)).toEqual([]);
+  });
+});
+
+describe("fetchLibraryItems groups tailored runs", () => {
+  it("shows one card per job, the newest run, with every run attached", async () => {
+    const JD = "AI Search / LLM Product Engineer — build search.";
+    tableData.resumes = [
+      { id: "r3", folder: "tailor_match_Google_AISearch", company: "Google", role: "AI Search / LLM Product Engineer", score: 42, job_description: JD, created_at: "2026-12-03T08:24:22Z" },
+      { id: "r2", folder: "tailor_match_Google_role_74467616", company: "Google", role: "AI Search / LLM Product Engineer", score: 42, job_description: JD, created_at: "2026-12-02T04:41:10Z" },
+      { id: "r1", folder: "tailor_match_co_role_74467616", company: "—", role: "AI Search Product Engineer", score: 42, job_description: JD, created_at: "2026-12-02T04:38:53Z" },
+    ];
+    tableData.resume_analyses = [];
+    const items = await fetchLibraryItems();
+    const tailored = items.filter(i => i.kind === "tailored");
+    expect(tailored).toHaveLength(1);
+    expect(tailored[0]).toMatchObject({ id: "r3", title: "Google", subtitle: "AI Search / LLM Product Engineer · 3 scans" });
+    expect(tailored[0].kind === "tailored" && tailored[0].runs?.map(r => r.id)).toEqual(["r3", "r2", "r1"]);
+  });
+});

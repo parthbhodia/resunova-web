@@ -16,11 +16,13 @@ vi.mock("@/lib/supabase", () => ({
   getSupabaseClient: () => ({
     auth: {
       getSession: async () => ({ data: { session: { user: { id: "u1" } } } }),
+      getUser: async () => ({ data: { user: { id: "u1" } } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
     },
   }),
   fetchLibraryItems: mockItems,
   deleteBuilderResume: vi.fn(),
+  tailoredItem: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -61,5 +63,57 @@ describe("Library analyzed card", () => {
     expect(screen.getAllByText("Jane_Doe_Resume.pdf").length).toBeGreaterThan(0);
     expect(screen.getAllByText("No metrics in experience bullets").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Summary is generic").length).toBeGreaterThan(0);
+  });
+});
+
+/* ── tailored detail panel ─────────────────────────────────────────────── */
+
+import { fireEvent } from "@testing-library/react";
+import LibraryResumeDetailPanel from "@/components/LibraryResumeDetailPanel";
+import type { ResumeRecord } from "@/lib/types";
+
+vi.mock("@/components/ResumePublicLinkSettings", () => ({ default: () => null }));
+
+function run(folder: string, created_at: string, profile: string): ResumeRecord {
+  return {
+    id: folder, folder, company: "Google", role: "AI Search Engineer", model_used: "m",
+    tex_path: null, pdf_url: null, score: 42, verdict: "Strong backend, thin on LLM evals.",
+    job_description: "Be prepared to discuss your knowledge and use of AI tools.\nBuild LLM search.",
+    resume_doc: { profile }, created_at,
+  };
+}
+
+describe("tailored detail panel", () => {
+  const runs = [
+    run("f3", "2026-12-03T08:24:22Z", "Jane Doe\nSenior Engineer\nBuilt search ranking"),
+    run("f2", "2026-12-02T04:41:10Z", "John Roe\nEngineer"),
+  ];
+  const item: LibraryItem = {
+    kind: "tailored", key: "tailored:f3", id: "f3", title: "Google", subtitle: "AI Search Engineer · 2 scans",
+    score: 42, createdAt: runs[0].created_at, isDefault: false, record: runs[0], runs,
+  };
+  const noop = () => {};
+
+  it("shows the job, the résumé that was scored, the JD, and every run", () => {
+    const onSelectRun = vi.fn();
+    render(
+      <LibraryResumeDetailPanel
+        item={item} loading={false} notFound={false} onClose={noop} onTailorNewJob={noop}
+        onOpenAnalysis={noop} onExportPdf={noop} onTailorAnalysis={noop} onEditInTemplateBuilder={noop}
+        onOpenInBuilder={noop} onDeleteBuilder={noop} onSelectRun={onSelectRun}
+      />,
+    );
+    // "Job posted" used to show the JD's first sentence; it is the job now.
+    expect(screen.queryByText("Job posted")).toBeNull();
+    expect(screen.getAllByText("AI Search Engineer · Google").length).toBeGreaterThan(0);
+    // No template row when the run had no template.
+    expect(screen.queryByText("Template")).toBeNull();
+    // The résumé text stands in for the missing PDF.
+    expect(screen.getByTestId("library-resume-text-preview").textContent).toContain("Built search ranking");
+    expect(screen.getByText("Strong backend, thin on LLM evals.")).toBeTruthy();
+    expect(screen.getByText(/Build LLM search\./)).toBeTruthy();
+    expect(screen.getByText("Scans of this job (2)")).toBeTruthy();
+    fireEvent.click(screen.getByText(/John Roe/));
+    expect(onSelectRun).toHaveBeenCalledWith("f2");
   });
 });

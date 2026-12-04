@@ -4,7 +4,7 @@ import type { ResumeRecord, Criterion, RatingsData } from "./types";
 import { type ProfileFormState, EMPTY_PROFILE } from "./profileStorage";
 import { type ExtractedProfileState, INITIAL_EXTRACTED_PROFILE } from "./resumeExtractorService";
 import { dispatchResumeLibraryChanged } from "./resumeLibraryEvents";
-import { analysisSubtitle, analysisTitle, tailoredCardText, topIssueLabels } from "./libraryCardText";
+import { analysisSubtitle, analysisTitle, groupTailoredRuns, tailoredCardText, topIssueLabels } from "./libraryCardText";
 import { coerceTemplateBuilderData } from "./coerceTemplateBuilderData";
 import { apiFetch } from "@/lib/apiClient";
 
@@ -49,6 +49,9 @@ export type LibraryItem =
       createdAt: string;
       isDefault: boolean;
       record: ResumeRecord;
+      /** Every saved run of this job (same job description), newest first;
+       *  `record` is runs[0]. Absent or length 1 when the job was run once. */
+      runs?: ResumeRecord[];
     }
   | {
       kind: "analyzed";
@@ -810,6 +813,23 @@ export async function deleteCoverLetter(id: string): Promise<void> {
   dispatchResumeLibraryChanged();
 }
 
+/** A tailored Library item for one run, carrying every run of its job. */
+export function tailoredItem(record: ResumeRecord, runs: ResumeRecord[] = [record]): LibraryItem {
+  const text = tailoredCardText(record.company, record.role);
+  return {
+    kind: "tailored",
+    key: `tailored:${runs[0]?.folder ?? record.folder}`,
+    id: record.id,
+    title: text.title,
+    subtitle: runs.length > 1 ? `${text.subtitle} · ${runs.length} scans` : text.subtitle,
+    score: record.score,
+    createdAt: record.created_at,
+    isDefault: !!record.is_default,
+    record,
+    runs,
+  };
+}
+
 /** Unified Library feed: generated/tailored artifacts plus saved Analyze runs. */
 export async function fetchLibraryItems(): Promise<LibraryItem[]> {
   const [resumes, analyses, builders] = await Promise.all([
@@ -818,16 +838,11 @@ export async function fetchLibraryItems(): Promise<LibraryItem[]> {
     fetchBuilderResumes(50),
   ]);
 
-  const tailored: LibraryItem[] = resumes.map((record) => ({
-    kind: "tailored",
-    key: `tailored:${record.folder}`,
-    id: record.id,
-    ...tailoredCardText(record.company, record.role),
-    score: record.score,
-    createdAt: record.created_at,
-    isDefault: !!record.is_default,
-    record,
-  }));
+  // A default résumé is never folded under another run: it is pinned first.
+  const tailored: LibraryItem[] = [
+    ...resumes.filter(r => r.is_default).map(record => ({ latest: record, runs: [record] })),
+    ...groupTailoredRuns(resumes.filter(r => !r.is_default)),
+  ].map(({ latest: record, runs }) => tailoredItem(record, runs));
 
   const analyzed: LibraryItem[] = analyses.map((analysis) => ({
     kind: "analyzed",

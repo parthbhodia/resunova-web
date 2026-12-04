@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
-import type { ResumeRecord } from "@/lib/types";
 import { apiUrl } from "@/lib/utils";
 import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
 import { getSupabaseClient } from "@/lib/supabase";
 import { type LibraryItem } from "@/lib/supabase";
+import { jobHeadline, previewLines as textPreviewLines } from "@/lib/libraryCardText";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,20 +40,6 @@ function templateLabelFromTexPath(tex: string | null | undefined): string {
   return seg.replace(/-/g, " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function jobPostedLine(meta: ResumeRecord): string {
-  const jd = meta.job_description?.trim();
-  if (!jd) return `${meta.company || "Company"} careers`;
-  const first = jd.split("\n")[0]?.trim() ?? "";
-  if (/^https?:\/\//i.test(first)) {
-    try {
-      return new URL(first).hostname.replace(/^www\./, "");
-    } catch {
-      return first.slice(0, 48);
-    }
-  }
-  return first.length > 56 ? `${first.slice(0, 53)}…` : first;
-}
-
 export default function LibraryResumeDetailPanel({
   item,
   loading,
@@ -69,6 +55,7 @@ export default function LibraryResumeDetailPanel({
   onOpenInBuilder,
   onDeleteBuilder,
   onDeleteCoverLetter,
+  onSelectRun,
 }: {
   item: LibraryItem | null;
   loading: boolean;
@@ -84,6 +71,8 @@ export default function LibraryResumeDetailPanel({
   onOpenInBuilder: () => void;
   onDeleteBuilder: () => void;
   onDeleteCoverLetter?: () => void;
+  /** Open another saved run of the same job (by folder). */
+  onSelectRun?: (folder: string) => void;
 }) {
   const [user, setUser] = useState<User | null>(null);
 
@@ -115,15 +104,22 @@ export default function LibraryResumeDetailPanel({
   const titleShort = item?.kind === "analyzed" || item?.kind === "builder"
     ? item.title
     : meta
-    ? `${meta.company}${meta.role ? ` · ${abbrevRole(meta.role)}` : ""}`
+    ? jobHeadline(meta.company, abbrevRole(meta.role ?? ""))
     : "";
+  const runs = item?.kind === "tailored" ? item.runs ?? [] : [];
+  const resumeText = meta && typeof meta.resume_doc?.profile === "string" ? meta.resume_doc.profile : "";
+  const resumeLines = textPreviewLines(resumeText);
+  const jdText = meta?.job_description?.trim() ?? "";
+  // Expanded per run: opening another run starts collapsed again.
+  const [jdOpenFolder, setJdOpenFolder] = useState<string | null>(null);
+  const jdOpen = !!meta && jdOpenFolder === meta.folder;
 
   return (
     <aside
       className="library-detail-panel"
       style={{
         flexShrink: 0,
-        width: "min(100%, 400px)",
+        width: "min(100%, 560px)",
         maxWidth: "100%",
         borderLeft: "1px solid var(--border)",
         background: "var(--surface)",
@@ -259,55 +255,149 @@ export default function LibraryResumeDetailPanel({
 
         {!loading && !notFound && item?.kind === "tailored" && meta && (
           <>
-            {/* Thumbnail preview */}
-            <div
-              style={{
-                borderRadius: 10,
-                border: "1px solid var(--border)",
-                overflow: "hidden",
-                background: "var(--surface2)",
-                marginBottom: 18,
-                height: 200,
-                position: "relative",
-              }}
-            >
-              {pdfSrc ? (
+            {/* Résumé preview: the generated PDF when there is one, else the
+                résumé text this match was scored on (match runs have no PDF). */}
+            {pdfSrc ? (
+              <div
+                style={{
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  overflow: "hidden",
+                  background: "var(--surface2)",
+                  marginBottom: 18,
+                  height: 680,
+                }}
+              >
                 <iframe
                   title={`Preview: ${meta.company}`}
                   src={pdfSrc}
-                  style={{
-                    width: "100%",
-                    height: "680px",
-                    border: "none",
-                    transform: "scale(0.28)",
-                    transformOrigin: "top left",
-                    pointerEvents: "none",
-                  }}
+                  style={{ width: "100%", height: "100%", border: "none", display: "block" }}
                 />
-              ) : (
-                <div
-                  style={{
-                    height: "100%",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "var(--dim)",
-                    fontSize: 13,
-                  }}
-                >
-                  No PDF preview
-                </div>
-              )}
-            </div>
+              </div>
+            ) : resumeLines.length ? (
+              <div
+                data-testid="library-resume-text-preview"
+                style={{
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--resume-paper-bg, #fff)",
+                  color: "var(--resume-ink, #111827)",
+                  padding: "18px 20px",
+                  fontSize: 12,
+                  lineHeight: 1.5,
+                  maxHeight: 560,
+                  overflowY: "auto",
+                  marginBottom: 18,
+                  boxShadow: "var(--shadow-card)",
+                }}
+              >
+                {resumeLines.map((line, i) => (
+                  <p key={`${i}-${line.slice(0, 24)}`} style={{ margin: i ? "5px 0 0" : 0, fontWeight: i ? 400 : 700, fontSize: i ? 12 : 15 }}>
+                    {line}
+                  </p>
+                ))}
+              </div>
+            ) : (
+              <div
+                style={{
+                  borderRadius: 10,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface2)",
+                  marginBottom: 18,
+                  height: 120,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: "var(--dim)",
+                  fontSize: 13,
+                }}
+              >
+                No PDF or résumé text saved for this run
+              </div>
+            )}
 
             <div style={{ margin: "0 0 18px", display: "grid", gap: 12 }}>
               {meta.score != null && (
                 <MetaRow label="Match score" value={`${meta.score}/100`} valueTone={scoreBand(meta.score)} />
               )}
-              <MetaRow label="Template" value={templateLabelFromTexPath(meta.tex_path)} />
-              <MetaRow label="Generated" value={dateShort} />
-              <MetaRow label="Job posted" value={jobPostedLine(meta)} />
+              <MetaRow label="Job" value={jobHeadline(meta.company, meta.role)} />
+              {meta.tex_path ? <MetaRow label="Template" value={templateLabelFromTexPath(meta.tex_path)} /> : null}
+              <MetaRow label={pdfSrc ? "Generated" : "Scanned"} value={dateShort} />
             </div>
+
+            {meta.verdict?.trim() ? (
+              <SectionBlock title="Verdict">
+                <p style={{ margin: 0, fontSize: 13, color: "var(--text)", lineHeight: 1.5 }}>{meta.verdict.trim()}</p>
+              </SectionBlock>
+            ) : null}
+
+            {runs.length > 1 ? (
+              <SectionBlock title={`Scans of this job (${runs.length})`}>
+                <div style={{ borderRadius: 10, border: "1px solid var(--border)", overflow: "hidden" }}>
+                  {runs.map((run, i) => {
+                    const current = run.folder === meta.folder;
+                    const who = textPreviewLines(
+                      typeof run.resume_doc?.profile === "string" ? run.resume_doc.profile : "",
+                      1,
+                    )[0];
+                    return (
+                      <button
+                        key={run.folder}
+                        type="button"
+                        aria-current={current ? "true" : undefined}
+                        onClick={() => { if (!current) onSelectRun?.(run.folder); }}
+                        style={{
+                          display: "flex",
+                          width: "100%",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          gap: 12,
+                          padding: "10px 12px",
+                          border: "none",
+                          borderTop: i ? "1px solid var(--border)" : "none",
+                          background: current ? "var(--accent-bg)" : "var(--surface2)",
+                          color: "var(--text)",
+                          fontSize: 13,
+                          textAlign: "left",
+                          cursor: current ? "default" : "pointer",
+                          fontFamily: "inherit",
+                        }}
+                      >
+                        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {new Date(run.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                          {who ? <span style={{ color: "var(--muted)" }}>{` · ${who.slice(0, 48)}`}</span> : null}
+                        </span>
+                        <span style={{ fontWeight: 700, flexShrink: 0 }}>{run.score != null ? `${run.score}/100` : "—"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </SectionBlock>
+            ) : null}
+
+            {jdText ? (
+              <SectionBlock title="Job description">
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 13,
+                    color: "var(--text)",
+                    lineHeight: 1.5,
+                    whiteSpace: "pre-wrap",
+                    ...(jdOpen ? {} : { display: "-webkit-box", WebkitLineClamp: 8, WebkitBoxOrient: "vertical" as const, overflow: "hidden" }),
+                  }}
+                >
+                  {jdText}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setJdOpenFolder(jdOpen ? null : meta.folder)}
+                  style={{ marginTop: 8, padding: 0, border: "none", background: "none", color: "var(--accent)", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}
+                >
+                  {jdOpen ? "Show less" : "Show full description"}
+                </button>
+              </SectionBlock>
+            ) : null}
 
             {meta.criteria && meta.criteria.length > 0 && (
               <div style={{ marginBottom: 18 }}>
@@ -490,7 +580,7 @@ function AnalyzedDetails({
       ? result.categoryScores as Record<string, unknown>
       : {};
   const extractedText = typeof result.extractedText === "string" ? result.extractedText.trim() : "";
-  const previewLines = extractedText.split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 12);
+  const previewLines = extractedText.split(/\n+/).map((line) => line.trim()).filter(Boolean).slice(0, 60);
 
   return (
     <>
@@ -568,7 +658,7 @@ function AnalyzedDetails({
             <iframe
               title="Analyzed résumé PDF"
               src={sourcePdfUrl.startsWith("http") ? sourcePdfUrl : apiUrl(sourcePdfUrl.startsWith("/") ? sourcePdfUrl : `/${sourcePdfUrl}`)}
-              style={{ width: "100%", height: 280, border: "none", display: "block" }}
+              style={{ width: "100%", height: 640, border: "none", display: "block" }}
             />
           </div>
           <a
@@ -605,8 +695,8 @@ function AnalyzedDetails({
             padding: "14px 16px",
             fontSize: 11,
             lineHeight: 1.45,
-            maxHeight: 220,
-            overflow: "hidden",
+            maxHeight: 480,
+            overflowY: "auto",
             boxShadow: "var(--shadow-card)",
           }}
         >

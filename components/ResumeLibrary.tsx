@@ -29,7 +29,7 @@ import { stashTailorPrefillFromLibrary } from "@/lib/tailorPrefill";
 import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
 import ShareButton from "./ShareButton";
-import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, type LibraryItem } from "@/lib/supabase";
+import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, tailoredItem, type LibraryItem } from "@/lib/supabase";
 import { topIssueLabels } from "@/lib/libraryCardText";
 import { RESUME_LIBRARY_CHANGED_EVENT } from "@/lib/resumeLibraryEvents";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
@@ -166,7 +166,14 @@ export default function ResumeLibrary({ onUseAsBase }: {
       return items.find(item => item.kind === "cover_letter" && item.id === selectedCoverLetterId) ?? null;
     }
     if (selectedFolder) {
-      return items.find(item => item.kind === "tailored" && item.record.folder === selectedFolder) ?? null;
+      for (const item of items) {
+        if (item.kind !== "tailored") continue;
+        if (item.record.folder === selectedFolder) return item;
+        // An earlier run of a job is folded under the job's newest card.
+        const run = item.runs?.find(r => r.folder === selectedFolder);
+        if (run) return tailoredItem(run, item.runs);
+      }
+      return null;
     }
     return null;
   }, [items, selectedAnalysisId, selectedBuilderId, selectedFolder, selectedCoverLetterId, selectedVersionId]);
@@ -371,7 +378,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
             top: 0;
             right: 0;
             bottom: 0;
-            width: min(100%, 400px) !important;
+            width: min(100%, 560px) !important;
             max-width: 100vw;
             z-index: 200;
             box-shadow: -12px 0 36px rgba(15, 23, 42, 0.18);
@@ -785,6 +792,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
                           : item.kind === "cover_letter"
                             ? selectedCoverLetterId === item.id
                             : selectedFolder === item.record.folder
+                              || !!item.runs?.some(r => r.folder === selectedFolder)
                     }
                     stagger={Math.min(i % 5, 4)}
                     userId={userId}
@@ -808,6 +816,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
         {selectedFolder || selectedAnalysisId || selectedBuilderId || selectedCoverLetterId || selectedVersionId ? (
           <LibraryResumeDetailPanel
             item={selectedItem}
+            onSelectRun={(folder) => router.push(`/?view=library&resume=${encodeURIComponent(folder)}`)}
             loading={loading}
             notFound={!loading && !selectedItem}
             onClose={closeDetail}
