@@ -6,6 +6,10 @@ import type { User } from "@supabase/supabase-js";
 import { apiUrl } from "@/lib/utils";
 import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
+
+/** Loaded on Share only: it pulls in the résumé and cover letter previews. */
+const shareHtmlFor = (item: LibraryItem) =>
+  import("@/lib/libraryShareHtml").then(m => m.shareHtmlFor(item));
 import { getSupabaseClient } from "@/lib/supabase";
 import { type LibraryItem } from "@/lib/supabase";
 import { jobHeadline, previewLines as textPreviewLines } from "@/lib/libraryCardText";
@@ -173,6 +177,7 @@ export default function LibraryResumeDetailPanel({
               folder={shareTarget.folder}
               pdfUrl={shareTarget.pdfUrl}
               userId={user?.id ?? null}
+              renderHtml={shareTarget.render && item ? () => shareHtmlFor(item) : undefined}
               triggerStyle={{ height: 36, padding: "0 12px", borderRadius: "var(--radius, 8px)" }}
             />
           ) : null}
