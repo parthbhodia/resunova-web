@@ -1,6 +1,12 @@
 {
-  "updated": "2026-11-09T20:25:39Z",
+  "updated": "2026-12-04T08:10:28Z",
   "events": [
+    {
+      "at": "2026-12-03T21:14:38.226716+00:00",
+      "kind": "ui",
+      "state": "crash",
+      "detail": "/ Failed to load chunk /_next/static/chunks/0vvrp6kryz.zu.js?dpl=dpl_BETx2DNawBVRmrKvrzYfvCCUSUA1 from module 42298"
+    },
     {
       "at": "2026-11-09T15:53:22.127981+00:00",
       "kind": "ui",
