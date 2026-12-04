@@ -576,6 +576,14 @@ export default function TemplateBuilderClient() {
     }),
   );
 
+  // "Change template": the same gallery, re-opened over live content. Unlike
+  // the first-run picker it can be opened any number of times, and picking
+  // restyles only. `?changeTemplate=1` opens it on arrival — Tailor sends
+  // people here that way with their tailored content as the prefill.
+  const [changeTemplateOpen, setChangeTemplateOpen] = useState(
+    () => (searchParams?.get("changeTemplate") ?? "") === "1",
+  );
+
   const showFeedback = useCallback((kind: "success" | "error" | "info", message: string) => {
     setFeedbackToast({ kind, message });
     if (kind === "success") {
@@ -856,6 +864,8 @@ export default function TemplateBuilderClient() {
     { id: "add-work", group: "add", label: "Add a position", run: () => { setMode("content"); store.addWork(); } },
     { id: "add-edu", group: "add", label: "Add education", run: () => { setMode("content"); store.addEducation(); } },
     { id: "add-proj", group: "add", label: "Add a project", run: () => { setMode("content"); store.addProject(); } },
+    { id: "change-template", group: "design", label: "Change template", keywords: "template gallery style look",
+      run: () => setChangeTemplateOpen(true) },
     { id: "design", group: "design", label: "Change template or layout", keywords: "font colour color style",
       run: () => setMode(narrow ? "design" : "content") },
     { id: "ats", group: "review", label: "Check ATS score", keywords: "job match review",
@@ -939,8 +949,32 @@ export default function TemplateBuilderClient() {
     showFeedback("info", "Example opened. Replace the sample details with your own.");
   };
 
+  const closeChangeTemplate = () => {
+    setChangeTemplateOpen(false);
+    // Drop the arrival flag so a refresh lands in the editor, not the gallery.
+    if (searchParams?.get("changeTemplate")) router.replace("/template-builder/");
+  };
+  const pickChangedTemplate = (presetId: TBStylePreset) => {
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId);
+    // Customization only — applyStylePresetTo never touches content.
+    if (preset) applyStylePresetTo(store, preset, data.customization.layout);
+    markTemplateChosen();
+    closeChangeTemplate();
+    if (preset) showFeedback("info", `Switched to ${preset.label}. Your content is unchanged.`);
+  };
+
   // Every hook above this line. The picker replaces the editor on a cold open
   // and is dismissed for good by either branch.
+  if (changeTemplateOpen) {
+    return (
+      <TemplateFirstRunPicker
+        mode="change"
+        currentPresetId={data.customization.stylePreset}
+        onPick={pickChangedTemplate}
+        onSkip={closeChangeTemplate}
+      />
+    );
+  }
   if (showFirstRunPicker) {
     return (
       <TemplateFirstRunPicker
@@ -997,6 +1031,7 @@ export default function TemplateBuilderClient() {
         onOpenReview={() => { setMode("review"); setPanelOpen(true); }}
         onLoadExample={store.reset}
         onImport={() => { setImportError(null); importFileRef.current?.click(); }}
+        onChangeTemplate={() => setChangeTemplateOpen(true)}
         onSave={() => void handleSaveToLibrary()}
         onDownload={handleDownload}
         importing={importing}

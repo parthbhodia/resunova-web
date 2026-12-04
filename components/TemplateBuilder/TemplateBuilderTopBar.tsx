@@ -33,6 +33,7 @@ import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import CloudUploadIcon from "@mui/icons-material/CloudUpload";
 import DownloadIcon from "@mui/icons-material/Download";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import PaletteIcon from "@mui/icons-material/Palette";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import SaveIcon from "@mui/icons-material/Save";
 import PageFitMeter from "@/components/canvas/PageFitMeter";
@@ -54,6 +55,8 @@ interface Props {
   onOpenReview: () => void;
   onLoadExample: () => void;
   onImport: () => void;
+  /** Re-open the template gallery over the current content (restyle only). */
+  onChangeTemplate?: () => void;
   onSave: () => void;
   onDownload: () => void;
   importing: boolean;
@@ -66,7 +69,7 @@ interface Props {
 }
 
 export default function TemplateBuilderTopBar({
-  pageFit, atsScore, atsColor, onOpenReview, onLoadExample, onImport, onSave, onDownload,
+  pageFit, atsScore, atsColor, onOpenReview, onLoadExample, onImport, onChangeTemplate, onSave, onDownload,
   importing, saveBusy, saveFlash, savedBuilderId, signedIn, isGenerating, error,
 }: Props) {
   const theme = useTheme();
@@ -86,6 +89,17 @@ export default function TemplateBuilderTopBar({
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
 
   const secondary: TopBarAction[] = [
+    // First, so it stays inline longest and leads the overflow menu. Once a
+    // résumé is imported the cold-open gallery never shows again, and on
+    // narrow widths the preset cards sit behind the Design tab — this is the
+    // one always-visible way back to the templates.
+    ...(onChangeTemplate ? [{
+      key: "change-template",
+      label: "Change template",
+      icon: <PaletteIcon fontSize="small" />,
+      onClick: onChangeTemplate,
+      tooltip: "Try another template — your content stays",
+    }] : []),
     {
       key: "example",
       label: "Load example",

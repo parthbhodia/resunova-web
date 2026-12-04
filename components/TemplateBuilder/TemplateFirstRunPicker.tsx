@@ -40,11 +40,24 @@ export default function TemplateFirstRunPicker({
   onPick,
   onPickExample,
   onSkip,
+  mode = "first-run",
+  currentPresetId,
 }: {
   onPick: (presetId: TBStylePreset) => void;
   onPickExample?: (data: TBResumeData) => void;
   onSkip: () => void;
+  /**
+   * "change" re-opens the gallery over a résumé that already has content
+   * (an import, an Analyze or Tailor hand-off, saved work). Picking there
+   * restyles only — the example search is hidden because starting from an
+   * example REPLACES the document, which is exactly what someone who just
+   * imported their résumé must not be offered from a "Change template" button.
+   */
+  mode?: "first-run" | "change";
+  /** Highlighted as "Current" in change mode. */
+  currentPresetId?: string;
 }) {
+  const changing = mode === "change";
   const entries = templateGalleryEntries();
   const categories = useMemo(() => exampleCategories(), []);
   const [query, setQuery] = useState("");
@@ -79,18 +92,21 @@ export default function TemplateFirstRunPicker({
   return (
     <div
       data-template-first-run
+      data-template-picker-mode={mode}
       className="mx-auto w-full max-w-[1120px] px-4 py-8 md:px-8"
     >
       <header className="mb-5">
         <h1 className="text-[24px] font-bold tracking-tight text-[var(--text)]">
-          Start your résumé
+          {changing ? "Change template" : "Start your résumé"}
         </h1>
         <p className="mt-1.5 max-w-[64ch] text-[14px] text-[var(--muted)]">
-          Search your role to open a finished example you can edit, or pick a look and
-          write from scratch. Either way it exports an ATS-safe PDF, free and without an
-          account.
+          {changing
+            ? "Pick a new look. Your content stays exactly as it is — only the type, colour and layout change, and you can switch again any time."
+            : "Search your role to open a finished example you can edit, or pick a look and write from scratch. Either way it exports an ATS-safe PDF, free and without an account."}
         </p>
       </header>
+
+      {!changing && (<>
 
       {/* Search a role. The index carries only scalars, so this renders with
           no catalog weight; the chosen example's document loads on click. */}
@@ -205,24 +221,36 @@ export default function TemplateFirstRunPicker({
           )}
         </section>
       )}
+      </>)}
 
       <h2 className="mb-3 text-[15px] font-semibold text-[var(--text)]">
-        Or pick a look and write your own
+        {changing ? "Templates" : "Or pick a look and write your own"}
       </h2>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {entries.map((t) => (
+        {entries.map((t) => {
+          const current = changing && t.id === currentPresetId;
+          return (
           <button
             key={t.id}
             type="button"
             data-first-run-card={t.id}
-            aria-label={`Start with the ${t.label} template, best for ${t.bestFor}`}
+            aria-current={current ? "true" : undefined}
+            aria-label={changing
+              ? `Switch to the ${t.label} template, best for ${t.bestFor}${current ? " (current)" : ""}`
+              : `Start with the ${t.label} template, best for ${t.bestFor}`}
             onClick={() => onPick(t.id as TBStylePreset)}
-            className="group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[color:var(--accent)]"
+            className={
+              current
+                ? "group flex flex-col rounded-2xl border-2 border-[color:var(--accent)] bg-[var(--surface)] p-4 text-left transition-colors"
+                : "group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[color:var(--accent)]"
+            }
           >
             <ResumeThumbnail data={t.data} height={300} zoom={0.42} />
             <span className="mt-3 flex items-baseline justify-between gap-2">
               <span className="text-[15px] font-semibold text-[var(--text)]">{t.bestFor}</span>
-              <span className="shrink-0 text-[13px] font-medium text-accent">Start &rarr;</span>
+              <span className="shrink-0 text-[13px] font-medium text-accent">
+                {changing ? (current ? "Current" : "Use this →") : "Start →"}
+              </span>
             </span>
             <span className="mt-0.5 text-[13px] leading-snug text-[var(--muted)]">
               <span className="font-medium text-[var(--text)]">{t.label}</span>
@@ -230,7 +258,8 @@ export default function TemplateFirstRunPicker({
               {t.description}
             </span>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-4">
@@ -244,7 +273,7 @@ export default function TemplateFirstRunPicker({
           onClick={onSkip}
           className="text-[13px] font-medium text-[color:var(--accent-ink)] underline underline-offset-2"
         >
-          Skip, just start writing &rarr;
+          {changing ? "Keep current template" : "Skip, just start writing →"}
         </button>
       </div>
     </div>
