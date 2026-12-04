@@ -1,6 +1,18 @@
 {
-  "updated": "2026-12-04T08:10:28Z",
+  "updated": "2026-12-04T23:47:45Z",
   "events": [
+    {
+      "at": "2026-12-04T22:43:09.408638+00:00",
+      "kind": "ui",
+      "state": "crash",
+      "detail": "/ Failed to load chunk /_next/static/chunks/0by.1sma.bitg.js?dpl=dpl_HkwrhMzLwVUxerEA8hKMFrCPjPfJ from module 42298"
+    },
+    {
+      "at": "2026-12-04T19:47:39.806183+00:00",
+      "kind": "ui",
+      "state": "crash",
+      "detail": "/ Failed to load chunk /_next/static/chunks/0xbr4xe9wemfm.js?dpl=dpl_J6vwZGyT6Cw1JHw8qjGeyn1u3qgL from module 42298"
+    },
     {
       "at": "2026-12-03T21:14:38.226716+00:00",
       "kind": "ui",
