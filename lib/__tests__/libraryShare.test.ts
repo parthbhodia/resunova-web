@@ -35,28 +35,37 @@ function tailored(record: Partial<ResumeRecord>): LibraryItem {
 
 describe("shareTargetFor", () => {
   it("shares a scan's uploaded PDF under analyze-<id>", () => {
-    expect(shareTargetFor(analyzed({ sourcePdfUrl: PDF }))).toEqual({ folder: "analyze-a1", pdfUrl: PDF });
+    expect(shareTargetFor(analyzed({ sourcePdfUrl: PDF })))
+      .toEqual({ folder: "analyze-a1", pdfUrl: PDF, render: false });
   });
 
   it("falls back to the PDF URL kept inside the analysis result", () => {
     expect(shareTargetFor(analyzed({ result: { sourcePdfUrl: PDF } } as never))?.pdfUrl).toBe(PDF);
   });
 
-  it("offers nothing for a scan with no uploaded PDF", () => {
-    expect(shareTargetFor(analyzed({ sourcePdfUrl: null }))).toBeNull();
+  it("renders a scan with no uploaded PDF instead of hiding Share", () => {
+    expect(shareTargetFor(analyzed({ sourcePdfUrl: null })))
+      .toEqual({ folder: "analyze-a1", pdfUrl: null, render: true });
   });
 
   it("shares a tailored résumé's PDF under its library folder", () => {
     expect(shareTargetFor(tailored({ pdf_url: "https://cdn.example/acme.pdf" })))
-      .toEqual({ folder: "acme_swe", pdfUrl: "https://cdn.example/acme.pdf" });
+      .toEqual({ folder: "acme_swe", pdfUrl: "https://cdn.example/acme.pdf", render: false });
   });
 
-  it("offers nothing for a tailored résumé with no PDF yet", () => {
+  it("renders a tailored run that has résumé text but no PDF", () => {
+    expect(shareTargetFor(tailored({ resume_doc: { profile: "Jane Doe\nEngineer" } })))
+      .toEqual({ folder: "acme_swe", pdfUrl: null, render: true });
+  });
+
+  it("offers nothing for a tailored run with neither a PDF nor a résumé", () => {
     expect(shareTargetFor(tailored({}))).toBeNull();
   });
 
-  it("never shares builder drafts or cover letters", () => {
-    expect(shareTargetFor({ kind: "builder" } as LibraryItem)).toBeNull();
-    expect(shareTargetFor({ kind: "cover_letter" } as LibraryItem)).toBeNull();
+  it("renders builder drafts and cover letters under <kind>-<id>", () => {
+    expect(shareTargetFor({ kind: "builder", id: "d1", builder: { data: {} } } as LibraryItem))
+      .toEqual({ folder: "builder-d1", pdfUrl: null, render: true });
+    expect(shareTargetFor({ kind: "cover_letter", id: "c1", coverLetter: { data: {} } } as LibraryItem))
+      .toEqual({ folder: "cover-c1", pdfUrl: null, render: true });
   });
 });
