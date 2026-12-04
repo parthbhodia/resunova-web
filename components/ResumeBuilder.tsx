@@ -432,6 +432,7 @@ function saveBuilderSessionToDraft(session: BuilderSessionV1) {
 
 type TailorAbortKind = "scan" | "suggest" | "generate" | "rescore";
 type TailorAbortSlot = Partial<Record<TailorAbortKind, AbortController>>;
+const TAILOR_JOB_ABORTS = new Map<string, TailorAbortSlot>();
 
 function takeJobAbort(map: Map<string, TailorAbortSlot>, jobId: string, kind: TailorAbortKind): AbortController {
   const slot = map.get(jobId) ?? {};
@@ -701,7 +702,10 @@ export default function ResumeBuilder({
     setSuggestResearchQueries([]);
     setSuggestResearchSources([]);
   }, [resetSuggestions, selectSuggestion, setSuggestError]);
-  const jobAbortRef = useRef<Map<string, TailorAbortSlot>>(new Map());
+  // Module-level, like the store's in-flight lists: a request started before
+  // the user left for another nav item stays cancellable (close tab, start
+  // over, a re-run) by the page they come back to.
+  const jobAbortRef = useRef<Map<string, TailorAbortSlot>>(TAILOR_JOB_ABORTS);
   const resetActiveTailorWork = useCallback(() => {
     const id = useTailorWorkspaceStore.getState().activeId;
     abortTailorJob(jobAbortRef.current, id);
@@ -754,12 +758,10 @@ export default function ResumeBuilder({
     setProfileSyncUpsell(null);
   }, [clearSuggestionsState, resetActiveTailorWork, saveStatus]);
 
-  useEffect(() => {
-    const map = jobAbortRef.current;
-    return () => {
-      for (const id of [...map.keys()]) abortTailorJob(map, id);
-    };
-  }, []);
+  // No abort on unmount. Leaving for another nav item mid-scan used to cancel
+  // the scan, so coming back showed the intake form and the work was lost.
+  // Every request writes its outcome to the job in the store by id, and the
+  // switcher shows it on the page that is mounted when it lands.
 
   const builderMainScrollRef = useRef<HTMLElement | null>(null);
   /** The sticky results header + the results workspace, so the pinned preview

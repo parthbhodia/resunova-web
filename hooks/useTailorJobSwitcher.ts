@@ -14,6 +14,7 @@ import {
   markTailorWorkspaceMemory,
   tailorWorkspaceHasMemory,
   useTailorWorkspaceStore,
+  type TailorInflightKind,
 } from "@/store/tailorWorkspaceStore";
 import {
   MAX_OPEN_TAILOR_JOBS,
@@ -50,7 +51,8 @@ export type PastedTailorJob = {
 type SwitcherArgs = {
   getWork: () => TailorJobFields;
   apply: (job: TailorJobTarget) => void;
-  /** The visible job changed. Sync loaders. Do not cancel the job that was left. */
+  /** The visible job changed, or work from before this mount settled. Sync
+   *  loaders from the store's in-flight lists. Do not cancel the job that was left. */
   onLeave?: () => void;
   /** The job was closed. Cancel work that would otherwise finish with nowhere to land. */
   onDismiss?: (id: string) => void;
@@ -135,6 +137,43 @@ export function useTailorJobSwitcher(args: SwitcherArgs) {
       commitActive();
     };
   }, [ready, commitActive]);
+
+  // Work started before this mount (the user went to another nav item and
+  // came back mid-scan) keeps running and lands in the store. Show its
+  // loader now, and the job once it lands: the setters it would have called
+  // belonged to the page that unmounted.
+  useEffect(() => {
+    if (!ready) return;
+    const adopted = new Set<string>();
+    const { inflight } = useTailorWorkspaceStore.getState();
+    for (const kind of Object.keys(inflight) as TailorInflightKind[]) {
+      for (const id of inflight[kind]) adopted.add(`${kind}:${id}`);
+    }
+    onLeaveRef.current?.();
+    if (adopted.size === 0) return;
+    return useTailorWorkspaceStore.subscribe((state) => {
+      let landedOnScreen = false;
+      let reshow = false;
+      for (const key of [...adopted]) {
+        const cut = key.indexOf(":");
+        const kind = key.slice(0, cut) as TailorInflightKind;
+        const id = key.slice(cut + 1);
+        if (state.inflight[kind].includes(id)) continue;
+        adopted.delete(key);
+        if (id !== state.activeId) continue;
+        landedOnScreen = true;
+        // Coach suggestions stream into their own store, which outlived the
+        // page; the job's snapshot of them is older than what is on screen.
+        if (kind !== "suggest") reshow = true;
+      }
+      if (!landedOnScreen) return;
+      if (reshow) {
+        const job = state.targets.find((t) => t.id === state.activeId);
+        if (job) show(job);
+      }
+      onLeaveRef.current?.();
+    });
+  }, [ready, show]);
 
   const focusJob = useCallback((id: string) => {
     const store = useTailorWorkspaceStore.getState();
