@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSuggestionsStore } from "@/store/suggestionsStore";
 import {
+  liveWithoutResumeLayer,
   markTailorWorkspaceMemory,
   tailorWorkspaceHasMemory,
   useTailorWorkspaceStore,
@@ -111,7 +112,7 @@ export function useTailorJobSwitcher(args: SwitcherArgs) {
         && job.work.company === snap.company
         && job.work.jd === snap.jd
       ) {
-        store.patch(job.id, snap);
+        store.patch(job.id, liveWithoutResumeLayer(snap));
       }
       const next = useTailorWorkspaceStore.getState().activeJob();
       if (next) show(next);
@@ -124,6 +125,10 @@ export function useTailorJobSwitcher(args: SwitcherArgs) {
     };
     useTailorWorkspaceStore.getState().hydrateFromDraft(live);
     markTailorWorkspaceMemory();
+    // The page mounted showing the shared résumé. A refreshed tab that had
+    // tailored it gets its own copy back.
+    const restored = useTailorWorkspaceStore.getState().activeJob();
+    if (restored?.work.tailoredResume) applyRef.current(restored);
     setReady(true);
   }, [show]);
 

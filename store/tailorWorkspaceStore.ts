@@ -16,7 +16,21 @@ import {
   withTailorJobWork,
   type TailorJobTarget,
   type TailorJobWork,
+  type TailorResumeDoc,
 } from "@/lib/tailorJobTarget";
+
+/**
+ * The page's live snapshot at boot shows the base résumé, so its
+ * `tailoredResume` is null. Never let that erase a tab's saved copy.
+ */
+export function liveWithoutResumeLayer<T extends { tailoredResume?: TailorResumeDoc | null }>(
+  live: T,
+): Omit<T, "tailoredResume"> | T {
+  if (live.tailoredResume) return live;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { tailoredResume, ...rest } = live;
+  return rest;
+}
 
 export type TailorInflightKind = "scan" | "suggest" | "generate" | "rescore";
 
@@ -56,6 +70,8 @@ type TailorWorkspaceState = {
   addPrepared: (job: TailorJobTarget) => string | null;
   close: (id: string) => void;
   hydrateFromDraft: (live: TailorJobWork) => void;
+  /** Rewrite every tab's own résumé copy, e.g. drop them all for a new upload. */
+  mapTailoredResumes: (fn: (doc: TailorResumeDoc, job: TailorJobTarget) => TailorResumeDoc | null) => void;
   activeJob: () => TailorJobTarget | null;
 };
 
@@ -86,7 +102,10 @@ function persistTargets(targets: TailorJobTarget[], activeId: string): void {
     tailorJobs: withoutResults,
     activeTailorJobId: activeId,
   });
-  if (!slimOk) {
+  if (slimOk) return;
+  // A tab without its copy reads the shared résumé: less tailored, never wrong.
+  const slimmest = withoutResults.map((job) => ({ ...job, tailoredResume: null }));
+  if (!patchBuilderDraft({ tailorJobs: slimmest, activeTailorJobId: activeId })) {
     console.warn("Could not save open tailor jobs in this browser.");
   }
 }
@@ -190,17 +209,33 @@ export const useTailorWorkspaceStore = create<TailorWorkspaceState>((set, get) =
       const draft = loadBuilderDraft();
       const loaded = parsePersistedTailorJobs(draft.tailorJobs);
       const requested = typeof draft.activeTailorJobId === "string" ? draft.activeTailorJobId : "";
+      const fromLive = liveWithoutResumeLayer(live);
       if (loaded.length === 0) {
         const current = get().activeJob() ?? freshJob();
-        const patched = withTailorJobWork(current, live);
+        const patched = withTailorJobWork(current, fromLive);
         set({ targets: [patched], activeId: patched.id });
         persistTargets([patched], patched.id);
         return;
       }
       const activeId = loaded.some((job) => job.id === requested) ? requested : loaded[0].id;
-      const targets = loaded.map((job) => (job.id === activeId ? withTailorJobWork(job, live) : job));
+      const targets = loaded.map((job) => (job.id === activeId ? withTailorJobWork(job, fromLive) : job));
       set({ targets, activeId });
       persistTargets(targets, activeId);
+    },
+
+    mapTailoredResumes: (fn) => {
+      let changed = false;
+      const targets = get().targets.map((job) => {
+        const doc = job.work.tailoredResume;
+        if (!doc) return job;
+        const next = fn(doc, job);
+        if (next === doc) return job;
+        changed = true;
+        return { ...job, work: { ...job.work, tailoredResume: next } };
+      });
+      if (!changed) return;
+      set({ targets });
+      persistTargets(targets, get().activeId);
     },
 
     activeJob: () => get().targets.find((job) => job.id === get().activeId) ?? null,

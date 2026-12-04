@@ -30,7 +30,15 @@ import { saveTailorMatchToLibrary, tailorMatchFolder } from "@/lib/tailorAnalyze
 import { loadBuilderDraft as loadDraft, patchBuilderDraft as saveDraft } from "@/lib/builderDraft";
 import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
 import { emptySuggestionsSnapshot } from "@/lib/suggestionsSnapshot";
-import { emptyGenerationResult, type TailorJobFields, type TailorJobTarget } from "@/lib/tailorJobTarget";
+import {
+  emptyGenerationResult,
+  tailorResumeFromGenerated,
+  tailorResumeForJob,
+  tailorResumeLayer,
+  type TailorJobFields,
+  type TailorJobTarget,
+  type TailorResumeDoc,
+} from "@/lib/tailorJobTarget";
 import { tailorJobIsCurrent, useTailorWorkspaceStore } from "@/store/tailorWorkspaceStore";
 import { useTailorJobSwitcher } from "@/hooks/useTailorJobSwitcher";
 import { Field, InfoTip, StepCard } from "@/components/builder/BuilderFields";
@@ -442,6 +450,16 @@ function takeJobAbort(map: Map<string, TailorAbortSlot>, jobId: string, kind: Ta
   return ac;
 }
 
+const NO_RESUME: TailorResumeDoc = { candidateProfile: null, structuredUpload: null };
+
+/** An education entry is about the person, so every copy of the résumé gets it. */
+function withEducation(doc: TailorResumeDoc, entry: StructuredResumeEducation): TailorResumeDoc {
+  if (!doc.structuredUpload) return doc;
+  const structured = appendEducation(doc.structuredUpload.structured, entry);
+  const profile = structuredToPlainText(structured) || doc.structuredUpload.profile;
+  return { candidateProfile: profile, structuredUpload: { profile, structured } };
+}
+
 function clearTailorJobResult(jobId: string) {
   if (!jobId) return;
   useTailorWorkspaceStore.getState().patch(jobId, { result: null, preview: "" });
@@ -724,6 +742,21 @@ export default function ResumeBuilder({
     bulletExcerpt: string;
   } | null>(null);
 
+  /** The résumé as the person wrote it, shared by every open job. The page's
+   *  `candidateProfile` / `structuredUpload` show the active job's copy, which
+   *  is this base until that job tailors it (see `lib/tailorJobTarget.ts`). */
+  const [baseResume, setBaseResume] = useState<TailorResumeDoc>(() => ({
+    candidateProfile: builderSession0?.candidateProfile ?? null,
+    structuredUpload: builderSession0?.structuredUpload ?? null,
+  }));
+  /** A different résumé: every job's tailored copy belonged to the old one. */
+  const adoptBaseResume = useCallback((doc: TailorResumeDoc) => {
+    setBaseResume(doc);
+    setCandidateProfile(doc.candidateProfile);
+    setStructuredUpload(doc.structuredUpload);
+    useTailorWorkspaceStore.getState().mapTailoredResumes(() => null);
+  }, []);
+
   /** Clear the loaded résumé and result while preserving the current job.
    *  This lets a user compare another résumé against the same JD without
    *  re-pasting company, role, and job description. */
@@ -747,12 +780,11 @@ export default function ResumeBuilder({
     }
     setSourcePdfBlobUrl(null);
     setUploadedPdfDataUrl(null);
-    setCandidateProfile(null);
+    adoptBaseResume(NO_RESUME);
     setUploadedFileName(null);
-    setStructuredUpload(null);
     lastResumeExtractRef.current = "";
     setProfileSyncUpsell(null);
-  }, [clearSuggestionsState, resetActiveTailorWork, saveStatus]);
+  }, [clearSuggestionsState, resetActiveTailorWork, saveStatus, adoptBaseResume]);
 
   useEffect(() => {
     const map = jobAbortRef.current;
@@ -897,6 +929,7 @@ export default function ResumeBuilder({
     suggestResearchSources,
     resultsActiveTab,
     bulletEdits: [...bulletEdits.entries()],
+    tailoredResume: tailorResumeLayer({ candidateProfile, structuredUpload }, baseResume),
   });
 
   const applyTailorJob = (job: TailorJobTarget) => {
@@ -926,6 +959,9 @@ export default function ResumeBuilder({
     setSuggestResearchSources(work.suggestResearchSources);
     setResultsActiveTab(work.resultsActiveTab as import("@/components/DetailedRatingsView").Tab);
     setBulletEdits(new Map(work.bulletEdits));
+    const resume = tailorResumeForJob(work, baseResume);
+    setCandidateProfile(resume.candidateProfile);
+    setStructuredUpload(resume.structuredUpload);
     setGapFixPanel(null);
     setFixCollisionNotice(null);
     setGapFixError(null);
@@ -991,15 +1027,16 @@ export default function ResumeBuilder({
     const doc = record.resume_doc;
     const profile = typeof doc?.profile === "string" ? doc.profile : "";
     if (!candidateProfile && profile.trim()) {
-      setCandidateProfile(profile);
       setUploadedFileName("From library");
       const structured = doc?.structured ?? doc?.structuredResume;
+      let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
       if (structured && typeof structured === "object") {
         const parsed = normalizeStructuredResume(structured as StructuredResume);
         if (parsed && isStructuredUsable(parsed)) {
-          setStructuredUpload({ profile, structured: parsed });
+          structuredUploadNext = { profile, structured: parsed };
         }
       }
+      adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
     }
     if (!openPastedJob({
       company: record.company,
@@ -1038,17 +1075,21 @@ export default function ResumeBuilder({
    *  preview shows, and mark the score stale. Going through structuredUpload
    *  is what makes the entry reach the preview, the download and the rescore
    *  at once -- appending to the flat text alone would show in none of them. */
+  //
+  // Shared, not per job: a degree is a fact about the person, it carries no
+  // gap receipt to undo, and every posting should see it. So it goes into the
+  // base and into each job's own copy.
   const handleAddEducation = useCallback((entry: StructuredResumeEducation) => {
-    let nextProfile: string | null = null;
-    setStructuredUpload((prev) => {
-      if (!prev) return prev;
-      const next = appendEducation(prev.structured, entry);
-      nextProfile = structuredToPlainText(next) || prev.profile;
-      return { profile: nextProfile, structured: next };
-    });
-    if (nextProfile !== null) setCandidateProfile(nextProfile);
+    const live = { candidateProfile, structuredUpload };
+    if (!live.structuredUpload) return;
+    const nextBase = withEducation(baseResume, entry);
+    const nextLive = tailorResumeLayer(live, baseResume) === null ? nextBase : withEducation(live, entry);
+    setBaseResume(nextBase);
+    setCandidateProfile(nextLive.candidateProfile);
+    setStructuredUpload(nextLive.structuredUpload);
+    useTailorWorkspaceStore.getState().mapTailoredResumes((doc) => withEducation(doc, entry));
     setScoreStale(true);
-  }, [setStructuredUpload, setCandidateProfile, setScoreStale]);
+  }, [candidateProfile, structuredUpload, baseResume, setScoreStale]);
 
   /** What the last fix did to the Skills section, or the offer to create one. */
   const [skillsFollowUp, setSkillsFollowUp] = useState<SkillsFollowUp | null>(null);
@@ -1257,7 +1298,10 @@ export default function ResumeBuilder({
     if (typeof window === "undefined") return;
     saveBuilderSessionToDraft({
       v: 1,
-      candidateProfile,
+      // The shared résumé, not the open job's copy: each job's copy is saved
+      // with the job (`tailorJobs[].tailoredResume`). Saving the live copy
+      // here would make one job's tailoring everyone's résumé after a refresh.
+      candidateProfile: baseResume.candidateProfile,
       uploadedFileName,
       uploadedPdfDataUrl,
       baseFolder,
@@ -1275,10 +1319,10 @@ export default function ResumeBuilder({
       // Ref, not state — persisted opportunistically whenever another field
       // changes. On upload, candidateProfile changes in the same tick the ref is
       // set, so this captures it; restored into the ref on next mount.
-      structuredUpload,
+      structuredUpload: baseResume.structuredUpload,
     });
   }, [
-    candidateProfile,
+    baseResume,
     uploadedFileName,
     uploadedPdfDataUrl,
     baseFolder,
@@ -1293,7 +1337,6 @@ export default function ResumeBuilder({
     suggestResearchDigest,
     suggestResearchQueries,
     suggestResearchSources,
-    structuredUpload,
   ]);
 
   // Restore suggestions store from localStorage on mount (survives page refresh)
@@ -1412,16 +1455,17 @@ export default function ResumeBuilder({
           });
         }
         if (profile) {
-          setCandidateProfile(profile);
           setUploadedFileName("From library");
-        }
-        if (profile && structRaw) {
-          try {
-            const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
-            if (parsed && isStructuredUsable(parsed)) {
-              setStructuredUpload({ profile, structured: parsed });
-            }
-          } catch { /* ignore */ }
+          let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
+          if (structRaw) {
+            try {
+              const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
+              if (parsed && isStructuredUsable(parsed)) {
+                structuredUploadNext = { profile, structured: parsed };
+              }
+            } catch { /* ignore */ }
+          }
+          adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
         }
         sessionStorage.removeItem(TAILOR_PREFILL_JD);
         sessionStorage.removeItem(TAILOR_PREFILL_COMPANY);
@@ -1437,21 +1481,22 @@ export default function ResumeBuilder({
       const companyPre = sessionStorage.getItem(TAILOR_PREFILL_COMPANY);
       const rolePre = sessionStorage.getItem(TAILOR_PREFILL_ROLE);
       if ((fromAnalyze || fromTemplateStudio) && profile) {
-        setCandidateProfile(profile);
         setUploadedFileName(fromTemplateStudio ? "From template studio" : "From Analyze");
         clearTailorJobResult(useTailorWorkspaceStore.getState().activeId);
         setResult(null);
         setPreview("");
+        let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
         try {
           const structRaw = sessionStorage.getItem("rn_builder_structured_prefill");
           if (structRaw) {
             const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
             if (parsed && isStructuredUsable(parsed)) {
-              setStructuredUpload({ profile, structured: parsed });
+              structuredUploadNext = { profile, structured: parsed };
             }
             sessionStorage.removeItem("rn_builder_structured_prefill");
           }
         } catch { /* ignore */ }
+        adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
       }
       if (jdPre) {
         setJdRaw(jdPre);
@@ -1810,14 +1855,19 @@ export default function ResumeBuilder({
     persistTailorMatch,
   ]);
 
-  const applyStructuredFromAnalyze = useCallback((raw: Record<string, unknown>, profile?: string) => {
+  /** A parse of the résumé text the scan was sent. When that text is the
+   *  shared résumé, the parse is the base's too; only the job on screen
+   *  shows it straight away. */
+  const applyStructuredFromAnalyze = useCallback((raw: Record<string, unknown>, profile?: string, onScreen = true) => {
     const sr = normalizeStructuredResume(
       (raw.structuredResume ?? raw.structured_resume) as StructuredResume | null | undefined,
     );
     if (!sr || !isStructuredUsable(sr)) return;
     const prof = (profile ?? candidateProfile ?? "").trim();
     if (!prof) return;
-    setStructuredUpload({ profile: prof, structured: sr });
+    const doc = { profile: prof, structured: sr };
+    setBaseResume((b) => ((b.candidateProfile ?? "").trim() === prof ? { ...b, structuredUpload: doc } : b));
+    if (onScreen) setStructuredUpload(doc);
   }, [candidateProfile]);
 
   const handleAnalyze = useCallback(async () => {
@@ -1886,7 +1936,7 @@ export default function ResumeBuilder({
       const analyzedStructured = normalizeStructuredResume(
         (raw.structuredResume ?? raw.structured_resume) as StructuredResume | null,
       );
-      applyStructuredFromAnalyze(raw, candidateProfile ?? undefined);
+      applyStructuredFromAnalyze(raw, candidateProfile ?? undefined, tailorJobIsCurrent(requestJobId));
       const linkageStructured = analyzedStructured ?? initialStructured;
       const linkageBullets: LiveBulletItem[] = linkageStructured
         ? [
@@ -2570,16 +2620,17 @@ export default function ResumeBuilder({
     try {
       const { text, extractedText, resumeHeader, structuredResume } = await uploadResume(file);
       const previewText = (extractedText || text).trim();
-      setCandidateProfile(previewText);
       setResumeHeaderLines(resumeHeader);
       setUploadedFileName(file.name);
       lastResumeExtractRef.current = previewText;
       const normalized = normalizeStructuredResume(structuredResume);
-      setStructuredUpload(
-        normalized && isStructuredUsable(normalized)
-          ? { profile: previewText, structured: normalized }
-          : null,
-      );
+      adoptBaseResume({
+        candidateProfile: previewText,
+        structuredUpload:
+          normalized && isStructuredUsable(normalized)
+            ? { profile: previewText, structured: normalized }
+            : null,
+      });
 
       if (sourcePdfBlobUrlRef.current) {
         URL.revokeObjectURL(sourcePdfBlobUrlRef.current);
@@ -2624,7 +2675,7 @@ export default function ResumeBuilder({
     } finally {
       void 0; // loading managed by useUploadResume
     }
-  }, []);
+  }, [adoptBaseResume]);
 
   const generate = useCallback(async (): Promise<GeneratePdfOutcome | null> => {
     const requestJobId = useTailorWorkspaceStore.getState().activeId;
@@ -2830,14 +2881,22 @@ export default function ResumeBuilder({
               if (tailorJobIsCurrent(requestJobId)) setPreview(p => p + ev.text);
               break;
             case "structured_doc": {
-              if (!tailorJobIsCurrent(requestJobId)) break;
+              // Already tailored to this job's posting: it becomes this job's
+              // copy of the résumé, never the shared one. A job left mid-stream
+              // still gets it, in the store.
               if (ev.data && typeof ev.data === "object") {
                 const normalized = normalizeStructuredResume(ev.data as unknown as StructuredResume);
                 if (normalized && isStructuredUsable(normalized)) {
-                  setStructuredUpload({
-                    profile: (candidateProfile ?? "").trim(),
-                    structured: normalized,
-                  });
+                  if (tailorJobIsCurrent(requestJobId)) {
+                    setStructuredUpload({
+                      profile: (candidateProfile ?? "").trim(),
+                      structured: normalized,
+                    });
+                  } else {
+                    useTailorWorkspaceStore.getState().patch(requestJobId, {
+                      tailoredResume: tailorResumeFromGenerated(candidateProfile, normalized),
+                    });
+                  }
                 }
               }
               break;
@@ -4600,7 +4659,7 @@ export default function ResumeBuilder({
                       }
                       setSourcePdfBlobUrl(null);
                       setUploadedPdfDataUrl(null);
-                      setCandidateProfile(null);
+                      adoptBaseResume({ candidateProfile: null, structuredUpload: baseResume.structuredUpload });
                       setUploadedFileName(null);
                       lastResumeExtractRef.current = "";
                       setProfileSyncUpsell(null);
@@ -4808,15 +4867,15 @@ export default function ResumeBuilder({
               <TailorResumeHistoryPicker
                 onPick={(pick) => {
                   const text = (pick.extractedText || "").trim();
-                  setCandidateProfile(text || null);
                   setUploadedFileName(pick.fileName);
                   setResumeHeaderLines(pick.resumeHeader);
                   // lastResumeExtractRef syncs from candidateProfile via effect
-                  setStructuredUpload(
-                    pick.structured
+                  adoptBaseResume({
+                    candidateProfile: text || null,
+                    structuredUpload: pick.structured
                       ? { profile: text, structured: pick.structured }
                       : null,
-                  );
+                  });
                   setSourcePdfBlobUrl(null);
                   setUploadedPdfDataUrl(null);
                   setProfileSyncUpsell(null);
