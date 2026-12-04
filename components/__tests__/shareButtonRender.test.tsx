@@ -52,4 +52,12 @@ describe("Share on a card with no PDF", () => {
     expect(await screen.findByText(/nothing to share yet/)).toBeTruthy();
     expect(apiFetch).not.toHaveBeenCalled();
   });
+
+  it("refuses a link with no PDF from an API that ignored the page", async () => {
+    apiFetch.mockResolvedValueOnce(ok({ shortid: "dead0001", pdf_url: "" }));
+    render(<ShareButton folder="google_run" pdfUrl={null} userId="u1" renderHtml={async () => "<html></html>"} />);
+    fireEvent.click(screen.getByRole("button", { name: /share/i }));
+    expect(await screen.findByText(/server update/)).toBeTruthy();
+    expect(screen.queryByDisplayValue(/dead0001/)).toBeNull();
+  });
 });

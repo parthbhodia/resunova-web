@@ -149,6 +149,11 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
         const msg = toUserFacingShareError(json.error) || "Share failed.";
         throw new Error(msg);
       }
+      // An API from before rendered shares ignores the page and would hand
+      // back a link to no PDF. Refuse it rather than show a link to nothing.
+      if (html && !(typeof json.pdf_url === "string" && json.pdf_url.trim())) {
+        throw new Error("Sharing this item needs a server update that hasn't shipped yet.");
+      }
       const sid = typeof json.shortid === "string" ? json.shortid : "";
       if (!sid) throw new Error("Share response missing link id.");
       setShortid(sid);
