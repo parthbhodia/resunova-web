@@ -1886,3 +1886,90 @@ select option { background: var(--surface); }
   .bp .bp-rest { display: none; }
   .bp[data-expanded="false"][data-phase="open"] .bp-full { display: block; }
 }
+
+/* ─── Blog "Continue reading" cards ───────────────────────────────
+   Three post cards at the foot of an article. Page-scoped because the hover
+   lift, the description clamp and the responsive track need selectors that
+   inline styles cannot express. Tokens only — this surface is themed by
+   [data-theme], so a raw colour here would silently never adapt. */
+
+.blog-rec-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  /* 200px, not 232px: the article column is 760px (712px usable), so three
+     cards plus two 12px gaps land at 229px each. A 232px floor dropped the
+     track to two columns and orphaned the third card on a row of its own.
+     auto-fit rather than a fixed 3, so it still degrades 3 -> 2 -> 1 on its
+     own instead of at breakpoints guessed here. */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.blog-rec-item {
+  display: flex;
+}
+
+.blog-rec-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--md-shape-md);
+  background: var(--surface);
+  text-decoration: none;
+  /* Explicit properties. `transition: all` is banned in this repo. */
+  transition:
+    border-color var(--md-duration-medium) var(--md-easing-standard),
+    box-shadow var(--md-duration-medium) var(--md-easing-standard),
+    transform var(--md-duration-medium) var(--md-easing-standard);
+}
+
+.blog-rec-card:hover,
+.blog-rec-card:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--md-elevation-1);
+  transform: translateY(-2px);
+}
+
+.blog-rec-title {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+/* Clamped so one long description cannot set the height of all three cards.
+   The full text stays in the DOM, so it is still read out in full. */
+.blog-rec-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dim);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+/* The meta line sits at the card's foot whatever the title and description
+   lengths do, so the three baselines agree. */
+.blog-rec-card > :last-child {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Removed outright, not shortened — the house rule for entrances here. */
+  .blog-rec-card {
+    transition: none;
+  }
+  .blog-rec-card:hover,
+  .blog-rec-card:focus-visible {
+    transform: none;
+  }
+}

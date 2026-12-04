@@ -90,7 +90,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-10-14",
     modifiedAt: "2026-10-14",
-    relatedSlugs: ["job-search-2026-whats-working", "tailor-resume-to-job-description", "linkedin-applicant-count-clicks-not-applications"],
+    relatedSlugs: ["job-search-2026-whats-working", "tailor-resume-to-job-description", "smiling-in-job-interviews"],
   },
   {
     slug: "job-search-2026-whats-working",
@@ -105,7 +105,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-10-14",
     modifiedAt: "2026-10-14",
-    relatedSlugs: ["employee-referrals-help-and-ask", "tailor-resume-to-job-description", "how-ats-really-works"],
+    relatedSlugs: ["employee-referrals-help-and-ask", "tailor-resume-to-job-description", "smiling-in-job-interviews"],
   },
   {
     slug: "linkedin-applicant-count-clicks-not-applications",
@@ -220,7 +220,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-06-10",
     modifiedAt: "2026-07-18",
-    relatedSlugs: ["job-search-2026-whats-working", "how-ats-really-works", "optimizing-resumes-for-ats"],
+    relatedSlugs: ["job-search-2026-whats-working", "how-ats-really-works", "smiling-in-job-interviews"],
   },
   {
     slug: "how-ats-really-works",

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import BlogEngagement from "@/components/blog/BlogEngagement";
 import BlogReaderPrompt from "@/components/blog/BlogReaderPrompt";
 import BlogSubscribe from "@/components/blog/BlogSubscribe";
+import { PostMetaLine, TagPill } from "@/components/blog/postChrome";
 import JsonLd from "@/components/seo/JsonLd";
 import {
   BLOG_POSTS,
@@ -114,26 +115,39 @@ function RelatedPosts({ currentSlug }: { currentSlug: string }) {
     .filter((post): post is (typeof BLOG_POSTS)[number] => post !== undefined)
     .slice(0, 3);
 
+  if (related.length === 0) return null;
+
   return (
     <aside style={{ marginTop: 56, borderTop: "1px solid var(--border)", paddingTop: 28 }} aria-labelledby="related-posts-heading">
       <h2 id="related-posts-heading" style={{ margin: "0 0 16px", fontSize: 19, color: "var(--text)" }}>
         Continue reading
       </h2>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 }}>
+      {/* Cards, not rows. At the foot of a long article a reader is deciding
+          whether to leave, and three title-plus-paragraph rows read as the end
+          of the page rather than as three choices. A bordered surface per post
+          gives each one an edge to land on, and makes the whole card the hit
+          target instead of the title alone.
+
+          Layout is page-scoped CSS (`.blog-rec*` in globals.css) because the
+          hover lift, the description clamp and the responsive track all need
+          selectors inline styles cannot express. Per DESIGN.md these are static
+          link rows, so they stay plain elements rather than MUI. */}
+      <ul className="blog-rec-grid">
         {related.map((post) => (
-          <li key={post.slug}>
-            <Link href={blogPostHref(post.slug)} style={{ color: "var(--text)", fontWeight: 650, textDecoration: "none" }}>
-              {post.title}
+          <li key={post.slug} className="blog-rec-item">
+            <Link href={blogPostHref(post.slug)} className="blog-rec-card">
+              <TagPill tag={post.tag} />
+              <span className="blog-rec-title">{post.title}</span>
+              <span className="blog-rec-desc">{post.description}</span>
+              <PostMetaLine post={post} showDate={false} />
             </Link>
-            <p style={{ margin: "4px 0 0", color: "var(--dim)", fontSize: 13, lineHeight: 1.5 }}>
-              {post.description}
-            </p>
           </li>
         ))}
       </ul>
     </aside>
   );
 }
+
 
 /* On-page table of contents. */
 function TableOfContents({ items }: { items: { id: string; label: string }[] }) {
