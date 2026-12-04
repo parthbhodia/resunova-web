@@ -28,6 +28,10 @@ function resolvePdfUrl(raw: string | null | undefined): string | null {
 import { stashTailorPrefillFromLibrary } from "@/lib/tailorPrefill";
 import { displayPdfUrlForResume } from "@/lib/displayResumePdfUrl";
 import { shareTargetFor } from "@/lib/libraryShare";
+
+/** Loaded on Share only: it pulls in the résumé and cover letter previews. */
+const shareHtmlFor = (item: LibraryItem) =>
+  import("@/lib/libraryShareHtml").then(m => m.shareHtmlFor(item));
 import ShareButton from "./ShareButton";
 import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, tailoredItem, type LibraryItem } from "@/lib/supabase";
 import { topIssueLabels } from "@/lib/libraryCardText";
@@ -1192,6 +1196,7 @@ function ResumeCard({
           folder={shareTarget.folder}
           pdfUrl={shareTarget.pdfUrl}
           userId={userId}
+          renderHtml={shareTarget.render ? () => shareHtmlFor(item) : undefined}
           wrapperStyle={{ flex: actionBtnGhost.flex, minWidth: actionBtnGhost.minWidth, display: "flex" }}
           triggerStyle={{ ...actionBtnGhost, flex: "1 1 auto", gap: 6 }}
         />

@@ -52,10 +52,15 @@ function toUserFacingShareError(x: unknown): string {
   return String(x);
 }
 
-export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, wrapperStyle, triggerStyle }: {
+export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, renderHtml, wrapperStyle, triggerStyle }: {
   folder: string;
   pdfUrl: string | null;
   userId: string | null;
+  /**
+   * For an item with no hosted PDF: the page to share, as an export document.
+   * The API renders it to a PDF, stores it and links that.
+   */
+  renderHtml?: () => Promise<string>;
   /** If /api/share returns “not saved yet”, run this once then retry (library upsert race). */
   ensureLibraryRow?: () => Promise<void>;
   /** Layout of the anchor, e.g. a flex share when it sits in a row of actions. */
@@ -65,6 +70,7 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
 }) {
   const [open,    setOpen]    = useState(false);
   const [loading, setLoading] = useState(false);
+  const [rendering, setRendering] = useState(false);
   const [error,   setError]   = useState<string | null>(null);
   const [shortid, setShortid] = useState<string | null>(null);
   const [copied,  setCopied]  = useState(false);
@@ -116,11 +122,16 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
     setLoading(true);
     setError(null);
     try {
+      let html: string | undefined;
+      if (!pdfUrl && renderHtml) {
+        setRendering(true);
+        html = await renderHtml();
+      }
       const postShare = () =>
         apiFetch(`/api/share/${encodeURIComponent(folder)}`, {
           method:  "POST",
           headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ user_id: userId, pdf_url: pdfUrl ?? "" }),
+          body:    JSON.stringify({ user_id: userId, pdf_url: pdfUrl ?? "", ...(html ? { html } : {}) }),
         });
       let resp = await postShare();
       let json = await parseJsonOrThrow<ShareResp>(resp);
@@ -138,6 +149,11 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
         const msg = toUserFacingShareError(json.error) || "Share failed.";
         throw new Error(msg);
       }
+      // An API from before rendered shares ignores the page and would hand
+      // back a link to no PDF. Refuse it rather than show a link to nothing.
+      if (html && !(typeof json.pdf_url === "string" && json.pdf_url.trim())) {
+        throw new Error("Sharing this item needs a server update that hasn't shipped yet.");
+      }
       const sid = typeof json.shortid === "string" ? json.shortid : "";
       if (!sid) throw new Error("Share response missing link id.");
       setShortid(sid);
@@ -145,6 +161,7 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setLoading(false);
+      setRendering(false);
     }
   };
 
@@ -208,7 +225,7 @@ export default function ShareButton({ folder, pdfUrl, userId, ensureLibraryRow, 
       </div>
 
       {loading && !shortid && (
-        <div style={{ fontSize: 12, color: "var(--dim)" }}>Generating link…</div>
+        <div style={{ fontSize: 12, color: "var(--dim)" }}>{rendering ? "Making a PDF and a link…" : "Generating link…"}</div>
       )}
 
       {error ? (

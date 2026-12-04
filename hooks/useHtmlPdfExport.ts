@@ -163,21 +163,14 @@ export function cleanForExport(source: HTMLElement, highlightsEnabled = true): H
   return clone;
 }
 
-export function useHtmlPdfExport() {
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const exportPdf = useCallback(async (
-    containerEl: HTMLElement,
-    filename = "resume.pdf",
-    opts?: { highlightsEnabled?: boolean },
-  ) => {
-    setExporting(true);
-    setError(null);
-    try {
-      const cleaned = cleanForExport(containerEl, opts?.highlightsEnabled ?? true);
-
-      const html = `<!DOCTYPE html>
+/**
+ * The whole HTML document the PDF renderer receives for `source`: the cleaned
+ * clone on a white Letter page. Downloads and share links send the same
+ * document, so a shared PDF looks exactly like the downloaded one.
+ */
+export function exportHtmlDocument(source: HTMLElement, highlightsEnabled = true): string {
+  const cleaned = cleanForExport(source, highlightsEnabled);
+  return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -190,6 +183,21 @@ export function useHtmlPdfExport() {
 </head>
 <body>${cleaned.outerHTML}</body>
 </html>`;
+}
+
+export function useHtmlPdfExport() {
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const exportPdf = useCallback(async (
+    containerEl: HTMLElement,
+    filename = "resume.pdf",
+    opts?: { highlightsEnabled?: boolean },
+  ) => {
+    setExporting(true);
+    setError(null);
+    try {
+      const html = exportHtmlDocument(containerEl, opts?.highlightsEnabled ?? true);
 
       const resp = await apiFetch("/api/export-pdf-html", {
         method: "POST",
