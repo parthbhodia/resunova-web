@@ -14,6 +14,7 @@ import { CHANGE_TEMPLATE_URL, handOffForTemplateChange } from "@/lib/tailorTempl
 import { useTemplateBuilderStore } from "@/store/templateBuilderStore";
 import { normalizeStructuredResume, type StructuredResume } from "@/store/resumeAnalyzeStore";
 import type { TBStylePreset } from "@/components/TemplateBuilder/types";
+import { applyFieldOverridesToStructured, patchStructuredWithOverrides, type LiveBulletItem } from "@/lib/resumeBulletMatch";
 
 /**
  * "Change template" after an import.
@@ -176,6 +177,41 @@ describe("Tailor → Template Builder hand-off", () => {
     expect(arrived.workExperiences[0].company).toBe("Northgate Payments");
     expect(arrived.workExperiences[0].bullets).toContain("rebuilding retry logic in Go");
     expect(arrived.educations[0].school).toBe("UC Davis");
+  });
+
+  // After "Generate PDF" the API streams the exact document it rendered
+  // (`structured_doc`: accepted suggestions + its own body rewrites applied),
+  // and Tailor stores it as structuredUpload. The button rebuilds from that
+  // plus the screen's overrides — this pins that the PDF's text is what
+  // arrives, and that a line override keyed to a bullet the server has since
+  // rewritten does not drag the old wording back over it.
+  it("carries what the generated PDF says, not the pre-generation text", () => {
+    const serverDoc = normalizeStructuredResume({
+      ...imported(),
+      summary: "Payments engineer who ships merchant onboarding at scale.",
+      experience: [{
+        ...imported().experience[0],
+        bullets: [
+          "Shipped self-serve onboarding to 40,000 merchants in Go and TypeScript",
+          "Cut failed-delivery tickets by 61%",
+        ],
+      }],
+    })!;
+    const bulletAnalysis: LiveBulletItem[] = [{
+      originalBullet: "Shipped a self-serve onboarding flow used by 40,000 merchants",
+      score: 0, issues: [], improvedBullet: "",
+    }];
+    const current = applyFieldOverridesToStructured(
+      patchStructuredWithOverrides(serverDoc, bulletAnalysis, { 0: "Stale pre-generation rewrite" }),
+      { "exp.0.role": "Senior Software Engineer" },
+    );
+
+    expect(handOffForTemplateChange(current)).toBe(CHANGE_TEMPLATE_URL);
+    const arrived = consumeTemplateBuilderStructuredPrefill()!;
+    expect(arrived.profile.summary).toBe("Payments engineer who ships merchant onboarding at scale.");
+    expect(arrived.workExperiences[0].bullets).toContain("in Go and TypeScript");
+    expect(arrived.workExperiences[0].bullets).not.toContain("Stale pre-generation rewrite");
+    expect(arrived.workExperiences[0].jobTitle).toBe("Senior Software Engineer");
   });
 
   it("does not send anyone to an empty builder when there is nothing to carry", () => {
