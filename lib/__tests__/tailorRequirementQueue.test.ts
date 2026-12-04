@@ -282,22 +282,13 @@ describe("banding comes from the requirement's own type", () => {
     }
   });
 
-  it("routes employer product surfaces and nice-to-have fluff out of Worth adding", () => {
-    const jd =
-      "Leverage new model capabilities to improve the helpfulness of AI Overviews and AI Mode on Search.\n" +
-      "Must know Epic EHR and Google Cloud Platform. Drive quality improvements for Search users.";
-    const q = (name: string, type: string, posting = jd) =>
-      deriveScorerQueue([typed(name, type)], EMPTY_RATER, new Set(), undefined, "", posting)[0];
-    expect(q("AI Overviews", "experience").kind).toBe("contextual");
-    expect(q("AI Mode on Search", "technical_skill").kind).toBe("contextual");
-    // Capitalised tools the posting ASKS for stay put — same rule as the API.
-    expect(q("Epic EHR", "experience").kind).not.toBe("contextual");
-    expect(q("Google Cloud Platform", "tool").kind).not.toBe("contextual");
-    // No posting text -> no product judgement at all.
-    expect(q("AI Overviews", "experience", "").kind).not.toBe("contextual");
-    // A credential is never moved, whatever the sentence says.
-    expect(q("Search Quality Rater Certification", "certification",
-      "Improve the quality of Search Quality Rater Certification").kind).not.toBe("contextual");
+  it("keeps employer products, and routes nice-to-have and fragments out of Worth adding", () => {
+    // The employer's own products stay in "Worth adding": naming them on a
+    // résumé is useful, so they are never demoted for being product names.
+    const [ov] = deriveScorerQueue([typed("AI Overviews", "experience")], EMPTY_RATER);
+    const [mode] = deriveScorerQueue([typed("AI Mode on Search", "experience")], EMPTY_RATER);
+    expect(ov.kind).toBe("keyword");
+    expect(mode.kind).toBe("keyword");
 
     const [nice] = deriveScorerQueue(
       [{ id: "n1", canonical: "custom win/loss classifiers", importance: "nice_to_have", type: "technical_skill" }],
