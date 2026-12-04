@@ -35,6 +35,31 @@ describe("blog SEO contract", () => {
     expect(BLOG_LAST_MODIFIED).toBe("2026-11-30");
   });
 
+  /**
+   * Every post must be REACHABLE from another post, not merely link out of one.
+   *
+   * The check above is outbound-only, and that asymmetry is how
+   * `smiling-in-job-interviews` shipped invisible: a new post arrives with its
+   * own relatedSlugs filled in, and nobody goes back to edit the twelve posts
+   * that should now point at it. Outbound coverage looks complete the whole
+   * time, because the orphan is the one post no list mentions.
+   *
+   * Counted over the first THREE entries only, because `BlogArticleLayout`
+   * renders `relatedSlugs.slice(0, 3)` — a link in position four is a link
+   * nobody can click, which would make this guard pass on an unreachable post.
+   */
+  it("leaves no post orphaned: every article is linked from another one", () => {
+    const RENDERED = 3; // keep in sync with BlogArticleLayout's slice
+    const inbound = new Map(BLOG_POSTS.map((post) => [post.slug, 0]));
+    for (const post of BLOG_POSTS) {
+      for (const slug of post.relatedSlugs.slice(0, RENDERED)) {
+        if (slug !== post.slug) inbound.set(slug, (inbound.get(slug) ?? 0) + 1);
+      }
+    }
+    const orphans = [...inbound].filter(([, n]) => n === 0).map(([slug]) => slug);
+    expect(orphans).toEqual([]);
+  });
+
   it("creates canonical article metadata without a duplicate brand suffix", () => {
     for (const post of BLOG_POSTS) {
       const metadata = createBlogPostMetadata(post.slug);

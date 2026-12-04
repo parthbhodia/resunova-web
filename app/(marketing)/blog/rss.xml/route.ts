@@ -70,7 +70,7 @@ export function GET(): Response {
     <title>Resunova Blog</title>
     <link>${SITE_URL}/blog/</link>
     <atom:link href="${feedUrl}" rel="self" type="application/rss+xml" />
-    <description>Original job-market research from a live corpus of about 270,000 US job postings, plus practical resume, ATS, and job-search guides.</description>
+    <description>Original job-market research from a live corpus of 1M+ US job postings, plus practical resume, ATS, and job-search guides.</description>
     <language>en-us</language>
     <lastBuildDate>${lastBuild}</lastBuildDate>
 ${items}
