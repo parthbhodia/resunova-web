@@ -464,32 +464,88 @@ const FRAGMENT_RE =
 const DANGLING_TAIL_OR_UMBRELLA_RE =
   /^(?:automated\s+qualitative|new\s+model\s+capabilities|model\s+capabilities|ai\s+tools?|user\s+experiences|cross-team\s+collaboration)$/i;
 
-const DANGLING_MODIFIER_END_RE =
-  /\b(?:qualitative|quantitative|automated|manual|statistical|operational|analytical|clinical|financial|strategic|cross-functional|cross-team|structured|unstructured)$/i;
+// Same words as the API's concept_filter.DANGLING_MODIFIER_TAILS — keep the two
+// lists identical (tailorRequirementQueue.test.ts pins this copy).
+export const DANGLING_MODIFIER_TAILS = [
+  "qualitative", "quantitative", "automated", "manual", "statistical",
+  "operational", "analytical", "clinical", "financial", "strategic",
+  "cross-functional", "cross-team", "structured", "unstructured",
+  "short-term", "long-term", "real-time", "large-scale", "high-level",
+  "low-level", "end-to-end", "multi-step", "internal", "external",
+] as const;
+const DANGLING_TAILS = new Set<string>(DANGLING_MODIFIER_TAILS);
 
 /**
- * Employer product/surface phrases typed `experience` that slipped past
- * extraction (e.g. "AI Overviews", "AI Mode on Search"). These name what the
- * team works on, not a transferable skill a candidate can add to past bullets.
+ * Employer product surfaces ("AI Overviews", "AI Mode on Search") that slipped
+ * past extraction, or sit in a scan cached before the API learned to drop them.
+ *
+ * Port of the API's `asked.is_employer_product_surface`, kept to the SAME rule
+ * so the two sides agree: a multi-word capitalised name counts only when EVERY
+ * sentence of the posting that mentions it names it as the employer's own
+ * target ("improve the helpfulness of X", "quality improvements for X users").
+ * Capitalisation alone is never enough: "Epic EHR" or "Google Cloud Platform"
+ * asked for as tools stay where they are. With no posting text, nothing moves.
  */
-const CAPABILITY_OR_TENURE_WORD_RE =
-  /\b(?:experience|experiences|development|engineering|leadership|maintenance|architecture|management|design|testing|analysis|analytics|operations|security|cloud|years?|yrs?)\b/i;
+const PRODUCT_CUE_BEFORE_RE =
+  /(?:\b(?:helpfulness|usefulness|quality|relevance|ranking)\s+of\s+(?:(?:[A-Z][A-Za-z0-9-]+(?:\s+[A-Z][A-Za-z0-9-]+){0,3})\s+(?:and|or)\s+)?)$/i;
+const PRODUCT_FOR_USERS_BEFORE_RE = /\bimprovements?\s+for\s+$/i;
+const CREDENTIAL_TYPES = new Set(["certification", "license", "degree"]);
 
-function looksLikeEmployerProductExperience(name: string, type: string | undefined): boolean {
-  if (String(type ?? "").trim() !== "experience") return false;
-  const clean = name.trim();
-  if (!clean || YEARS_RE.test(clean) || CAPABILITY_OR_TENURE_WORD_RE.test(clean)) return false;
-  const words = clean.split(/\s+/);
-  if (words.length < 2) return false;
-  const capWords = words.filter((w) => /^[A-Z]/.test(w)).length;
-  return capWords >= 2;
+function escapeRegExp(t: string): string {
+  return t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Same token boundary as the API's `asked._mention`: a "." joins a token only before a token char. */
+function mentionRe(term: string): RegExp | null {
+  const t = term.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  if (t.length < 2) return null;
+  return new RegExp(`(?<![0-9a-z+#])(?<![0-9a-z+#]\\.)${escapeRegExp(t)}(?![0-9a-z+#])(?!\\.[0-9a-z+#])`);
+}
+
+function postingSentences(jd: string): string[] {
+  const out: string[] = [];
+  for (const raw of jd.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    for (const s of line.split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/)) {
+      if (s.trim()) out.push(s.trim());
+    }
+  }
+  return out;
+}
+
+export function isEmployerProductSurface(
+  name: string,
+  type: string | undefined,
+  jobDescription: string,
+): boolean {
+  if (!jobDescription.trim()) return false;
+  if (CREDENTIAL_TYPES.has(String(type ?? "").trim().toLowerCase())) return false;
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2 || name.includes("&")) return false;
+  if (words.filter((w) => /^[A-Z]/.test(w)).length < 2) return false;
+  const pat = mentionRe(name);
+  if (!pat) return false;
+  const sents = postingSentences(jobDescription).filter((s) => pat.test(s.toLowerCase()));
+  if (!sents.length) return false;
+  return sents.every((s) => {
+    const m = pat.exec(s.toLowerCase());
+    if (!m) return false;
+    const before = s.slice(0, m.index);
+    const after = s.slice(m.index + m[0].length);
+    return (
+      PRODUCT_CUE_BEFORE_RE.test(before) ||
+      (PRODUCT_FOR_USERS_BEFORE_RE.test(before) && after.trimStart().toLowerCase().startsWith("users"))
+    );
+  });
 }
 
 export function isRequirementFragment(name: string): boolean {
   const clean = name.trim().replace(/[.;,]+$/, "");
   if (FRAGMENT_RE.test(clean) || DANGLING_TAIL_OR_UMBRELLA_RE.test(clean)) return true;
   const words = clean.split(/\s+/);
-  return words.length <= 3 && DANGLING_MODIFIER_END_RE.test(clean);
+  const last = (words[words.length - 1] ?? "").toLowerCase().replace(/[.,;:]+$/, "");
+  return words.length <= 3 && DANGLING_TAILS.has(last);
 }
 
 /**
@@ -517,6 +573,8 @@ export function deriveScorerQueue(
    * omitting it reproduces the pre-wiring behaviour exactly.
    */
   resumeText = "",
+  /** The posting, for the employer-product check. Omitted → that check is off. */
+  jobDescription = "",
 ): SourcedQueueItem[] {
   const out: SourcedQueueItem[] = [];
   const seen = new Set<string>();
@@ -584,8 +642,10 @@ export function deriveScorerQueue(
       ["degree", "certification", "license"].includes(String(req?.type ?? "").trim());
     if (kind === "qualification" && !credential) {
       const required = String(req?.importance ?? "required") === "required";
-      if (looksLikeEmployerProductExperience(name, req?.type)) kind = "contextual";
-      else if (!YEARS_RE.test(name) || !required) kind = "keyword";
+      if (!YEARS_RE.test(name) || !required) kind = "keyword";
+    }
+    if (!credential && kind !== "contextual" && isEmployerProductSurface(name, req?.type, jobDescription)) {
+      kind = "contextual";
     }
     const band =
       kind === "keyword" && String(req?.importance ?? "") === "nice_to_have"

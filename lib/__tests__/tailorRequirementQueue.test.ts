@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DANGLING_MODIFIER_TAILS,
   NO_SCORE_MOVE_NOTE,
   SCORER_ONLY_DETAIL,
   WORDING_DETAIL,
@@ -282,10 +283,21 @@ describe("banding comes from the requirement's own type", () => {
   });
 
   it("routes employer product surfaces and nice-to-have fluff out of Worth adding", () => {
-    const [ov] = deriveScorerQueue([typed("AI Overviews", "experience")], EMPTY_RATER);
-    const [mode] = deriveScorerQueue([typed("AI Mode on Search", "experience")], EMPTY_RATER);
-    expect(ov.kind).toBe("contextual");
-    expect(mode.kind).toBe("contextual");
+    const jd =
+      "Leverage new model capabilities to improve the helpfulness of AI Overviews and AI Mode on Search.\n" +
+      "Must know Epic EHR and Google Cloud Platform. Drive quality improvements for Search users.";
+    const q = (name: string, type: string, posting = jd) =>
+      deriveScorerQueue([typed(name, type)], EMPTY_RATER, new Set(), undefined, "", posting)[0];
+    expect(q("AI Overviews", "experience").kind).toBe("contextual");
+    expect(q("AI Mode on Search", "technical_skill").kind).toBe("contextual");
+    // Capitalised tools the posting ASKS for stay put — same rule as the API.
+    expect(q("Epic EHR", "experience").kind).not.toBe("contextual");
+    expect(q("Google Cloud Platform", "tool").kind).not.toBe("contextual");
+    // No posting text -> no product judgement at all.
+    expect(q("AI Overviews", "experience", "").kind).not.toBe("contextual");
+    // A credential is never moved, whatever the sentence says.
+    expect(q("Search Quality Rater Certification", "certification",
+      "Improve the quality of Search Quality Rater Certification").kind).not.toBe("contextual");
 
     const [nice] = deriveScorerQueue(
       [{ id: "n1", canonical: "custom win/loss classifiers", importance: "nice_to_have", type: "technical_skill" }],
@@ -295,6 +307,8 @@ describe("banding comes from the requirement's own type", () => {
 
     // Dangling modifiers and umbrella phrases from older cached scans drop cleanly.
     expect(deriveScorerQueue([typed("automated qualitative", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("near real-time", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("real-time analytics", "technical_skill")], EMPTY_RATER)).toHaveLength(1);
     expect(deriveScorerQueue([typed("new model capabilities", "technical_skill")], EMPTY_RATER)).toEqual([]);
     expect(deriveScorerQueue([typed("AI tools", "tool")], EMPTY_RATER)).toEqual([]);
   });
@@ -844,5 +858,18 @@ describe("only a real check on the résumé may claim absence", () => {
     // rewrite that drops "if you do this work" turns benefit-first copy into
     // an instruction to fabricate.
     expect(SCORER_ONLY_DETAIL).toMatch(/if you do this work/i);
+  });
+});
+
+describe("parity with the API's word lists", () => {
+  it("keeps DANGLING_MODIFIER_TAILS identical to concept_filter.DANGLING_MODIFIER_TAILS", () => {
+    // resunova-api pins the same list in test_concept_filter.py. Change both or neither.
+    expect([...DANGLING_MODIFIER_TAILS].sort()).toEqual([
+      "analytical", "automated", "clinical", "cross-functional", "cross-team",
+      "end-to-end", "external", "financial", "high-level", "internal",
+      "large-scale", "long-term", "low-level", "manual", "multi-step",
+      "operational", "qualitative", "quantitative", "real-time", "short-term",
+      "statistical", "strategic", "structured", "unstructured",
+    ]);
   });
 });
