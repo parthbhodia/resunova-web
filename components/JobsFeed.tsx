@@ -43,6 +43,8 @@ import type { GhostSignals } from "@/lib/ghostJob";
 import FeaturedCompaniesRail from "@/components/FeaturedCompaniesRail";
 import BoostPanel from "@/components/BoostPanel";
 import JobsOnboardingWizard from "@/components/JobsOnboardingWizard";
+import GuestRoleBar from "@/components/jobs/GuestRoleBar";
+import { guestRoleSelection } from "@/lib/guestRoleBar";
 import { JobTopMatchesCard } from "@/components/jobs/JobTopMatchesCard";
 import { JobAlertNudge, JobAlertsCard } from "@/components/jobs/JobAlerts";
 import { alertCriteria, useJobAlertsPref, type JobAlertsPref } from "@/lib/jobAlerts";
@@ -1825,6 +1827,16 @@ export default function JobsFeed({
       {/* "Top companies hiring" rail — recognizable companies with live roles,
           shown on landing in every signed-in state (ranked, browse, needs-role).
           Clicking a tile scopes the feed to that company. */}
+      {/* Signed-out visitors get one question above the feed, never in front of
+          it: picking a role narrows the jobs they can already see. */}
+      {!listMode && guest && (state.status === "ready" || state.status === "loading") && (
+        <GuestRoleBar
+          currentRole={browseSel?.role ?? ""}
+          onPick={(role) => submitBrowse(guestRoleSelection(role, browseSel))}
+          isMobile={isMobile}
+        />
+      )}
+
       {!listMode && (
         <FeaturedCompaniesRail selected={companyFilter} onSelect={handleCompanySelect} />
       )}
