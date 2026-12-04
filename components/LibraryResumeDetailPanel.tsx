@@ -56,7 +56,10 @@ export default function LibraryResumeDetailPanel({
   onDeleteBuilder,
   onDeleteCoverLetter,
   onSelectRun,
+  exportLabel,
 }: {
+  /** Label of the analysis download button ("Download fixed PDF" / "Download PDF"). */
+  exportLabel?: string;
   item: LibraryItem | null;
   loading: boolean;
   notFound: boolean;
@@ -246,6 +249,7 @@ export default function LibraryResumeDetailPanel({
             sourceFilename={analysis?.sourceFilename ?? null}
             onOpenAnalysis={onOpenAnalysis}
             onExportPdf={onExportPdf}
+            exportLabel={exportLabel}
             exportingPdf={exportingPdf}
             exportPdfError={exportPdfError}
             onTailorAnalysis={onTailorAnalysis}
@@ -559,7 +563,9 @@ function AnalyzedDetails({
   exportPdfError = null,
   onTailorAnalysis,
   onEditInTemplateBuilder,
+  exportLabel = "Download PDF",
 }: {
+  exportLabel?: string;
   title: string;
   score: number | null;
   createdAt: string;
@@ -719,7 +725,7 @@ function AnalyzedDetails({
           Tailor to a job
         </Button>
         <Button type="button" onClick={onExportPdf} disabled={exportingPdf} variant="outline" size="lg" style={{ width: "100%" }}>
-          {exportingPdf ? "Exporting…" : "Export PDF"}
+          {exportingPdf ? "Exporting…" : exportLabel}
         </Button>
       </div>
 

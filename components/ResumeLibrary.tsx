@@ -31,6 +31,8 @@ import { shareTargetFor } from "@/lib/libraryShare";
 import ShareButton from "./ShareButton";
 import { deleteBuilderResume, fetchLibraryItems, getSupabaseClient, tailoredItem, type LibraryItem } from "@/lib/supabase";
 import { topIssueLabels } from "@/lib/libraryCardText";
+import { analysisDownloadKind, fixedDownloadHref } from "@/lib/fixedPdfDownload";
+import { hasPersistedEdits } from "@/store/resumeAnalyzeStore";
 import { RESUME_LIBRARY_CHANGED_EVENT } from "@/lib/resumeLibraryEvents";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
 import { stashTemplateBuilderStructuredPrefillFromAnalysisResult } from "@/lib/templateBuilderPrefill";
@@ -54,6 +56,16 @@ const LIBRARY_TABS: { key: FilterKey; label: string }[] = [
 ];
 
 /** Aligns with Analyze bullet bands: strong ≥70, improvable 55–69, weak &lt;55 */
+/** Fixed résumé (edits applied) or the original upload — see lib/fixedPdfDownload. */
+function downloadKindFor(item: LibraryItem): "fixed" | "original" | null {
+  if (item.kind !== "analyzed") return null;
+  return analysisDownloadKind({
+    hasBrowserEdits: hasPersistedEdits(item.id),
+    isSavedVersion: !!item.analysis.parentId || (item.analysis.version ?? 1) > 1,
+    hasOriginalPdf: !!item.analysis.sourcePdfUrl,
+  });
+}
+
 function matchScoreBand(score: number): "strong" | "mid" | "weak" {
   if (score >= 70) return "strong";
   if (score >= 55) return "mid";
@@ -239,6 +251,11 @@ export default function ResumeLibrary({ onUseAsBase }: {
 
   const exportAnalysisPdf = async (item: LibraryItem) => {
     if (item.kind !== "analyzed" || exportingPdfId) return;
+    if (downloadKindFor(item) === "fixed") {
+      // Analyze re-applies this browser's fixes and exports its preview.
+      router.push(fixedDownloadHref(item.id));
+      return;
+    }
     const url = resolvePdfUrl(item.analysis.sourcePdfUrl);
     if (!url) {
       setPdfExportError({ id: item.id, message: "No PDF is stored for this résumé." });
@@ -817,6 +834,7 @@ export default function ResumeLibrary({ onUseAsBase }: {
           <LibraryResumeDetailPanel
             item={selectedItem}
             onSelectRun={(folder) => router.push(`/?view=library&resume=${encodeURIComponent(folder)}`)}
+            exportLabel={selectedItem && downloadKindFor(selectedItem) === "fixed" ? "Download fixed PDF" : "Download PDF"}
             loading={loading}
             notFound={!loading && !selectedItem}
             onClose={closeDetail}
@@ -1125,10 +1143,12 @@ function ResumeCard({
               onExportPdf();
             }}
             disabled={exportingPdf}
-            title="Download the stored résumé PDF"
+            title={downloadKindFor(item) === "fixed"
+              ? "Download the résumé with your fixes applied"
+              : "Download the résumé PDF you uploaded"}
             style={actionBtnGhost}
           >
-            {exportingPdf ? "Exporting…" : "Export PDF"}
+            {exportingPdf ? "Exporting…" : downloadKindFor(item) === "fixed" ? "Download fixed PDF" : "Download PDF"}
           </Button>
           {exportPdfError ? (
             <span style={{ flexBasis: "100%", fontSize: 12, color: "var(--red)", lineHeight: 1.4 }}>

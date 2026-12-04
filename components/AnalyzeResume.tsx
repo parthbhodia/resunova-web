@@ -53,6 +53,7 @@ import { apiErrorFromUnknown, toUserFriendlyErrorMessage, resumeGateErrorFromRes
 import { mergeAnalyzeApiJson } from "@/lib/mergeAnalyzeApiJson";
 import { stripResumeBulletPrefix } from "@/lib/stripResumeBulletPrefix";
 import { useResumeAnalyzeStore } from "@/store/resumeAnalyzeStore";
+import { FIXED_DOWNLOAD_PARAM, FIXED_DOWNLOAD_VALUE, useFixedPdfDownloadRequest } from "@/lib/fixedPdfDownload";
 import { getSupabaseClient, fetchAnalysisById, insertAnalysis, createAnalysisVersion, deleteAnalysis } from "@/lib/supabase";
 import { groupAnalysesByRoot } from "@/lib/analyzeVersions";
 import type { AnalyzeRecord } from "@/lib/supabase";
@@ -198,6 +199,12 @@ export default function AnalyzeResume() {
   );
   const persistEdits = useResumeAnalyzeStore((s) => s.persistEdits);
   const restoreEdits = useResumeAnalyzeStore((s) => s.restoreEdits);
+  /** Analysis id whose fixed PDF the Library asked for (`download=fixed`), once. */
+  const fixedDownloadForRef = useRef<string | null>(
+    searchParams?.get(FIXED_DOWNLOAD_PARAM) === FIXED_DOWNLOAD_VALUE
+      ? (searchParams?.get("analysis") ?? "").trim() || null
+      : null,
+  );
   const clearEditsStore = useResumeAnalyzeStore((s) => s.clearEdits);
   const migrateEdits = useResumeAnalyzeStore((s) => s.migrateEdits);
   const summaryOverride = useResumeAnalyzeStore((s) => s.summaryOverride);
@@ -249,6 +256,18 @@ export default function AnalyzeResume() {
     }
     const restored = restoreEdits(activeEditDraftId);
     if (restored) setEditDraftStatus("Loaded saved preview edits from this browser.");
+    // The Library's "Download fixed PDF": once THIS analysis is loaded and its
+    // edits re-applied, ask the preview to export it. One time only — the
+    // param is stripped so a refresh or Back does not download again.
+    if (fixedDownloadForRef.current && fixedDownloadForRef.current === activeEditDraftId) {
+      fixedDownloadForRef.current = null;
+      useFixedPdfDownloadRequest.getState().request();
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete(FIXED_DOWNLOAD_PARAM);
+        window.history.replaceState(window.history.state, "", url.toString());
+      } catch { /* ignore */ }
+    }
   }, [result, activeEditDraftId, restoreEdits]);
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import {
   countBulletsInCategory,
   type CategoryAssignmentOptions,
 } from "@/lib/analysisCategoryMatch";
+import { useFixedPdfDownloadRequest } from "@/lib/fixedPdfDownload";
 import { useHtmlPdfExport } from "@/hooks/useHtmlPdfExport";
 import { PageBoundaryRule, usePageOverflow } from "@/components/canvas/PageBoundaryRule";
 
@@ -648,6 +649,21 @@ export default function AnnotatedResumePanel({
     if (!paperRef.current) return;
     void exportHtmlPdf(paperRef.current, htmlPdfFilename, { highlightsEnabled });
   }, [exportHtmlPdf, htmlPdfFilename, highlightsEnabled]);
+
+  // A one-time "Download fixed PDF" request from the Library (via Analyze).
+  // Exported on the next frame so the restored edits are painted, and always
+  // WITHOUT score highlights: a downloaded résumé must not carry review tints.
+  const fixedDownloadPending = useFixedPdfDownloadRequest((s) => s.pending);
+  useEffect(() => {
+    if (!fixedDownloadPending) return;
+    const raf = requestAnimationFrame(() => {
+      const el = paperRef.current;
+      if (!el) return;
+      useFixedPdfDownloadRequest.getState().clear();
+      void exportHtmlPdf(el, htmlPdfFilename, { highlightsEnabled: false });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [fixedDownloadPending, exportHtmlPdf, htmlPdfFilename]);
 
   // ── Live page-count estimate + overflow notice ──────────────────────────────
   // The paper renders at US-Letter proportions (8.5 × 11), so estimated pages =
