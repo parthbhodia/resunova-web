@@ -104,6 +104,7 @@ describe("joining the two lists", () => {
   it("merges wordings that clearly name the same requirement", () => {
     expect(sameRequirement("Kubernetes", "kubernetes")).toBe(true);
     expect(sameRequirement("Kubernetes", "Kubernetes orchestration at scale")).toBe(true);
+    expect(sameRequirement("qualitative metrics", "automated qualitative and quantitative metrics")).toBe(true);
   });
 
   it("refuses to merge on a short token", () => {
@@ -278,6 +279,24 @@ describe("banding comes from the requirement's own type", () => {
       expect(deriveScorerQueue([typed(duty, "experience")], EMPTY_RATER)[0].kind)
         .toBe("keyword");
     }
+  });
+
+  it("routes employer product surfaces and nice-to-have fluff out of Worth adding", () => {
+    const [ov] = deriveScorerQueue([typed("AI Overviews", "experience")], EMPTY_RATER);
+    const [mode] = deriveScorerQueue([typed("AI Mode on Search", "experience")], EMPTY_RATER);
+    expect(ov.kind).toBe("contextual");
+    expect(mode.kind).toBe("contextual");
+
+    const [nice] = deriveScorerQueue(
+      [{ id: "n1", canonical: "custom win/loss classifiers", importance: "nice_to_have", type: "technical_skill" }],
+      EMPTY_RATER,
+    );
+    expect(nice.band).toBe("stronger");
+
+    // Dangling modifiers and umbrella phrases from older cached scans drop cleanly.
+    expect(deriveScorerQueue([typed("automated qualitative", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("new model capabilities", "technical_skill")], EMPTY_RATER)).toEqual([]);
+    expect(deriveScorerQueue([typed("AI tools", "tool")], EMPTY_RATER)).toEqual([]);
   });
 
   it("reads the extraction's own ranking: a preferred threshold is not a hard filter", () => {
