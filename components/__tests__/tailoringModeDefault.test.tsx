@@ -42,7 +42,7 @@ describe("TailoringModeModal with aggressive as the default", () => {
   it("states the floor that holds in both modes, in terms that are true", () => {
     render(<TailoringModeModal open onSave={() => {}} onCancel={() => {}} />);
     const note = screen.getByText(/Either way, Resunova never adds/);
-    expect(note.textContent).toMatch(/employers, titles, dates, degrees or certifications/);
+    expect(note.textContent).toMatch(/employers, jobs, dates, degrees or certifications/);
     // The old line said it never invents "metrics", which the product does not keep.
     expect(note.textContent).not.toMatch(/metrics/i);
   });
