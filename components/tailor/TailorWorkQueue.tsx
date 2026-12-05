@@ -58,6 +58,22 @@ export type QueueItemAction =
   | "no_action"
   | "no_fabrication";
 
+/**
+ * An open employer-context row the posting's own requirement list types as
+ * domain knowledge. Such a row can be ticked for "Improve selected", which
+ * the server answers with a sentence for the summary when the résumé does
+ * not show that field (tailor/domain_line.py).
+ *
+ * Untyped context rows ("advertisers", "object-oriented programming") stay
+ * unselectable: the rater files any employer word there, and a sentence of
+ * aim built from "advertisers" says nothing. The server accepts both; the
+ * page is stricter on purpose, because ticking is what makes the pass write.
+ */
+export function isFieldRow(it: QueueItem): boolean {
+  if (it.kind !== "contextual" || it.status !== "queued") return false;
+  return (it.reqType ?? "").trim().toLowerCase() === "domain_knowledge";
+}
+
 export function itemAction(
   it: QueueItem,
   /** Present on scorer rows. Absent ⇒ unchanged behaviour for legacy callers. */
@@ -558,7 +574,12 @@ export function TailorWorkQueue({
   const selectable = filtered.filter(isSelectable);
   // Open rows a bulk pass deliberately skips. Named here so the header can say
   // so rather than leaving the user to notice the count not adding up.
-  const selected = selectable.filter((it) => selectedIds.has(it.id));
+  // A field row (the employer's field) is never swept up by the default pass
+  // or by a band's "All", but it can be ticked: the pass then answers it with
+  // a sentence for the summary (founder, 2026-12-05).
+  const selected = filtered.filter(
+    (it) => (isSelectable(it) || isFieldRow(it)) && selectedIds.has(it.id),
+  );
 
   /**
    * The ranking, which used to live up in the score card.
@@ -871,7 +892,7 @@ export function TailorWorkQueue({
           // make and renders without one.
           const working = it.id === workingId || Boolean(workingIds?.has(it.id));
           const detailOpen = detailIds.has(it.id);
-          const canSelect = it.status === "queued" && it.kind !== "contextual";
+          const canSelect = it.status === "queued" && (it.kind !== "contextual" || isFieldRow(it));
           return (
             <li
               key={it.id}

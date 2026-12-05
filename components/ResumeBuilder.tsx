@@ -99,7 +99,7 @@ import {
 } from "@/lib/tailorGapFix";
 import { addSkillsToStructured, skillCategoryOptions } from "@/lib/addSkillsToStructured";
 import { mergeGapFixSuggestions } from "@/lib/gapFixAppendDelta";
-import { addedSummarySentence, withoutSummarySentence } from "@/lib/summarySentence";
+import { addedSummarySentence, appendSummarySentence, splitSummarySuggestion, withoutSummarySentence } from "@/lib/summarySentence";
 import { collectUnaddressedGaps, countGaps, batchGapName, batchGapNotes, planQueueRuns, keepFirstRewritePerBullet, suggestionIsUsable, inventedBulletPermission, appendBulletLine } from "@/lib/fixEverything";
 import { tailorResultHeadline } from "@/lib/tailorResultHeadline";
 import { gapFixEmptyError, withOneRetryOnFailure, gapFixFailureIsFinal } from "@/lib/gapFixEmptyReason";
@@ -845,6 +845,9 @@ export default function ResumeBuilder({
   // Gap-fix micro-suggestion panel state (Phase 1)
   const [gapFixLoading, setGapFixLoading] = useState<string | null>(null); // gap name being fetched
   type GapFixSuggestion = {
+    /** "summary" when the change is a sentence for the summary. */
+    target?: string;
+    added?: string;
     id: string; section: string; original: string; suggested: string; reason: string; priority: string;
     employer?: string;
     /** Server-flagged tech the résumé does not otherwise evidence. */
@@ -3449,8 +3452,8 @@ export default function ResumeBuilder({
    * Undo can take exactly that back.
    */
   const applySummarySentence = useCallback((
-    item: QueueItem,
-    suggestion: FixSuggestion,
+    item: { name: string },
+    suggestion: { original?: string; added?: string },
     text: string,
   ): boolean => {
     const structured = structuredNowRef.current;
@@ -3459,6 +3462,9 @@ export default function ResumeBuilder({
     const sentence = addedSummarySentence(suggestion.original ?? "", nextSummary, suggestion.added);
     const nextStructured = { ...structured, summary: nextSummary };
     const nextProfile = structuredToPlainText(nextStructured) || candidateProfile || "";
+    // Kept current here too: the bulk pass writes a second sentence before
+    // the next render has refreshed the ref.
+    structuredNowRef.current = nextStructured;
     setStructuredUpload({ profile: nextProfile, structured: nextStructured });
     setCandidateProfile(nextProfile);
     // A summary edit typed on the preview sits in front of the stored text;
@@ -3923,7 +3929,14 @@ export default function ResumeBuilder({
    * sequential: the active row is unambiguous and each rewrite lands before
    * the next request starts. Overall match % stays frozen until Re-check.
    */
-  const fixEverything = useCallback(async (selectedNames?: ReadonlySet<string>) => {
+  const fixEverything = useCallback(async (
+    selectedNames?: ReadonlySet<string>,
+    /** The selected rows, so each request can say what kind of row it is. */
+    selectedRows?: readonly QueueItem[],
+  ) => {
+    const rowByName = new Map(
+      (selectedRows ?? []).map((row) => [normalizeQueueName(row.name), row] as const),
+    );
     // Plan one run per SELECTED name, not per rater-known name.
     //
     // This used to filter the selection down to `openGapBatches`, which is
@@ -3980,10 +3993,15 @@ export default function ResumeBuilder({
       // replacing. That is how a bullet ended up carrying three copies of its
       // own tail. One rewrite per line, per pass.
       let usedBullets: ReadonlySet<string> = new Set<string>();
+      // The summary as this pass has left it: two rows that each earn a
+      // summary sentence must not write over one another.
+      let summaryNow = String(structured?.summary ?? "");
 
       for (const [i, batch] of targetRuns.entries()) {
         setFixAllPendingGaps(batch.gaps);
         let named: GapFixSuggestion[] = [];
+        let summaryLine: GapFixSuggestion | null = null;
+        const row = rowByName.get(normalizeQueueName(batch.gaps[0] ?? ""));
         try {
           const resp = await apiFetch("/api/suggest-gap-fix", {
             method: "POST",
@@ -3991,6 +4009,8 @@ export default function ResumeBuilder({
             body: JSON.stringify({
               tailoring_mode: resolveTailoringMode(tailoringMode),
               gap_name: batchGapName(batch),
+              ...(row ? { gap_kind: row.kind } : {}),
+              ...(row?.reqType ? { gap_type: row.reqType } : {}),
               gap_notes: batchGapNotes(batch, tailoringMode),
               job_description: jd.trim(),
               ...(structured ? { structured_resume: structured } : {}),
@@ -3999,8 +4019,14 @@ export default function ResumeBuilder({
           });
           if (resp.ok) {
             const data = await resp.json() as { suggestions?: unknown[] };
+            const all = (Array.isArray(data.suggestions) ? data.suggestions : []) as GapFixSuggestion[];
+            // The employer's field on a résumé from another one: the server
+            // leads with a sentence for the summary. An automatic pass takes
+            // that and leaves the bullets alone; the bullet versions stay a
+            // choice for the row's own card.
+            summaryLine = splitSummarySuggestion(all).summary;
             const list = attachAggressiveRoleTitle(
-              (Array.isArray(data.suggestions) ? data.suggestions : []) as GapFixSuggestion[],
+              summaryLine && autoApply ? [] : splitSummarySuggestion(all).bullets,
               structured?.experience ?? tailorStructuredResume?.experience ?? [],
               result?.ratings?.job_title?.jd_title ?? "",
               tailoringMode,
@@ -4015,7 +4041,16 @@ export default function ResumeBuilder({
           }
         } catch { /* a failed batch behaves like an empty one */ }
 
-        if (autoApply) {
+        if (autoApply && summaryLine) {
+          const sentence = (summaryLine.added ?? "").trim()
+            || addedSummarySentence(summaryLine.original, summaryLine.suggested);
+          const next = appendSummarySentence(summaryNow, sentence);
+          if (applySummarySentence({ name: batchGapName(batch) }, { original: summaryNow, added: sentence }, next)) {
+            summaryNow = next;
+            appliedTotal += 1;
+          }
+          setFixAllPendingGaps((prev) => prev.filter((g) => !batch.gaps.includes(g)));
+        } else if (autoApply) {
           if (named.length > 0) {
             appliedTotal += named.length;
             for (const s of named) {
@@ -4071,7 +4106,7 @@ export default function ResumeBuilder({
       setFixAllBusy(false);
       setFixAllPendingGaps([]);
     }
-  }, [jd, openGapBatches, fixAllBusy, fixAllAutoApply, queueUi, effectiveCandidateProfile,
+  }, [applySummarySentence, jd, openGapBatches, fixAllBusy, fixAllAutoApply, queueUi, effectiveCandidateProfile,
       tailorStructuredResume, tailorBulletAnalysis, tailorLineOverrides, tailorFieldOverrides, tailoringMode,
       fileToolsInSkills, result?.ratings?.job_title?.jd_title]);
 
@@ -5668,7 +5703,7 @@ export default function ResumeBuilder({
                           // requirement texts the prompt is built from, and a
                           // lowercased, whitespace-collapsed copy is not the
                           // requirement.
-                          void fixEverything(new Set(items.map((item) => item.name)));
+                          void fixEverything(new Set(items.map((item) => item.name)), items);
                         }}
                         fetchFixSuggestions={fetchFixSuggestions}
                         applyFixSuggestion={applyFixSuggestion}
