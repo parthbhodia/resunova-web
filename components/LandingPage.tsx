@@ -23,6 +23,7 @@ import LandingHeader from "@/components/landing/LandingHeader";
 import { T, useLandingTheme } from "@/components/landing/landingTheme";
 import { RESUME_STYLE_PRESETS, type TBStylePreset } from "@/lib/resumeLayout";
 import { FREE_SCAN_DAILY_LIMIT } from "@/lib/planLimits";
+import { JOBS_HEADLINE_COUNT } from "@/lib/jobsHeadline";
 
 // ── Data ────────────────────────────────────────────────────────────────────
 /** Toggle "Three steps…" / How it works block on the landing page. */
@@ -1709,7 +1710,7 @@ function JobsBand({ C, dark }: { C: Record<string, string>; dark: boolean }) {
               borderRadius: 100, fontSize: 12, fontWeight: 600, color: ink, letterSpacing: 0.2,
             }}>
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#4ade80", boxShadow: "0 0 8px #4ade80", display: "inline-block" }} />
-              New · Job matching
+              {JOBS_HEADLINE_COUNT} jobs from company career sites
             </div>
             <p style={{ fontSize: "var(--font-size-sm)", fontWeight: 700, letterSpacing: "0.15em", color: dim, textTransform: "uppercase", margin: "0 0 14px" }}>
               Your job search, upgraded

@@ -10,10 +10,7 @@
 
 export const HUB_REVALIDATE_SECONDS = 3600;
 
-/** The headline figure: a fixed marketing number, the same one the blog uses
- *  (founder, 2026-12-05: "Change to 1M+ ... just add it for growth"). The
- *  live counts stay in the sections below, each with its window and date. */
-export const JOBS_HEADLINE_COUNT = "1M+";
+export { JOBS_HEADLINE_COUNT } from "@/lib/jobsHeadline";
 const HUB_TIMEOUT_MS = 4000;
 
 export type HubJob = {
