@@ -45,7 +45,7 @@ import { LogoFull, LogoMark } from "@/components/BrandLogo";
 import { getSupabaseClient } from "@/lib/supabase";
 import { apiFetch, refusalFrom } from "@/lib/apiClient";
 import { useSignInDialog } from "@/components/SignInDialog";
-import { CHROME_STORE_URL, IS_STORE_LIVE } from "@/lib/extensionContent";
+import { CHROME_STORE_URL } from "@/lib/extensionContent";
 
 export type Phase =
   | "checking"
@@ -289,7 +289,7 @@ export default function ExtensionConnect() {
                 onConnect={() => void connect()}
                 onSignIn={() => openSignIn({ ask: "extension_connect" })}
               />
-              {(phase === "waiting") && IS_STORE_LIVE && (
+              {phase === "waiting" && (
                 <Button component="a" href={CHROME_STORE_URL} target="_blank" rel="noopener noreferrer" variant="outlined" disableElevation>
                   Install the extension
                 </Button>
