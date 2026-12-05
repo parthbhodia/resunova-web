@@ -89,6 +89,9 @@ export function analyticsReady(): boolean {
  * as a legitimate dimension value.
  */
 export function trackEvent(name: AnalyticsEventName, params?: AnalyticsParams): void {
+  // Before the GA check on purpose: a visitor whose ad blocker drops GA is
+  // still counted in our own table (lib/funnelEvents.ts decides what is kept).
+  mirrorToOwnTable(name, params);
   try {
     const g = gtag();
     if (!g) return;
@@ -100,6 +103,19 @@ export function trackEvent(name: AnalyticsEventName, params?: AnalyticsParams): 
       }
     }
     g("event", name, payload);
+  } catch {
+    /* analytics is never load-bearing */
+  }
+}
+
+function mirrorToOwnTable(name: AnalyticsEventName, params?: AnalyticsParams): void {
+  if (typeof window === "undefined") return;
+  try {
+    // Lazy, so a page that reports an event does not load the Supabase client
+    // until an event is actually sent.
+    void import("./funnelEvents")
+      .then((m) => m.mirrorFunnelEvent(name, params))
+      .catch(() => {});
   } catch {
     /* analytics is never load-bearing */
   }
