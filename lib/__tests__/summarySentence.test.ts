@@ -83,13 +83,14 @@ describe("the bulk pass's summary sentence", () => {
   });
 
   it("separates the summary suggestion from the bullet rewrites", () => {
-    const split = splitSummarySuggestion([
+    const rows: Array<{ id: string; target?: string }> = [
       { id: "summary1", target: "summary" },
       { id: "gf1" },
       { id: "gf2", target: "" },
-    ]);
+    ];
+    const split = splitSummarySuggestion(rows);
     expect(split.summary?.id).toBe("summary1");
     expect(split.bullets.map((s) => s.id)).toEqual(["gf1", "gf2"]);
-    expect(splitSummarySuggestion([{ id: "gf1" }]).summary).toBeNull();
+    expect(splitSummarySuggestion([rows[1]]).summary).toBeNull();
   });
 });
