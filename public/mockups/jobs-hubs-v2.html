@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job hubs mockup v2</title>
+<style>
+:root{
+  --bg:#f7f9fc;--surface:#fff;--surface2:#eef3f8;--border:rgba(15,23,42,.12);
+  --text:#0f172a;--muted:#475569;--dim:#64748b;--accent:#0969da;--accent-ink:#0559c7;--on-fill:#fff;
+  --green-ink:#047857;--green-bg:rgba(5,150,105,.12);
+  --ease:cubic-bezier(.2,0,0,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9eef5;font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+.stage{max-width:1240px;margin:0 auto;padding:28px 20px 80px}
+.label{font-size:13px;font-weight:700;color:var(--muted);margin:34px 0 10px}
+.label b{color:var(--text);font-size:15px;margin-right:8px}
+.frame{background:var(--bg);border:1px solid var(--border);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.06),0 12px 32px rgba(15,23,42,.08)}
+.bar{height:34px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:8px;font-size:12px;color:var(--dim)}
+.bar i{width:9px;height:9px;border-radius:50%;background:#d0d7de;display:inline-block}
+
+/* ---------- Hero colour field (brand blue, not a purple AI gradient) ---------- */
+.field{position:relative;overflow:hidden;color:#fff;padding:52px 48px 96px;
+  background:linear-gradient(160deg,#06306e 0%,#0a4fb4 52%,#0969da 100%)}
+.field .blob{position:absolute;border-radius:50%;filter:blur(60px);pointer-events:none;will-change:transform}
+.b1{width:520px;height:520px;right:-120px;top:-180px;background:radial-gradient(circle,#22d3ee 0%,rgba(34,211,238,0) 70%);opacity:.55;animation:drift1 18s var(--ease) infinite alternate}
+.b2{width:420px;height:420px;left:38%;bottom:-260px;background:radial-gradient(circle,#fbbf24 0%,rgba(251,191,36,0) 70%);opacity:.35;animation:drift2 22s var(--ease) infinite alternate}
+.b3{width:360px;height:360px;left:-140px;top:40px;background:radial-gradient(circle,#34d399 0%,rgba(52,211,153,0) 70%);opacity:.28;animation:drift1 26s var(--ease) infinite alternate-reverse}
+@keyframes drift1{to{transform:translate(-60px,50px) scale(1.08)}}
+@keyframes drift2{to{transform:translate(80px,-40px) scale(1.12)}}
+/* dot grid texture, fades out to the right */
+.field::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px);background-size:22px 22px;
+  -webkit-mask-image:linear-gradient(90deg,#000 0%,transparent 70%);mask-image:linear-gradient(90deg,#000 0%,transparent 70%);pointer-events:none}
+.field .in{position:relative;z-index:1;max-width:720px}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.02em;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);padding:5px 12px;border-radius:999px;backdrop-filter:blur(6px)}
+.live .dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.7);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+.field h1{font-size:48px;line-height:1.05;letter-spacing:-.025em;margin:18px 0 0;font-weight:750}
+.field h1 .num{font-variant-numeric:tabular-nums;background:linear-gradient(90deg,#fff 0%,#bae6fd 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.field p{font-size:17px;line-height:1.55;color:rgba(255,255,255,.86);margin:14px 0 0;max-width:560px}
+
+/* search panel hangs below the field (overlap from the panel, not a fixed-height field) */
+.hang{position:relative;z-index:2;margin:-56px 48px 0;background:var(--surface);border-radius:14px;padding:10px;display:flex;gap:8px;
+  box-shadow:0 2px 4px rgba(15,23,42,.06),0 18px 40px rgba(6,48,110,.18)}
+.hang .f{flex:1;display:flex;align-items:center;gap:10px;padding:0 14px;height:52px;border-radius:10px;background:var(--surface2);font-size:15px;color:var(--dim)}
+.hang .f svg{flex:none}
+.hang .go{height:52px;padding:0 24px;border-radius:10px;background:var(--accent);color:var(--on-fill);font-weight:650;font-size:15px;display:grid;place-items:center}
+
+.body{padding:36px 48px 48px}
+h2{font-size:20px;letter-spacing:-.01em;margin:0 0 4px}
+.h2sub{font-size:14px;color:var(--muted);margin:0 0 16px}
+.sec{margin-top:40px}
+
+/* ---------- City tiles: each city has its own hue + a real 13-day sparkline ---------- */
+.cities{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.city{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 16px 10px;overflow:hidden;
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.city::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--h1),var(--h2))}
+.city:hover{transform:translateY(-3px);box-shadow:0 10px 28px rgba(15,23,42,.12)}
+.city .n{font-size:26px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.city .t{font-size:14px;font-weight:650;margin-top:2px}
+.city .d{font-size:12px;color:var(--dim);margin-top:2px;min-height:16px}
+.city svg{display:block;width:100%;height:40px;margin-top:8px}
+.spark-cap{font-size:11px;color:var(--dim);margin-top:2px}
+
+/* ---------- Ready-made lists ---------- */
+.lists{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.list{position:relative;border-radius:14px;padding:18px 16px;color:#fff;overflow:hidden;min-height:168px;display:flex;flex-direction:column;
+  background:linear-gradient(150deg,var(--l1),var(--l2));transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.list:hover{transform:translateY(-3px) rotate(-.3deg);box-shadow:0 14px 30px rgba(15,23,42,.2)}
+.list::after{content:"";position:absolute;width:140px;height:140px;right:-50px;bottom:-60px;border-radius:50%;background:rgba(255,255,255,.12)}
+.list .ico{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.18);display:grid;place-items:center}
+.list .t{font-size:15px;font-weight:700;margin-top:14px}
+.list .d{font-size:12.5px;line-height:1.4;opacity:.88;margin-top:4px}
+.list .n{margin-top:auto;padding-top:10px;font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.list .n small{font-size:12px;font-weight:600;opacity:.85;margin-left:4px}
+
+/* ---------- City page ---------- */
+.cityhero{position:relative;overflow:hidden;padding:36px 48px 30px;color:#fff;background:linear-gradient(135deg,#0b2a55 0%,#0f4c81 55%,#0e7490 100%)}
+.cityhero .blob{position:absolute;border-radius:50%;filter:blur(50px);pointer-events:none}
+.cityhero .c1{width:380px;height:380px;right:-80px;top:-160px;background:radial-gradient(circle,#38bdf8 0%,rgba(56,189,248,0) 70%);opacity:.6;animation:drift1 20s var(--ease) infinite alternate}
+.cityhero .in{position:relative;z-index:1}
+.crumb{font-size:13px;opacity:.85}.crumb a{color:#fff;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4)}
+.cityhero h1{font-size:40px;letter-spacing:-.02em;margin:10px 0 0;font-weight:750}
+.cityhero .row{display:flex;gap:28px;margin-top:20px;flex-wrap:wrap}
+.kpi .v{font-size:24px;font-weight:750;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:12px;opacity:.82;margin-top:2px}
+.kpi .meter{height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:8px;width:120px;overflow:hidden}
+.kpi .meter i{display:block;height:100%;background:#fff;border-radius:2px;transform-origin:left;animation:grow 1.2s var(--ease) both}
+@keyframes grow{from{transform:scaleX(0)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:18px 48px 0}
+.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:550;display:inline-flex;align-items:center;gap:8px;transition:background .2s,border-color .2s}
+.chip i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.chip span{color:var(--dim);font-variant-numeric:tabular-nums}
+.chip:hover{border-color:var(--c)}
+.chip.on{background:#0f172a;color:#fff;border-color:#0f172a}.chip.on span{color:rgba(255,255,255,.7)}
+.cols{display:grid;grid-template-columns:1fr 300px;gap:24px;padding:20px 48px 40px}
+.job{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;gap:12px;margin-bottom:10px;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.job:hover{transform:translateX(3px);box-shadow:0 6px 18px rgba(15,23,42,.08)}
+.logo{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:750;color:#fff;flex:none;background:linear-gradient(135deg,var(--h1),var(--h2))}
+.job .t{font-size:15px;font-weight:650}.job .c{font-size:13px;color:var(--muted);margin-top:2px}
+.tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.tag.g{background:var(--green-bg);color:var(--green-ink);font-weight:600}
+.side{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px;align-self:start;position:relative;overflow:hidden}
+.side h3{font-size:14px;margin:0 0 12px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:72px}
+.bars i{flex:1;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#38bdf8,#0969da);transform-origin:bottom;animation:rise .9s var(--ease) both}
+@keyframes rise{from{transform:scaleY(0)}}
+.side .cap{font-size:11px;color:var(--dim);margin-top:6px;display:flex;justify-content:space-between}
+.cta{margin-top:16px;display:block;text-align:center;background:linear-gradient(90deg,#0a4fb4,#0969da);color:var(--on-fill);border-radius:10px;padding:12px;font-size:14px;font-weight:650;box-shadow:0 6px 16px rgba(9,105,218,.28)}
+
+/* ---------- entrances ---------- */
+.rv{opacity:0;transform:translateY(14px)}
+.rv.on{opacity:1;transform:none;transition:opacity .6s var(--ease),transform .6s var(--ease);transition-delay:var(--dl,0ms)}
+
+/* scroll-linked parallax on the hero layers, where the browser supports it */
+@supports (animation-timeline: scroll()){
+  .field .blob{animation-name:drift1,para;animation-duration:18s,auto;animation-timing-function:var(--ease),linear;animation-iteration-count:infinite,1;animation-direction:alternate,normal;animation-timeline:auto,scroll()}
+  @keyframes para{to{translate:0 160px}}
+}
+
+/* phone */
+.phone{width:390px}
+.phone .field{padding:32px 20px 80px}.phone .field h1{font-size:32px}.phone .field p{font-size:15px}
+.phone .hang{margin:-52px 16px 0;flex-direction:column}.phone .hang .f{height:48px}.phone .hang .go{height:48px}
+.phone .body{padding:28px 16px 32px}.phone .cities{grid-template-columns:1fr 1fr}
+
+.ann{background:#fff8e6;border:1px dashed #d4a017;color:#6b4e00;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;margin-top:22px}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}
+}
+</style></head><body><div class="stage">
+
+<div class="label"><b>A · /jobs/</b>colour field with drifting light, live pulse, count-up totals, cities with real 2-week sparklines</div>
+<div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; resunova.io/jobs/</div>
+  <div class="field">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="in">
+      <span class="live"><span class="dot"></span>Updated today, Dec 5</span>
+      <h1><span class="num" data-count="89768">89,768</span> US jobs straight from company career sites</h1>
+      <p>Posted in the last 30 days and read from employers' own job boards, not reposted listings. Pick a city or a list to start.</p>
+    </div>
+  </div>
+  <div class="hang">
+    <div class="f"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Job title, skill or company</div>
+    <div class="f" style="flex:.6"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>City or remote</div>
+    <div class="go">Search jobs</div>
+  </div>
+
+  <div class="body">
+    <div class="sec" style="margin-top:8px">
+      <h2>Browse by city</h2>
+      <p class="h2sub">Bars show jobs posted each day over the last two weeks. The dips are weekends.</p>
+      <div class="cities" id="cities"></div>
+    </div>
+
+    <div class="sec">
+      <h2>Ready-made lists</h2>
+      <p class="h2sub">One click to the jobs people ask us for most.</p>
+      <div class="lists">
+        <div class="list rv" style="--l1:#065f46;--l2:#047857;--dl:0ms"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></div><div class="t">Remote jobs</div><div class="d">Work from anywhere in the US</div><div class="n" data-count="8044">8,044<small>jobs</small></div></div>
+        <div class="list rv" style="--l1:#0a4fb4;--l2:#0369a1;--dl:70ms"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z"/><circle cx="12" cy="12" r="9"/></svg></div><div class="t">H-1B sponsor jobs</div><div class="d">Employers with a public H-1B filing record</div><div class="n" data-count="34696">34,696<small>jobs</small></div></div>
+        <div class="list rv" style="--l1:#155e75;--l2:#0e7490;--dl:140ms"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="m3 9 9-5 9 5-9 5-9-5Z"/><path d="M7 11v5c3 2 7 2 10 0v-5"/></svg></div><div class="t">Entry-level jobs</div><div class="d">New grads and interns</div><div class="n" data-count="20807">20,807<small>jobs</small></div></div>
+        <div class="list rv" style="--l1:#92400e;--l2:#b45309;--dl:210ms"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3v18"/><path d="M17 7c-1-2-3-2.5-5-2.5S7 5.6 7 8s2.5 3 5 3.5 5 1.4 5 4-2 3.5-5 3.5-4.5-1-5.5-2.5"/></svg></div><div class="t">$150k+ jobs</div><div class="d">Only where the posting states the pay</div><div class="n" data-count="6816">6,816<small>jobs</small></div></div>
+        <div class="list rv" style="--l1:#9f1239;--l2:#be123c;--dl:280ms"><div class="ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div class="t">Posted this week</div><div class="d">Newest openings first</div><div class="n" data-count="28081">28,081<small>jobs</small></div></div>
+      </div>
+    </div>
+    <div class="ann">All numbers and every sparkline bar are real (production, Dec 5). Motion: the hero light drifts slowly and moves with scroll; cards fade up in a short stagger and lift on hover; numbers count up once. All of it is switched off for people who set "reduce motion".</div>
+  </div>
+</div>
+
+<div class="label"><b>B · city page</b>/jobs/in/new-york-ny/, the city's colour carries through the page</div>
+<div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; resunova.io/jobs/in/new-york-ny/</div>
+  <div class="cityhero"><div class="blob c1"></div><div class="in">
+    <div class="crumb"><a>Jobs</a> › New York, NY</div>
+    <h1><span data-count="4645">4,645</span> jobs in New York, NY</h1>
+    <div class="row">
+      <div class="kpi"><div class="v">40%</div><div class="k">remote or hybrid</div><div class="meter"><i style="width:40%"></i></div></div>
+      <div class="kpi"><div class="v">31%</div><div class="k">state the pay</div><div class="meter"><i style="width:31%;animation-delay:.1s"></i></div></div>
+      <div class="kpi"><div class="v">38%</div><div class="k">at H-1B filers</div><div class="meter"><i style="width:38%;animation-delay:.2s"></i></div></div>
+      <div class="kpi"><div class="v">1,281</div><div class="k">posted this week</div></div>
+    </div>
+  </div></div>
+  <div class="chips">
+    <span class="chip on">All <span>4,645</span></span>
+    <span class="chip" style="--c:#f97316"><i></i>Sales <span>732</span></span>
+    <span class="chip" style="--c:#0969da"><i></i>Software <span>583</span></span>
+    <span class="chip" style="--c:#64748b"><i></i>Operations <span>323</span></span>
+    <span class="chip" style="--c:#e11d48"><i></i>Healthcare <span>319</span></span>
+    <span class="chip" style="--c:#d946ef"><i></i>Marketing <span>319</span></span>
+    <span class="chip" style="--c:#059669"><i></i>Finance <span>262</span></span>
+    <span class="chip" style="--c:#0891b2"><i></i>Product <span>126</span></span>
+    <span class="chip" style="--c:#a16207"><i></i>Legal <span>126</span></span>
+    <span class="chip" style="--c:#db2777"><i></i>Design <span>116</span></span>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="job rv" style="--h1:#0a4fb4;--h2:#0ea5e9"><div class="logo">F</div><div><div class="t">Senior Software Engineer, Payments</div><div class="c">A fintech company · New York, NY · 2 days ago</div><div class="tags"><span class="tag g">$185k – $250k</span><span class="tag">Hybrid</span><span class="tag">H-1B filer</span></div></div></div>
+      <div class="job rv" style="--h1:#c2410c;--h2:#fb923c;--dl:70ms"><div class="logo">S</div><div><div class="t">Account Executive, Mid-Market</div><div class="c">A software company · New York, NY · today</div><div class="tags"><span class="tag">On-site</span></div></div></div>
+      <div class="job rv" style="--h1:#be123c;--h2:#fb7185;--dl:140ms"><div class="logo">H</div><div><div class="t">Product Designer</div><div class="c">A hospital network · New York, NY · 4 days ago</div><div class="tags"><span class="tag g">$110k – $135k</span><span class="tag">Entry level</span></div></div></div>
+    </div>
+    <div class="side">
+      <h3>New York jobs posted per day</h3>
+      <div class="bars" id="nycbars"></div>
+      <div class="cap"><span>Nov 22</span><span>Dec 4</span></div>
+      <a class="cta">See how your résumé matches</a>
+    </div>
+  </div>
+  <div class="ann" style="margin:0 48px 32px">Job cards are placeholders. Counts, shares, chips and the daily bars are real (NYC, last 30 days). Field colours stay the same on every city page, so Software is always blue.</div>
+</div>
+
+<div class="label"><b>C · phone</b>390px</div>
+<div class="frame phone"><div class="bar"><i></i><i></i><i></i></div>
+  <div class="field"><div class="blob b1"></div><div class="blob b2"></div><div class="in">
+    <span class="live"><span class="dot"></span>Updated today</span>
+    <h1><span class="num">89,768</span> US jobs from company career sites</h1>
+  </div></div>
+  <div class="hang"><div class="f">Job title, skill or company</div><div class="go">Search jobs</div></div>
+  <div class="body"><h2>Browse by city</h2><p class="h2sub">Jobs posted per day, last two weeks.</p><div class="cities" id="cities-m"></div></div>
+</div>
+
+</div>
+<script>
+const CITIES=[
+ ["New York, NY",4645,"583 software · 732 sales","#0969da","#38bdf8",[19,250,270,195,18,48,7,26,282,294,321,288,69]],
+ ["San Francisco, CA",2881,"Bay Area","#c2410c","#fb923c",[14,120,174,92,22,15,6,10,172,195,158,178,43]],
+ ["Washington, DC",1621,"Incl. clearance roles","#be123c","#fb7185",[3,68,81,52,5,15,3,4,78,102,94,114,49]],
+ ["Chicago, IL",1315,"","#0e7490","#22d3ee",[3,52,67,63,4,13,0,3,75,110,137,99,44]],
+ ["Austin, TX",1175,"294 software","#b45309","#f59e0b",[3,60,82,77,1,4,3,5,74,104,71,98,23]],
+ ["Boston, MA",927,"","#047857","#34d399",[2,36,49,49,3,8,0,3,42,71,76,57,23]],
+ ["Los Angeles, CA",919,"","#a21caf","#e879f9",[3,47,52,41,7,8,0,4,48,65,59,51,16]],
+ ["Seattle, WA",863,"","#1d4ed8","#60a5fa",[1,39,43,32,2,7,3,5,46,64,56,52,26]],
+];
+function spark(s,c1,c2,id){const w=200,h=40,m=Math.max(...s),bw=w/s.length;
+ return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c2}"/><stop offset="1" stop-color="${c1}"/></linearGradient></defs>${
+  s.map((v,i)=>{const bh=Math.max(2,v/m*(h-2));return `<rect x="${i*bw+1}" y="${h-bh}" width="${bw-2}" height="${bh}" rx="1.5" fill="url(#${id})"/>`}).join("")}</svg>`}
+function tile(c,i,pre){return `<div class="city rv" style="--h1:${c[3]};--h2:${c[4]};--ink:${c[3]};--dl:${i*60}ms"><div class="n" data-count="${c[1]}">${c[1].toLocaleString("en-US")}</div><div class="t">${c[0]}</div><div class="d">${c[2]}</div>${spark(c[5],c[3],c[4],pre+i)}</div>`}
+document.getElementById("cities").innerHTML=CITIES.map((c,i)=>tile(c,i,"g")).join("");
+document.getElementById("cities-m").innerHTML=CITIES.slice(0,4).map((c,i)=>tile(c,i,"m")).join("");
+const ny=CITIES[0][5],mx=Math.max(...ny);
+document.getElementById("nycbars").innerHTML=ny.map((v,i)=>`<i style="height:${Math.max(3,v/mx*100)}%;animation-delay:${i*40}ms"></i>`).join("");
+
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(el){const to=+el.dataset.count;if(reduce){return}const small=el.querySelector("small");const t0=performance.now(),d=1100;
+ (function f(t){const p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,3);el.firstChild.nodeValue=Math.round(to*e).toLocaleString("en-US");if(p<1)requestAnimationFrame(f)})(t0);
+ if(small)el.appendChild(small)}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add("on");
+  e.target.querySelectorAll("[data-count]").forEach(countUp);if(e.target.dataset.count)countUp(e.target);io.unobserve(e.target)}),{threshold:.2});
+document.querySelectorAll(".rv,.field h1 .num,.cityhero h1 span").forEach(el=>io.observe(el));
+</script>
+</body></html>

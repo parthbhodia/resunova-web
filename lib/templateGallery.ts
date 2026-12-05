@@ -31,6 +31,22 @@ export interface TemplateGalleryEntry {
   builderHref: string;
   /** The demo résumé restyled by the preset, for a real rendered thumbnail. */
   data: TBResumeData;
+  /** One column, or a sidebar beside the main column. */
+  layout: TemplateLayoutKind;
+  /**
+   * Short facts shown as chips on the card, each read off the preset. "ATS
+   * friendly" is only on single-column looks: the gallery's own copy says a
+   * sidebar is where parsers struggle most, so a chip must not say otherwise.
+   */
+  tags: string[];
+}
+
+export type TemplateLayoutKind = "single" | "sidebar";
+
+function presetTags(preset: ResumeStylePresetOption, layout: TemplateLayoutKind): string[] {
+  const tags = layout === "single" ? ["ATS friendly", "One column"] : ["Sidebar"];
+  tags.push(preset.font === "Times-Roman" ? "Serif" : preset.font === "Courier" ? "Monospace" : "Sans serif");
+  return tags;
 }
 
 /**
@@ -53,12 +69,18 @@ export function presetPreviewData(preset: ResumeStylePresetOption): TBResumeData
 }
 
 export function templateGalleryEntries(): TemplateGalleryEntry[] {
-  return RESUME_STYLE_PRESETS.map((preset) => ({
-    id: preset.id,
-    label: preset.label,
-    description: preset.description,
-    bestFor: preset.bestFor,
-    builderHref: `/template-builder/?preset=${preset.id}`,
-    data: presetPreviewData(preset),
-  }));
+  return RESUME_STYLE_PRESETS.map((preset) => {
+    const data = presetPreviewData(preset);
+    const layout: TemplateLayoutKind = data.customization.layout === "single" ? "single" : "sidebar";
+    return {
+      id: preset.id,
+      label: preset.label,
+      description: preset.description,
+      bestFor: preset.bestFor,
+      builderHref: `/template-builder/?preset=${preset.id}`,
+      data,
+      layout,
+      tags: presetTags(preset, layout),
+    };
+  });
 }

@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jobs page v3</title>
+<style>
+:root{
+  --bg:#f7f9fc;--surface:#fff;--surface2:#eef3f8;--border:rgba(15,23,42,.12);
+  --text:#0f172a;--muted:#475569;--dim:#64748b;--accent:#0969da;--accent-ink:#0559c7;--on-fill:#fff;
+  --navy:#06245a;--navy2:#0a3a86;--ease:cubic-bezier(.2,0,0,1);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+section{padding:44px 0}
+h2{font-size:24px;letter-spacing:-.015em;margin:0}
+.lead{font-size:15px;color:var(--muted);margin:6px 0 0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.more{font-size:14px;font-weight:650;color:var(--accent-ink)}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- 1. top band ---------- */
+.top{position:relative;overflow:hidden;color:#fff;background:linear-gradient(165deg,var(--navy) 0%,var(--navy2) 70%,#0b4aa8 100%);padding:40px 0 34px}
+.top::before{content:"";position:absolute;width:560px;height:560px;right:-160px;top:-260px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.5),rgba(56,189,248,0) 68%);animation:drift 20s var(--ease) infinite alternate}
+.top::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.12) 1px,transparent 1px);background-size:22px 22px;-webkit-mask-image:linear-gradient(100deg,#000,transparent 60%);mask-image:linear-gradient(100deg,#000,transparent 60%)}
+@keyframes drift{to{transform:translate(-70px,60px)}}
+.top .wrap{position:relative;z-index:1}
+.top h1{font-size:40px;line-height:1.1;letter-spacing:-.02em;margin:0;max-width:760px;font-weight:750}
+.top h1 em{font-style:normal;color:#7dd3fc}
+.search{margin-top:22px;background:#fff;border-radius:999px;padding:6px 6px 6px 20px;display:flex;align-items:center;gap:12px;max-width:760px;box-shadow:0 16px 40px rgba(0,0,0,.25)}
+.search span{flex:1;color:var(--dim);font-size:15px}
+.search b{background:var(--accent);color:var(--on-fill);border-radius:999px;padding:12px 24px;font-size:15px}
+.flab{margin:22px 0 10px;font-size:14px;font-weight:650;color:#bae6fd}
+.fields{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.fields a{flex:none;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;font-size:14px;font-weight:600;transition:background .2s}
+.fields a:hover{background:rgba(255,255,255,.18)}
+.fields i{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--c);font-style:normal;font-size:15px}
+.fields small{display:block;font-size:12px;font-weight:500;color:rgba(255,255,255,.75)}
+
+/* ---------- 2. featured jobs ---------- */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{border-radius:999px;padding:9px 16px;font-size:14px;font-weight:600;background:var(--surface2);color:var(--muted)}
+.tab.on{background:var(--accent);color:var(--on-fill)}
+.jobs{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:16px}
+.job{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;display:flex;gap:14px;align-items:flex-start;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.job:hover{transform:translateY(-2px);box-shadow:0 10px 26px rgba(15,23,42,.1)}
+.logo{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-weight:750;font-size:18px;color:#fff;flex:none;background:linear-gradient(135deg,var(--a),var(--b))}
+.job .body{flex:1;min-width:0}
+.badges{display:flex;gap:6px;margin-bottom:6px}
+.bdg{font-size:11px;font-weight:750;letter-spacing:.02em;border-radius:6px;padding:2px 7px}
+.bdg.new{background:#dcfce7;color:#166534}.bdg.rem{background:#e0f2fe;color:#075985}
+.job .t{font-size:16px;font-weight:650;line-height:1.3}
+.job .c{font-size:13px;color:var(--muted);margin-top:3px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:13px;border-radius:999px;padding:4px 10px;background:var(--surface2);color:var(--muted)}
+.chip.pay{background:#ecfdf5;color:#047857;font-weight:650}
+.heart{width:36px;height:36px;border-radius:50%;border:1.5px solid #86efac;display:grid;place-items:center;flex:none;color:#16a34a}
+.pager{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:var(--muted)}
+.pager b{color:var(--accent-ink)}
+
+/* ---------- 3. job market today ---------- */
+.market{color:#e2e8f0;background:linear-gradient(180deg,#062146 0%,#0a2d5c 100%);position:relative;overflow:hidden}
+.market::before{content:"";position:absolute;width:480px;height:480px;left:-200px;bottom:-240px;border-radius:50%;background:radial-gradient(circle,rgba(45,212,191,.28),rgba(45,212,191,0) 70%)}
+.market .wrap{position:relative}
+.market h2{color:#fff;font-size:28px}
+.market h2 span{color:#5eead4}
+.mgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:20px}
+.panel{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px}
+.kpi .k{font-size:13px;color:#cbd5e1}
+.kpi .v{font-size:38px;font-weight:750;letter-spacing:-.02em;color:#5eead4;margin-top:4px}
+.kpi .s{font-size:12px;color:#94a3b8;margin-top:2px}
+.kpi + .kpi{margin-top:16px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1)}
+.span2{grid-column:span 2}
+.ptitle{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:650;color:#fff;margin-bottom:10px;gap:10px}
+.ptitle select{background:transparent;border:1px solid #5eead4;color:#5eead4;border-radius:8px;padding:5px 8px;font:inherit;font-size:12px}
+.chart{width:100%;height:170px;display:block}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-top:4px}
+.bars{display:flex;flex-direction:column;gap:9px}
+.bar{display:grid;grid-template-columns:96px 1fr 58px;align-items:center;gap:10px;font-size:13px}
+.bar .tr{height:10px;border-radius:5px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:5px;background:var(--c);transform-origin:left;animation:grow 1s var(--ease) both}
+.bar b{text-align:right;color:#fff;font-weight:650}
+@keyframes grow{from{transform:scaleX(0)}}
+.latest .row{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}
+.latest .row:first-of-type{border-top:0}
+.latest .lg{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:750;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));flex:none}
+.latest .t{font-size:14px;font-weight:650;color:#fff}
+.latest .c{font-size:12px;color:#94a3b8;margin-top:2px}
+
+/* ---------- 4. real openings ---------- */
+.real{background:linear-gradient(180deg,#f0fdf4,#f7f9fc)}
+.seg{display:inline-flex;background:var(--surface2);border-radius:999px;padding:5px;gap:4px}
+.seg a{border-radius:999px;padding:9px 16px;font-size:14px;font-weight:650;color:var(--muted)}
+.seg a.on{background:linear-gradient(90deg,#047857,#059669);color:#fff}
+.realcard{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;margin-top:18px;background:var(--surface);border:1.5px solid #86efac;border-radius:18px;padding:22px 24px}
+.realcard .big{font-size:52px;font-weight:800;letter-spacing:-.03em;color:#047857;line-height:1}
+.realcard p{margin:0;font-size:15px;color:var(--text);line-height:1.5}
+.realcard small{display:block;font-size:13px;color:var(--muted);margin-top:6px}
+.signs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.sign{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;font-size:13px;color:var(--muted)}
+.sign b{display:block;color:var(--text);font-size:14px;margin-bottom:4px}
+
+/* ---------- 5. cities + lists ---------- */
+.cities{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.city{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 14px 8px;overflow:hidden;transition:transform .2s var(--ease),box-shadow .2s var(--ease)}
+.city::before{content:"";position:absolute;inset:0 0 auto;height:4px;background:linear-gradient(90deg,var(--a),var(--b))}
+.city:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(15,23,42,.1)}
+.city .n{font-size:24px;font-weight:750;color:var(--a)}
+.city .t{font-size:14px;font-weight:650}
+.city svg{display:block;width:100%;height:34px;margin-top:8px}
+.lists{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:22px}
+.list{border-radius:16px;padding:16px;color:#fff;min-height:150px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:linear-gradient(150deg,var(--a),var(--b));transition:transform .2s var(--ease)}
+.list:hover{transform:translateY(-3px)}
+.list::after{content:"";position:absolute;width:120px;height:120px;right:-40px;bottom:-50px;border-radius:50%;background:rgba(255,255,255,.12)}
+.list .t{font-size:15px;font-weight:700}.list .d{font-size:12px;opacity:.9;margin-top:4px;line-height:1.4}
+.list .n{margin-top:auto;font-size:22px;font-weight:750;position:relative;z-index:1}
+
+/* ---------- 6. companies (warm band) ---------- */
+.brands{background:linear-gradient(180deg,#fffbeb,#f7f9fc)}
+.pill{display:inline-block;background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#451a03;font-weight:750;font-size:13px;border-radius:999px;padding:5px 12px;margin-bottom:10px}
+.comps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.comp{background:var(--surface);border:1.5px solid #fde68a;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.comp .top2{display:flex;gap:12px;align-items:center}
+.comp .lg{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:800;color:#fff;background:var(--a)}
+.comp .t{font-size:15px;font-weight:700}.comp .s{font-size:12px;color:var(--dim)}
+.comp .j{font-size:14px;color:var(--muted)}.comp .j b{color:var(--text)}
+.comp .btn{align-self:flex-start;background:#fef3c7;color:#92400e;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700}
+
+/* ---------- 7. tools ---------- */
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tool{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.tool .ic{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--bgc);color:var(--a)}
+.tool .t{font-size:16px;font-weight:700}.tool .d{font-size:13px;color:var(--muted);line-height:1.45}
+.tool .go{margin-top:auto;font-size:14px;font-weight:650;color:var(--accent-ink)}
+.tool .nw{align-self:flex-start;font-size:11px;font-weight:750;background:#fef3c7;color:#92400e;border-radius:6px;padding:2px 7px}
+
+.rv{opacity:0;transform:translateY(14px)}
+.rv.on{opacity:1;transform:none;transition:opacity .55s var(--ease),transform .55s var(--ease);transition-delay:var(--dl,0ms)}
+.draw{stroke-dasharray:2000;stroke-dashoffset:2000;animation:draw 1.8s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+.notes{background:#fff8e6;border-top:1px dashed #d4a017;color:#6b4e00;font-size:13px;line-height:1.6;padding:18px 0 28px}
+.notes ul{margin:6px 0 0;padding-left:18px}
+
+@media (max-width:820px){
+  .wrap{padding:0 16px}
+  section{padding:32px 0}
+  .top h1{font-size:28px}
+  .search{padding-left:14px}.search b{padding:11px 16px}
+  .jobs,.mgrid,.signs{grid-template-columns:1fr}.span2{grid-column:auto}
+  .cities{grid-template-columns:1fr 1fr}
+  .lists{grid-template-columns:1fr 1fr}
+  .comps,.tools{grid-template-columns:1fr 1fr}
+  .realcard{grid-template-columns:1fr}.realcard .big{font-size:42px}
+  .market h2{font-size:24px}
+}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv{opacity:1;transform:none}.draw{stroke-dashoffset:0}
+}
+</style></head><body>
+
+<!-- 1. top band -->
+<div class="top"><div class="wrap">
+  <h1>Find a job at the source: <em class="num" data-count="89768">89,768</em> openings from company career sites</h1>
+  <div class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Job title, skill or company</span><b>Search</b></div>
+  <div class="flab">Search by field</div>
+  <div class="fields">
+    <a style="--c:#e11d48"><i>✚</i><span>Healthcare<small>14,553 jobs</small></span></a>
+    <a style="--c:#0969da"><i>&lt;/&gt;</i><span>Software<small>11,726 jobs</small></span></a>
+    <a style="--c:#ea580c"><i>↗</i><span>Sales<small>8,041 jobs</small></span></a>
+    <a style="--c:#64748b"><i>⚙</i><span>Operations<small>6,273 jobs</small></span></a>
+    <a style="--c:#059669"><i>$</i><span>Finance<small>4,539 jobs</small></span></a>
+    <a style="--c:#c026d3"><i>✦</i><span>Marketing<small>2,434 jobs</small></span></a>
+    <a style="--c:#b45309"><i>⚒</i><span>Skilled trades<small>1,378 jobs</small></span></a>
+  </div>
+</div></div>
+
+<!-- 2. featured jobs -->
+<section><div class="wrap">
+  <div class="head"><div><h2>Featured jobs</h2><p class="lead">Posted this week, with the pay the employer listed.</p></div><a class="more">See all jobs →</a></div>
+  <div class="tabs"><span class="tab on">Office jobs</span><span class="tab">Hourly jobs</span><span class="tab">Remote</span><span class="tab">📍 Any city</span></div>
+  <div class="jobs">
+    <a class="job rv" style="--a:#0f172a;--b:#475569"><div class="logo">H</div><div class="body"><div class="badges"><span class="bdg new">NEW</span></div><div class="t">Software Engineer, Identity</div><div class="c">Hadrian</div><div class="chips"><span class="chip pay">$170k – $200k</span><span class="chip">Los Angeles, CA</span><span class="chip">On-site</span></div></div><span class="heart">♡</span></a>
+    <a class="job rv" style="--a:#65a30d;--b:#a3e635;--dl:60ms"><div class="logo">H</div><div class="body"><div class="badges"><span class="bdg new">NEW</span></div><div class="t">Senior Manager, Global Growth Operations</div><div class="c">HelloFresh</div><div class="chips"><span class="chip pay">$136k – $167k</span><span class="chip">New York, NY</span></div></div><span class="heart">♡</span></a>
+    <a class="job rv" style="--a:#0369a1;--b:#38bdf8;--dl:120ms"><div class="logo">8</div><div class="body"><div class="badges"><span class="bdg new">NEW</span></div><div class="t">Lead Software Engineer</div><div class="c">84.51°</div><div class="chips"><span class="chip pay">$125k – $207k</span><span class="chip">Cincinnati, OH</span></div></div><span class="heart">♡</span></a>
+    <a class="job rv" style="--a:#7c3aed;--b:#a78bfa;--dl:180ms"><div class="logo">P</div><div class="body"><div class="badges"><span class="bdg new">NEW</span><span class="bdg rem">REMOTE</span></div><div class="t">Customer Experience Manager</div><div class="c">Prospyr</div><div class="chips"><span class="chip pay">$75k – $125k</span><span class="chip">Remote, US</span></div></div><span class="heart">♡</span></a>
+  </div>
+  <div class="pager">Showing 4 of <b>28,081</b> posted this week · See all →</div>
+</div></section>
+
+<!-- 3. job market today -->
+<section class="market"><div class="wrap">
+  <h2>Job market today <span>Dec 5, 2026</span></h2>
+  <div class="mgrid">
+    <div class="panel rv">
+      <div class="kpi"><div class="k">Open jobs (posted in the last 30 days)</div><div class="v num" data-count="89768">89,768</div></div>
+      <div class="kpi"><div class="k">New this week</div><div class="v num" data-count="28081">28,081</div><div class="s">6,312 on Wednesday, Dec 3</div></div>
+    </div>
+    <div class="panel span2 rv" style="--dl:80ms">
+      <div class="ptitle"><span>New jobs per day, last 4 weeks</span><span style="font-size:12px;color:#94a3b8;font-weight:500">Weekends and Thanksgiving dip</span></div>
+      <svg class="chart" id="line" viewBox="0 0 600 170" preserveAspectRatio="none"></svg>
+      <div class="axis"><span>Nov 6</span><span>Nov 13</span><span>Nov 20</span><span>Nov 27</span><span>Dec 4</span></div>
+    </div>
+    <div class="panel span2 rv">
+      <div class="ptitle"><span>Who is hiring, by field</span><select><option>Field</option><option>City</option></select></div>
+      <div class="bars" id="fieldbars"></div>
+    </div>
+    <div class="panel latest rv" style="--dl:80ms">
+      <div class="ptitle"><span>Latest jobs</span></div>
+      <div class="row" style="--a:#0e7490;--b:#22d3ee"><div class="lg">D</div><div><div class="t">Regional Director, Site Engagement</div><div class="c">Definium Therapeutics · Remote</div></div></div>
+      <div class="row" style="--a:#b45309;--b:#f59e0b"><div class="lg">F</div><div><div class="t">Manufacturing HSE Manager</div><div class="c">FluidStack · Phoenix, AZ</div></div></div>
+      <div class="row" style="--a:#be123c;--b:#fb7185"><div class="lg">S</div><div><div class="t">Territory Sales Representative</div><div class="c">SpotOn · Richmond, VA</div></div></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 4. real openings (our ghost-job data) -->
+<section class="real"><div class="wrap">
+  <div class="head"><div><h2>Openings that look real</h2><p class="lead">We keep the history of every posting, so we can see when one keeps coming back.</p></div></div>
+  <div class="seg"><a class="on">No repost history</a><a>Reposted 2+ times</a></div>
+  <div class="realcard rv">
+    <div class="big num" data-count="26860">26,860</div>
+    <div><p>of the 28,081 jobs posted this week have <b>no history of being reposted</b>.</p><small>A job that is reposted again and again, or stays open for months, is often a ghost job. We label those on every card so you can skip them.</small></div>
+  </div>
+  <div class="signs">
+    <div class="sign rv"><b>Reposted</b>The same description at the same place, taken down and put back up.</div>
+    <div class="sign rv" style="--dl:60ms"><b>Open for months</b>Still listed 90+ days after we first saw it.</div>
+    <div class="sign rv" style="--dl:120ms"><b>Talent pool</b>"Join our talent community" listings with no actual opening.</div>
+  </div>
+</div></section>
+
+<!-- 5. cities + lists -->
+<section><div class="wrap">
+  <div class="head"><div><h2>Browse by city</h2><p class="lead">Bars show jobs posted each day over the last two weeks.</p></div><a class="more">All cities →</a></div>
+  <div class="cities" id="cities"></div>
+  <div class="lists">
+    <a class="list rv" style="--a:#065f46;--b:#047857"><div class="t">Remote</div><div class="d">Work from anywhere in the US</div><div class="n num">8,044</div></a>
+    <a class="list rv" style="--a:#0a4fb4;--b:#0369a1;--dl:60ms"><div class="t">H-1B sponsors</div><div class="d">Employers with a public H-1B filing record</div><div class="n num">34,696</div></a>
+    <a class="list rv" style="--a:#155e75;--b:#0e7490;--dl:120ms"><div class="t">Entry level</div><div class="d">New grads and interns</div><div class="n num">20,807</div></a>
+    <a class="list rv" style="--a:#92400e;--b:#b45309;--dl:180ms"><div class="t">$150k+</div><div class="d">Only where the pay is listed</div><div class="n num">6,816</div></a>
+    <a class="list rv" style="--a:#9f1239;--b:#be123c;--dl:240ms"><div class="t">This week</div><div class="d">Newest first</div><div class="n num">28,081</div></a>
+  </div>
+</div></section>
+
+<!-- 6. companies -->
+<section class="brands"><div class="wrap">
+  <span class="pill">Big employers hiring now</span>
+  <div class="head"><div><h2>Top companies</h2><p class="lead">Open roles in the last 30 days, straight from their own career sites.</p></div><a class="more">All companies →</a></div>
+  <div class="tabs"><span class="tab on" style="background:#b45309">All</span><span class="tab">Banking</span><span class="tab">Retail</span><span class="tab">Tech</span><span class="tab">Healthcare</span></div>
+  <div class="comps">
+    <div class="comp rv" style="--a:#b91c1c"><div class="top2"><div class="lg">W</div><div><div class="t">Wells Fargo</div><div class="s">Banking</div></div></div><div class="j"><b class="num">1,877</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#111827;--dl:60ms"><div class="top2"><div class="lg">a</div><div><div class="t">Amazon</div><div class="s">Tech · Retail</div></div></div><div class="j"><b class="num">1,306</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#1d4ed8;--dl:120ms"><div class="top2"><div class="lg">W</div><div><div class="t">Walmart</div><div class="s">Retail</div></div></div><div class="j"><b class="num">1,256</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#dc2626;--dl:180ms"><div class="top2"><div class="lg">C</div><div><div class="t">CVS Health</div><div class="s">Healthcare</div></div></div><div class="j"><b class="num">1,196</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#0f3a6b"><div class="top2"><div class="lg">C</div><div><div class="t">Capital One</div><div class="s">Banking</div></div></div><div class="j"><b class="num">658</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#cc0000;--dl:60ms"><div class="top2"><div class="lg">T</div><div><div class="t">Target</div><div class="s">Retail</div></div></div><div class="j"><b class="num">481</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#15803d;--dl:120ms"><div class="top2"><div class="lg">N</div><div><div class="t">NVIDIA</div><div class="s">Tech</div></div></div><div class="j"><b class="num">470</b> open jobs</div><a class="btn">See jobs →</a></div>
+    <div class="comp rv" style="--a:#0e7490;--dl:180ms"><div class="top2"><div class="lg">C</div><div><div class="t">Cisco</div><div class="s">Tech</div></div></div><div class="j"><b class="num">454</b> open jobs</div><a class="btn">See jobs →</a></div>
+  </div>
+</div></section>
+
+<!-- 7. tools -->
+<section><div class="wrap">
+  <div class="head"><div><h2>Free tools</h2><p class="lead">All free.</p></div></div>
+  <div class="tools">
+    <div class="tool rv" style="--a:#0969da;--bgc:#e0f2fe"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div><div class="t">Résumé score</div><div class="d">See what a recruiter's screen would flag, line by line.</div><a class="go">Score my résumé →</a></div>
+    <div class="tool rv" style="--a:#059669;--bgc:#dcfce7;--dl:60ms"><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg></div><div class="t">Résumé templates</div><div class="d">Five layouts that read well on screen and in hiring software.</div><a class="go">Pick a template →</a></div>
+    <div class="tool rv" style="--a:#b45309;--bgc:#fef3c7;--dl:120ms"><span class="nw">NEW</span><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18"/></svg></div><div class="t">H-1B pay lookup</div><div class="d">What a company has paid H-1B workers, from public Department of Labor filings.</div><a class="go">Look up a company →</a></div>
+    <div class="tool rv" style="--a:#be123c;--bgc:#ffe4e6;--dl:180ms"><span class="nw">NEW</span><div class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M12 10h2M16 10h0M8 14h2M12 14h2M8 18h2M12 18h2"/></svg></div><div class="t">Take-home pay</div><div class="d">Turn a salary into monthly pay after federal and state tax.</div><a class="go">Calculate →</a></div>
+  </div>
+</div></section>
+
+<div class="notes"><div class="wrap">
+  <b>Mockup notes</b>
+  <ul>
+    <li>Every number and chart is real, from production on Dec 5. The featured and latest jobs are real postings from this week; logos are letters until we wire in company logos.</li>
+    <li>"Job market today" would show the date of the newest scan. Right now no new jobs have arrived for about 24 hours because the desktop scan has not run since Dec 1, so this section goes live only once scans run every day.</li>
+    <li>"No repost history" counts jobs from the last 7 days whose description was not taken down and reposted at the same place 2+ times.</li>
+    <li>Tools marked NEW do not exist yet. Company "See jobs" replaces TopCV's Follow; following a company could come later.</li>
+  </ul>
+</div></div>
+
+<script>
+const daily=[3246,332,211,3497,4166,3012,3352,3167,263,185,2774,3613,4302,4621,5237,608,393,4582,5403,4516,1047,1747,432,572,6427,6983,6110,6312,1660];
+(function(){const w=600,h=170,p=8,m=Math.max(...daily);
+ const pts=daily.map((v,i)=>[p+i*(w-2*p)/(daily.length-1),h-p-(v/m)*(h-2*p)]);
+ const d=pts.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" ");
+ const grid=[0.25,0.5,0.75].map(f=>`<line x1="0" x2="${w}" y1="${(h-p-f*(h-2*p)).toFixed(1)}" y2="${(h-p-f*(h-2*p)).toFixed(1)}" stroke="rgba(255,255,255,.08)" stroke-dasharray="4 6"/>`).join("");
+ document.getElementById("line").innerHTML=`<defs><linearGradient id="lf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".35"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${d} L ${pts.at(-1)[0]} ${h} L ${pts[0][0]} ${h} Z" fill="url(#lf)"/><path class="draw" d="${d}" fill="none" stroke="#2dd4bf" stroke-width="2.5" stroke-linejoin="round"/>`;
+})();
+const fields=[["Healthcare",14553,"#fb7185"],["Software",11726,"#60a5fa"],["Sales",8041,"#fb923c"],["Operations",6273,"#94a3b8"],["Finance",4539,"#34d399"],["Marketing",2434,"#e879f9"]];
+document.getElementById("fieldbars").innerHTML=fields.map((f,i)=>`<div class="bar"><span>${f[0]}</span><div class="tr"><i style="width:${(f[1]/fields[0][1]*100).toFixed(1)}%;--c:${f[2]};animation-delay:${i*80}ms"></i></div><b class="num">${f[1].toLocaleString("en-US")}</b></div>`).join("");
+const CITIES=[["New York, NY",4645,"#0969da","#38bdf8",[19,250,270,195,18,48,7,26,282,294,321,288,69]],["San Francisco, CA",2881,"#c2410c","#fb923c",[14,120,174,92,22,15,6,10,172,195,158,178,43]],["Washington, DC",1621,"#be123c","#fb7185",[3,68,81,52,5,15,3,4,78,102,94,114,49]],["Chicago, IL",1315,"#0e7490","#22d3ee",[3,52,67,63,4,13,0,3,75,110,137,99,44]],["Austin, TX",1175,"#b45309","#f59e0b",[3,60,82,77,1,4,3,5,74,104,71,98,23]],["Boston, MA",927,"#047857","#34d399",[2,36,49,49,3,8,0,3,42,71,76,57,23]],["Los Angeles, CA",919,"#a21caf","#e879f9",[3,47,52,41,7,8,0,4,48,65,59,51,16]],["Seattle, WA",863,"#1d4ed8","#60a5fa",[1,39,43,32,2,7,3,5,46,64,56,52,26]]];
+document.getElementById("cities").innerHTML=CITIES.map((c,i)=>{const s=c[4],m=Math.max(...s),bw=200/s.length;
+ return `<a class="city rv" style="--a:${c[2]};--b:${c[3]};--dl:${i*50}ms"><div class="n num">${c[1].toLocaleString("en-US")}</div><div class="t">${c[0]}</div><svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="s${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[3]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>${s.map((v,j)=>{const bh=Math.max(2,v/m*32);return `<rect x="${j*bw+1}" y="${34-bh}" width="${bw-2}" height="${bh}" rx="1.5" fill="url(#s${i})"/>`}).join("")}</svg></a>`}).join("");
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(el){if(reduce)return;const to=+el.dataset.count,t0=performance.now();(function f(t){const p=Math.min(1,(t-t0)/1100),e=1-Math.pow(1-p,3);el.textContent=Math.round(to*e).toLocaleString("en-US");if(p<1)requestAnimationFrame(f)})(t0)}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add("on");if(e.target.dataset.count)countUp(e.target);e.target.querySelectorAll("[data-count]").forEach(countUp);io.unobserve(e.target)}),{threshold:.15});
+document.querySelectorAll(".rv,[data-count]").forEach(el=>io.observe(el));
+</script>
+</body></html>

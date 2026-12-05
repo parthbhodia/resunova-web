@@ -60,7 +60,15 @@ export type AnalyticsEventName =
   // finished applying: we never see the employer's form.
   | "apply_click"
   | "apply_prompt_shown"
-  | "apply_prompt_accepted";
+  | "apply_prompt_accepted"
+  // Résumé templates. `template_select` is a click that opens the builder with
+  // a template applied (`template`, `place`, `position`); `template_filter` is
+  // a change of the /templates/ layout filter (`filter`). Visits to the page
+  // need no event: GA4's own page_view on /templates/ counts them. Downloads
+  // are the shared `download` event, whose `surface` and `template` say where
+  // the PDF came from and which template it wore.
+  | "template_select"
+  | "template_filter";
 
 export type AnalyticsParams = Record<string, string | number | boolean | undefined>;
 
@@ -69,6 +77,23 @@ export type AnalyticsParams = Record<string, string | number | boolean | undefin
  * search sends people to, which has no account behind it at all.
  */
 export type ApplyPlace = "job_detail" | "feed" | "home" | "job_page";
+
+/** Where a template was picked: the /templates/ gallery, the Home shelf, or
+ *  the Template Builder's first-run picker. */
+export type TemplatePlace = "gallery" | "home" | "builder_first_run";
+
+/**
+ * Which screen a PDF download came from. Required by the export hook, so a new
+ * download button cannot ship without saying what it is: before this every
+ * download reported the same `kind` and the screens could not be told apart.
+ */
+export type DownloadSurface =
+  | "analyze"
+  | "tailor"
+  | "template_builder"
+  | "cover_letter"
+  | "boost"
+  | "resume_example";
 
 type GtagFn = (command: string, ...args: unknown[]) => void;
 
@@ -133,4 +158,13 @@ export function trackApply(
   job: { id: string; company?: string | null },
 ): void {
   trackEvent(name, { place, posting_id: job.id, company: job.company ?? undefined });
+}
+
+/**
+ * Report a template pick, from any of the three places one can be picked.
+ * `position` is 1-based, so a report can show whether people take the first
+ * card or look further down.
+ */
+export function trackTemplateSelect(template: string, place: TemplatePlace, position: number): void {
+  trackEvent("template_select", { template, place, position });
 }

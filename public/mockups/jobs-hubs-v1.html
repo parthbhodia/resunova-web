@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Job hubs mockup</title>
+<style>
+:root{--bg:#f7f9fc;--surface:#fff;--surface2:#eef3f8;--border:rgba(15,23,42,.14);--text:#0f172a;--muted:#475569;--dim:#64748b;--accent:#0969da;--accent-bg:rgba(9,105,218,.11);--accent-ink:#0559c7;--green-bg:rgba(5,150,105,.12);--green-ink:#047857;--amber-bg:rgba(180,83,9,.12);--amber-ink:#92400e;--on-fill:#fff}
+*{box-sizing:border-box}body{margin:0;background:#e6ebf2;font-family:Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+.stage{max-width:1240px;margin:0 auto;padding:28px 20px 60px}
+.label{font-size:13px;font-weight:700;color:var(--muted);margin:30px 0 10px;display:flex;gap:10px;align-items:baseline}
+.label b{color:var(--text);font-size:15px}
+.frame{background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.bar{height:34px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 14px;gap:8px;font-size:12px;color:var(--dim)}
+.bar i{width:9px;height:9px;border-radius:50%;background:#d0d7de;display:inline-block}
+.page{padding:32px 40px 40px;max-width:1040px}
+.crumb{font-size:13px;color:var(--dim);margin-bottom:12px}.crumb a{color:var(--accent-ink);text-decoration:none}
+h1{font-size:34px;line-height:1.15;margin:0;letter-spacing:-.01em}
+.sub{font-size:15px;color:var(--muted);margin:10px 0 0;max-width:640px;line-height:1.55}
+.fresh{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:12px;font-weight:600;color:var(--green-ink);background:var(--green-bg);padding:4px 10px;border-radius:999px}
+.fresh::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--green-ink)}
+h2{font-size:18px;margin:34px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--text);display:block}
+.tile .n{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.tile .t{font-size:14px;font-weight:600;margin-top:2px}
+.tile .d{font-size:12px;color:var(--dim);margin-top:4px}
+.lists{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.list{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;display:flex;gap:12px;align-items:flex-start}
+.ico{width:34px;height:34px;border-radius:9px;background:var(--accent-bg);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:15px;flex:none}
+.list .t{font-size:15px;font-weight:600}.list .d{font-size:13px;color:var(--muted);margin-top:3px}.list .n{font-size:13px;font-weight:600;color:var(--accent-ink);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--text)}
+.chip span{color:var(--dim);margin-left:6px;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--accent);color:var(--on-fill);border-color:var(--accent)}.chip.on span{color:var(--on-fill);opacity:.8}
+.cols{display:grid;grid-template-columns:1fr 280px;gap:24px;margin-top:22px}
+.job{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;display:flex;gap:12px;margin-bottom:8px}
+.logo{width:38px;height:38px;border-radius:9px;background:var(--surface2);display:grid;place-items:center;font-weight:700;color:var(--dim);flex:none}
+.job .t{font-size:15px;font-weight:600}.job .c{font-size:13px;color:var(--muted);margin-top:2px}
+.tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.tag{font-size:12px;padding:2px 8px;border-radius:6px;background:var(--surface2);color:var(--muted)}
+.tag.g{background:var(--green-bg);color:var(--green-ink)}
+.side{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;align-self:start}
+.side h3{font-size:14px;margin:0 0 10px}
+.stat{display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-top:1px solid var(--border)}
+.stat:first-of-type{border-top:0}.stat b{font-variant-numeric:tabular-nums}
+.cta{margin-top:14px;display:block;text-align:center;background:var(--accent);color:var(--on-fill);border-radius:8px;padding:10px;font-size:14px;font-weight:600}
+.note{font-size:12px;color:var(--dim);margin-top:10px;line-height:1.5}
+.pager{display:flex;gap:6px;margin-top:14px;font-size:13px;color:var(--muted)}
+.ann{background:#fff8e6;border:1px dashed #d4a017;color:#6b4e00;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;margin-top:10px}
+.phone{width:390px;margin-top:10px}
+.phone .page{padding:20px 16px 28px}.phone h1{font-size:26px}.phone .grid{grid-template-columns:1fr 1fr}
+</style></head><body><div class="stage">
+
+<div class="label"><b>A · /jobs/ hub</b> the entry point: cities and ready-made lists above the existing list of jobs</div>
+<div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; resunova.io/jobs/</div><div class="page">
+  <h1>89,768 US jobs from company career sites</h1>
+  <p class="sub">Posted in the last 30 days, read straight from employers' own job boards. Pick a city or a list, or search everything.</p>
+  <span class="fresh">Updated today, Dec 5</span>
+
+  <h2>Browse by city</h2>
+  <div class="grid">
+    <a class="tile"><div class="n">4,645</div><div class="t">New York, NY</div><div class="d">583 software · 732 sales</div></a>
+    <a class="tile"><div class="n">2,881</div><div class="t">San Francisco, CA</div><div class="d">Bay Area</div></a>
+    <a class="tile"><div class="n">1,621</div><div class="t">Washington, DC</div><div class="d">incl. clearance roles</div></a>
+    <a class="tile"><div class="n">1,315</div><div class="t">Chicago, IL</div><div class="d">&nbsp;</div></a>
+    <a class="tile"><div class="n">1,175</div><div class="t">Austin, TX</div><div class="d">294 software</div></a>
+    <a class="tile"><div class="n">927</div><div class="t">Boston, MA</div><div class="d">&nbsp;</div></a>
+    <a class="tile"><div class="n">919</div><div class="t">Los Angeles, CA</div><div class="d">&nbsp;</div></a>
+    <a class="tile"><div class="n">863</div><div class="t">Seattle, WA</div><div class="d">&nbsp;</div></a>
+  </div>
+
+  <h2>Ready-made lists</h2>
+  <div class="lists">
+    <div class="list"><div class="ico">⌂</div><div><div class="t">Remote jobs</div><div class="d">Work from anywhere in the US</div><div class="n">8,044 jobs →</div></div></div>
+    <div class="list"><div class="ico">H</div><div><div class="t">H-1B sponsor jobs</div><div class="d">Employers with a public H-1B filing history</div><div class="n">34,696 jobs →</div></div></div>
+    <div class="list"><div class="ico">1</div><div><div class="t">Entry-level jobs</div><div class="d">New grads and interns</div><div class="n">20,807 jobs →</div></div></div>
+    <div class="list"><div class="ico">$</div><div><div class="t">$150k+ jobs</div><div class="d">Only where the posting states the pay</div><div class="n">6,816 jobs →</div></div></div>
+    <div class="list"><div class="ico">7</div><div><div class="t">Posted this week</div><div class="d">Newest openings first</div><div class="n">28,081 jobs →</div></div></div>
+  </div>
+  <div class="ann">Numbers are real counts from production on Dec 5 (last 30 days). The existing paged list of every job stays below these two sections.</div>
+</div></div>
+
+<div class="label"><b>B · city page</b> /jobs/in/new-york-ny/</div>
+<div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; resunova.io/jobs/in/new-york-ny/</div><div class="page">
+  <div class="crumb"><a>Jobs</a> › New York, NY</div>
+  <h1>4,645 jobs in New York, NY</h1>
+  <p class="sub">Open roles at companies hiring in New York City, from their own career sites. Updated every day.</p>
+  <span class="fresh">Updated today, Dec 5</span>
+  <div class="chips">
+    <span class="chip on">All<span>4,645</span></span>
+    <span class="chip">Sales<span>732</span></span>
+    <span class="chip">Software<span>583</span></span>
+    <span class="chip">Operations<span>323</span></span>
+    <span class="chip">Healthcare<span>319</span></span>
+    <span class="chip">Marketing<span>319</span></span>
+    <span class="chip">Finance<span>262</span></span>
+    <span class="chip">Product<span>126</span></span>
+    <span class="chip">Legal<span>126</span></span>
+    <span class="chip">Design<span>116</span></span>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="job"><div class="logo">F</div><div><div class="t">Senior Software Engineer, Payments</div><div class="c">A fintech company · New York, NY · 2 days ago</div><div class="tags"><span class="tag g">$185k – $250k</span><span class="tag">Hybrid</span><span class="tag">H-1B filer</span></div></div></div>
+      <div class="job"><div class="logo">S</div><div><div class="t">Account Executive, Mid-Market</div><div class="c">A software company · New York, NY · today</div><div class="tags"><span class="tag">On-site</span></div></div></div>
+      <div class="job"><div class="logo">H</div><div><div class="t">Product Designer</div><div class="c">A hospital network · New York, NY · 4 days ago</div><div class="tags"><span class="tag g">$110k – $135k</span><span class="tag">Entry level</span></div></div></div>
+      <div class="pager">‹ 1 2 3 … 93 ›</div>
+    </div>
+    <div class="side">
+      <h3>New York at a glance</h3>
+      <div class="stat"><span>Remote or hybrid</span><b>40%</b></div>
+      <div class="stat"><span>State the pay</span><b>31%</b></div>
+      <div class="stat"><span>H-1B filers</span><b>38%</b></div>
+      <div class="stat"><span>Posted this week</span><b>1,281</b></div>
+      <a class="cta">See how your résumé matches</a>
+      <div class="note">Shares computed from the same jobs on this page.</div>
+    </div>
+  </div>
+  <div class="ann">Job cards are placeholders; the counts, chips and the at-a-glance shares are real (NYC, last 30 days). Each chip with 25+ jobs links to its own page (C). Chips under 25 are not shown, so no thin pages: NYC has only 12 jobs with "nurse" in the title.</div>
+</div></div>
+
+<div class="label"><b>C · city × role</b> /jobs/in/new-york-ny/software/</div>
+<div class="frame"><div class="bar"><i></i><i></i><i></i>&nbsp; resunova.io/jobs/in/new-york-ny/software/</div><div class="page">
+  <div class="crumb"><a>Jobs</a> › <a>New York, NY</a> › Software</div>
+  <h1>583 software jobs in New York, NY</h1>
+  <p class="sub">Engineering roles in New York City, newest first. Same layout as B, narrowed to one field, with Austin, Seattle and San Francisco software pages linked at the bottom.</p>
+  <span class="fresh">Updated today, Dec 5</span>
+</div></div>
+
+<div class="label"><b>D · phone</b> city page at 390px</div>
+<div class="frame phone"><div class="bar"><i></i><i></i><i></i></div><div class="page">
+  <div class="crumb"><a>Jobs</a> › New York, NY</div>
+  <h1>4,645 jobs in New York, NY</h1>
+  <span class="fresh">Updated today, Dec 5</span>
+  <div class="chips"><span class="chip on">All<span>4,645</span></span><span class="chip">Sales<span>732</span></span><span class="chip">Software<span>583</span></span><span class="chip">More</span></div>
+  <div style="margin-top:14px"><div class="job"><div class="logo">F</div><div><div class="t">Senior Software Engineer, Payments</div><div class="c">A fintech company · 2 days ago</div><div class="tags"><span class="tag g">$185k – $250k</span></div></div></div></div>
+</div></div>
+
+</div></body></html>
