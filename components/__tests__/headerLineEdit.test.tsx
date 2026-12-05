@@ -66,6 +66,13 @@ function mount(props: Partial<Parameters<typeof AnalyzeLiveResumeBody>[0]> = {})
   );
 }
 
+/** The saved résumé's fields these tests read back. */
+type Saved = {
+  summary: string; full_name: string; headline: string; email: string; location: string;
+  education: Array<Record<string, string>>;
+  experience: Array<{ role: string }>;
+};
+
 const box = (c: HTMLElement, path: string) =>
   c.querySelector(`[data-field-path="${path}"]`) as HTMLElement;
 
@@ -182,7 +189,7 @@ describe("editing the summary and header on the Tailor preview", () => {
       "edu.0.head": "UMBC | Baltimore, MD | Aug 2021 - May 2023",
       "edu.0.degree": "M.S. Computer Science",
       "exp.0.head": "Senior Software Engineer | Eccalon LLC | May 2022 - Present",
-    }) as unknown as Record<string, any>;
+    }) as unknown as Saved;
     expect(out.summary).toBe("Software engineer building ML pipelines.");
     expect(out.full_name).toBe("Parth B. Bhodia");
     expect(out.headline).toBe("Software Engineer, ML Systems");
@@ -196,12 +203,12 @@ describe("editing the summary and header on the Tailor preview", () => {
     });
     expect(out.experience[0].role).toBe("Senior Software Engineer");
     // The original is not touched.
-    expect((structured as unknown as Record<string, any>).summary).toMatch(/^Senior Fullstack Developer/);
+    expect((structured as unknown as Saved).summary).toMatch(/^Senior Fullstack Developer/);
   });
 
   it("does not guess which field a contact item is when the location has a comma", () => {
     const withComma = { ...(structured as object), location: "Jersey City, New Jersey" } as never;
-    const out = applyFieldOverridesToStructured(withComma, { "header.contact.1": "Newark" }) as unknown as Record<string, any>;
+    const out = applyFieldOverridesToStructured(withComma, { "header.contact.1": "Newark" }) as unknown as Saved;
     expect(out.location).toBe("Jersey City, New Jersey");
   });
 });
