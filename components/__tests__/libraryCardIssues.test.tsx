@@ -86,7 +86,7 @@ function run(folder: string, created_at: string, profile: string): ResumeRecord 
 describe("tailored detail panel", () => {
   const runs = [
     run("f3", "2026-12-03T08:24:22Z", "Jane Doe\nSenior Engineer\nBuilt search ranking"),
-    run("f2", "2026-12-02T04:41:10Z", "John Roe\nEngineer"),
+    run("f2", "2026-12-02T04:41:10Z", "Jane Doe\njane@example.com | (555) 010-0000\nStaff Engineer"),
   ];
   const item: LibraryItem = {
     kind: "tailored", key: "tailored:f3", id: "f3", title: "Google", subtitle: "AI Search Engineer · 2 scans",
@@ -113,7 +113,8 @@ describe("tailored detail panel", () => {
     expect(screen.getByText("Strong backend, thin on LLM evals.")).toBeTruthy();
     expect(screen.getByText(/Build LLM search\./)).toBeTruthy();
     expect(screen.getByText("Scans of this job (2)")).toBeTruthy();
-    fireEvent.click(screen.getByText(/John Roe/));
+    // Rows are told apart by the line after the shared name, contact lines skipped.
+    fireEvent.click(screen.getByRole("button", { name: /Staff Engineer.*Open/ }));
     expect(onSelectRun).toHaveBeenCalledWith("f2");
   });
 });

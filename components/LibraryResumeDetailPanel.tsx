@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { apiUrl } from "@/lib/utils";
@@ -12,7 +12,7 @@ const shareHtmlFor = (item: LibraryItem) =>
   import("@/lib/libraryShareHtml").then(m => m.shareHtmlFor(item));
 import { getSupabaseClient } from "@/lib/supabase";
 import { type LibraryItem } from "@/lib/supabase";
-import { jobHeadline, previewLines as textPreviewLines } from "@/lib/libraryCardText";
+import { jobHeadline, previewLines as textPreviewLines, resumeRunLabel } from "@/lib/libraryCardText";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -111,9 +111,17 @@ export default function LibraryResumeDetailPanel({
   const titleShort = item?.kind === "analyzed" || item?.kind === "builder"
     ? item.title
     : meta
-    ? jobHeadline(meta.company, abbrevRole(meta.role ?? ""))
+    ? jobHeadline(meta.company, abbrevRole(meta.role ?? ""), meta.job_description)
     : "";
   const runs = item?.kind === "tailored" ? item.runs ?? [] : [];
+  // Opening another run (or item) starts at the top, where the résumé is —
+  // otherwise a click in "Scans of this job" changed content off-screen and
+  // looked like it did nothing.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const viewKey = meta?.folder ?? item?.key ?? "";
+  useEffect(() => {
+    bodyRef.current?.scrollTo?.({ top: 0 });
+  }, [viewKey]);
   const resumeText = meta && typeof meta.resume_doc?.profile === "string" ? meta.resume_doc.profile : "";
   const resumeLines = textPreviewLines(resumeText);
   const jdText = meta?.job_description?.trim() ?? "";
@@ -124,6 +132,7 @@ export default function LibraryResumeDetailPanel({
   return (
     <aside
       className="library-detail-panel"
+      data-panel="library-detail"
       style={{
         flexShrink: 0,
         width: "min(100%, 560px)",
@@ -136,6 +145,10 @@ export default function LibraryResumeDetailPanel({
         overflow: "hidden",
       }}
     >
+      <style>{`
+        .library-run-row:not([aria-current="true"]):hover { background: var(--surface3) !important; }
+        .library-run-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+      `}</style>
       <div
         style={{
           flexShrink: 0,
@@ -198,7 +211,7 @@ export default function LibraryResumeDetailPanel({
         </div>
       </div>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "18px 18px 24px" }}>
+      <div ref={bodyRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", padding: "18px 18px 24px" }}>
         {loading && (
           <Skeleton className="mb-4 h-40 rounded-lg" />
         )}
@@ -329,7 +342,7 @@ export default function LibraryResumeDetailPanel({
               {meta.score != null && (
                 <MetaRow label="Match score" value={`${meta.score}/100`} valueTone={scoreBand(meta.score)} />
               )}
-              <MetaRow label="Job" value={jobHeadline(meta.company, meta.role)} />
+              <MetaRow label="Job" value={jobHeadline(meta.company, meta.role, meta.job_description)} />
               {meta.tex_path ? <MetaRow label="Template" value={templateLabelFromTexPath(meta.tex_path)} /> : null}
               <MetaRow label={pdfSrc ? "Generated" : "Scanned"} value={dateShort} />
             </div>
@@ -345,14 +358,12 @@ export default function LibraryResumeDetailPanel({
                 <div style={{ borderRadius: 10, border: "1px solid var(--border)", overflow: "hidden" }}>
                   {runs.map((run, i) => {
                     const current = run.folder === meta.folder;
-                    const who = textPreviewLines(
-                      typeof run.resume_doc?.profile === "string" ? run.resume_doc.profile : "",
-                      1,
-                    )[0];
+                    const who = resumeRunLabel(run.resume_doc);
                     return (
                       <button
                         key={run.folder}
                         type="button"
+                        className="library-run-row"
                         aria-current={current ? "true" : undefined}
                         onClick={() => { if (!current) onSelectRun?.(run.folder); }}
                         style={{
@@ -374,9 +385,14 @@ export default function LibraryResumeDetailPanel({
                       >
                         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {new Date(run.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-                          {who ? <span style={{ color: "var(--muted)" }}>{` · ${who.slice(0, 48)}`}</span> : null}
+                          {who ? <span style={{ color: "var(--muted)" }}>{` · ${who.slice(0, 56)}`}</span> : null}
                         </span>
-                        <span style={{ fontWeight: 700, flexShrink: 0 }}>{run.score != null ? `${run.score}/100` : "—"}</span>
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+                          <span style={{ fontWeight: 700 }}>{run.score != null ? `${run.score}/100` : "—"}</span>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: current ? "var(--dim)" : "var(--accent)", minWidth: 52, textAlign: "right" }}>
+                            {current ? "Viewing" : "Open ›"}
+                          </span>
+                        </span>
                       </button>
                     );
                   })}
