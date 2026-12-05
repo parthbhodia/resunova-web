@@ -333,6 +333,34 @@ export function blogPostHref(slug: string): string {
 /** Absolute URL of the blog's RSS feed (app/blog/rss.xml/route.ts). */
 export const BLOG_RSS_URL = `${SITE_URL}/blog/rss.xml`;
 
+/**
+ * The newest posts, for surfaces whose job is recency rather than context.
+ *
+ * In-product blog links come in two kinds and they must not be confused. A
+ * CONTEXTUAL link is hand-written on purpose, because the right article beside
+ * a template gallery is the one about template formatting; those stay hard
+ * coded and the template gallery says so in its own comment. A LIST OF POSTS
+ * is different: hand-maintained, it freezes, and the site header named the
+ * same three 2025-era posts for long enough that a new post was unreachable
+ * for anyone who never visited /blog/ directly. Those surfaces call this.
+ *
+ * Ties are broken by registry order rather than left to the sort, so several
+ * posts published on one day come back in a stable, intended sequence instead
+ * of whatever order the engine happens to produce.
+ */
+export function latestBlogPosts(count: number): BlogPostMeta[] {
+  if (!Number.isFinite(count) || count <= 0) return [];
+  return BLOG_POSTS
+    .map((post, index) => ({ post, index }))
+    .sort((a, b) =>
+      a.post.publishedAt === b.post.publishedAt
+        ? a.index - b.index
+        : (a.post.publishedAt < b.post.publishedAt ? 1 : -1),
+    )
+    .slice(0, count)
+    .map(({ post }) => post);
+}
+
 export function blogPostBySlug(slug: string): BlogPostMeta | undefined {
   return BLOG_POSTS.find((p) => p.slug === slug);
 }
