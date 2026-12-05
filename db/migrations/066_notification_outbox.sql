@@ -156,9 +156,9 @@ create trigger company_referral_requests_notify
 
 -- ── 4. The preference ────────────────────────────────────────────────────────
 --
--- ⚠️ THE DEFAULT DECIDES WHETHER THIS FEATURE WORKS AT ALL. 78 of 92 users have
+-- ⚠️ THE DEFAULT DECIDES WHETHER THIS FEATURE WORKS AT ALL. Most users have
 -- no `user_profiles` row, so `_DEFAULT_NOTIFY` in services/email_triggers.py is
--- the setting for ~85% of people. `referrals` defaults TRUE there: a referral
+-- the setting for most people. `referrals` defaults TRUE there: a referral
 -- ask is a direct person-to-person request the recipient opted into by
 -- publishing a desk, not marketing. Nothing is added to the column here —
 -- a missing key reads as the default, and backfilling would freeze today's

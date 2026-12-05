@@ -44,16 +44,16 @@ insert into public.institution_advisors (
 )
 select
   i.id,
-  'adishshah29@gmail.com',
+  'advisor@example.edu',
   u.id,
-  'Adish Shah',
+  'Advisor',
   'UMBC Advisor',
   'advisor',
   true,
   true
 from public.institutions i
 cross join lateral (
-  select id from auth.users where email = 'adishshah29@gmail.com' limit 1
+  select id from auth.users where email = 'advisor@example.edu' limit 1
 ) u
 where i.slug = 'umbc'
 on conflict (institution_id, advisor_email) do update

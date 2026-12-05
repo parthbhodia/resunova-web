@@ -56,11 +56,7 @@ referral is sitting in Resunova:**
 
 ### So: is notification even the bottleneck?
 
-Measured against production: `company_referrers` **0** rows, open **0**,
-`company_referral_requests` **0**, against 95 accounts that could publish a desk.
-
-> ⚠️ **Zero notifications have ever been deliverable, and none of this code has
-> run against a real row.** So "notifications are the bottleneck" is an
+> ⚠️ **None of this code has run against a real row.** So "notifications are the bottleneck" is an
 > inference, not a measurement. It is a *reasonable* inference — a referrer who
 > never learns they have an ask is this feature's defining failure mode, and
 > today that failure is completely unobservable — but the honest ranking is that
@@ -279,8 +275,8 @@ Claiming uses `FOR UPDATE SKIP LOCKED`, the same primitive as
 ### Recipient resolution — the trap
 
 > ⚠️ **DO NOT inner-join `user_profiles` to read notify prefs.** Measured:
-> **78 of 92 users have no `user_profiles` row at all.** A recipient query that
-> joins it finds 14 people and silently drops 85% of the audience — this is
+> **most users have no `user_profiles` row at all.** A recipient query that
+> joins it silently drops most of the audience — this is
 > written down because it has already been found once, in the digest plan, and it
 > is the single easiest way to make this feature look built and deliver nothing.
 >

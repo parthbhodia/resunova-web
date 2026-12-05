@@ -27,7 +27,7 @@ describe("anonymous access is consistent between URL and navigation", () => {
   it("jobs follows the JOBS_ENABLED flag in BOTH directions", () => {
     // The backend still serves an unranked feed to anonymous visitors, so when
     // Jobs is on, the nav must not contradict that by demanding sign-in. While
-    // it is off (extraction pipeline stopped) the view must not be reachable at
+    // it is off the view must not be reachable at
     // all — a public view with no nav entry is the URL/nav disagreement this
     // whole file exists to prevent, just in the opposite direction.
     expect(isPublicAppView("jobs")).toBe(JOBS_ENABLED);
