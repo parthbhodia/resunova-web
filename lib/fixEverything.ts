@@ -138,6 +138,8 @@ export function inventedBulletPermission(mode: TailoringMode | null | undefined)
     + "Do not invent a new employer, credential, or number. "
     + "You may retitle an existing role toward the posting's job title when the work already described is the same job under a different name. "
     + "If you retitle, set suggested_role to the new title on that suggestion and keep employer unchanged. "
+    + "A suggested_role names the job only: never the posting's level (such as senior or staff, or a number) and never its team or department name. "
+    + "Never retitle a research, teaching, student or intern role. "
     + "Do not invent a new role, do not change an employer name, and do not promote intern or student titles to senior, staff, or director."
   );
 }

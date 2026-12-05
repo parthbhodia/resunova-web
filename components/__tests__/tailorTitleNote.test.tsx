@@ -41,7 +41,8 @@ describe("the title note", () => {
     fireEvent.click(screen.getByTestId("title-note-edit"));
     fireEvent.click(screen.getByRole("button", { name: "Match posting title" }));
     fireEvent.click(screen.getByRole("button", { name: "Apply title" }));
-    expect(onApply).toHaveBeenCalledWith(0, "Senior Fullstack Engineer");
+    // The posting's job, not its level: the person was not a Senior there.
+    expect(onApply).toHaveBeenCalledWith(0, "Fullstack Engineer");
   });
 
   it("offers a one-click posting title in aggressive mode", () => {
@@ -56,7 +57,50 @@ describe("the title note", () => {
     );
     expect(screen.getByTestId("title-note-aggressive")).toBeInTheDocument();
     fireEvent.click(screen.getByTestId("title-note-apply"));
-    expect(onApply).toHaveBeenCalledWith(0, "Senior Fullstack Engineer");
+    expect(onApply).toHaveBeenCalledWith(0, "Fullstack Engineer");
+  });
+
+  const amazon = {
+    ...ratings,
+    job_title: {
+      ...(ratings as never as { job_title: object }).job_title,
+      jd_title: "Software Development Engineer II, Special Projects",
+      resume_title: "Senior Fullstack Developer",
+    },
+  } as unknown as RatingsData;
+
+  it("offers the posting's job without its level or team, keeping the person's own level", () => {
+    const onApply = vi.fn();
+    render(
+      <TailorTitleNote
+        ratings={amazon}
+        roles={[
+          { index: 0, role: "Senior Fullstack Developer", company: "Eccalon LLC" },
+          { index: 1, role: "Research Assistant – Software Developer", company: "UMBC" },
+        ]}
+        aggressive
+        onApplyRoleTitle={onApply}
+      />,
+    );
+    const offer = screen.getByTestId("title-note-aggressive");
+    expect(offer.textContent).toContain("Senior Software Development Engineer");
+    expect(offer.textContent).not.toMatch(/II|Special Projects/);
+    fireEvent.click(screen.getByTestId("title-note-apply"));
+    expect(onApply).toHaveBeenCalledWith(0, "Senior Software Development Engineer");
+    expect(screen.queryByTestId("title-note-kept")).toBeNull();
+  });
+
+  it("says why a title is kept instead of offering one that cannot change", () => {
+    render(
+      <TailorTitleNote
+        ratings={amazon}
+        roles={[{ index: 0, role: "Research Assistant – Software Developer", company: "UMBC" }]}
+        aggressive
+        onApplyRoleTitle={() => undefined}
+      />,
+    );
+    expect(screen.queryByTestId("title-note-aggressive")).toBeNull();
+    expect(screen.getByTestId("title-note-kept").textContent).toMatch(/research, student or intern role is never renamed/);
   });
 
   it("never claims a match beside a partial number", () => {

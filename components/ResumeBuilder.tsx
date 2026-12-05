@@ -881,7 +881,7 @@ export default function ResumeBuilder({
         suggested_role?: string; original_role?: string;
       }>,
       gapNameOverride?: string,
-      opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"] },
+      opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"]; allowRetitle?: boolean },
     ) => Promise<void>
   >(async () => {});
 
@@ -1767,11 +1767,14 @@ export default function ResumeBuilder({
   ) => {
     const entry = tailorStructuredResume?.experience?.[index];
     if (!entry) return false;
-    const trimmed = newRole.trim();
-    if (!trimmed) return false;
+    const typed = newRole.trim();
+    if (!typed) return false;
     const current = effectiveExperienceRole(entry, index, tailorFieldOverrides);
+    // The app's own proposals land in the form the title rules allow (no
+    // posting level or team); a title the person typed lands as typed.
+    const trimmed = opts?.requireDefensible ? defensibleRoleTitle(current, typed) : typed;
+    if (!trimmed) return false;
     if (titlesEqual(current, trimmed)) return false;
-    if (opts?.requireDefensible && !defensibleRoleTitle(current, trimmed)) return false;
     const head = experienceHeaderLine({ ...entry, role: trimmed });
     setTailorFieldOverride(`exp.${index}.role`, trimmed);
     setTailorFieldOverride(`exp.${index}.head`, head);
@@ -3425,6 +3428,7 @@ export default function ResumeBuilder({
     await applyGapFixesRef.current([chosen], item.name, {
       closePanel: false,
       gapType: item.kind === "contextual" ? "keyword" : item.kind,
+      allowRetitle: true,
     });
     // Tools this rewrite brings in: the ones the server flagged as not yet
     // evidenced (aggressive mode ships them at high risk) and the ones the
@@ -3454,7 +3458,7 @@ export default function ResumeBuilder({
       unverified_terms?: string[]; unverified_numerals?: string[];
     }>,
     gapNameOverride?: string,
-    opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"] },
+    opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"]; allowRetitle?: boolean },
   ) => {
     if (items.length === 0) return;
     setFixCollisionNotice(null);
@@ -3665,11 +3669,13 @@ export default function ResumeBuilder({
       }
       if (appliedIndices.size > 0 || gapName) setScoreStale(true);
 
-      // Aggressive (or a model-supplied suggested_role): retitle the existing
-      // role this rewrite sat under, once per role, when the title is defensible.
+      // Retitle the role this rewrite sat under ONLY when the caller says the
+      // person chose it (`allowRetitle`, set by the one-fix picker whose
+      // checkbox they ticked). Bulk and automatic passes never pass it, so
+      // "Improve selected" cannot change a job title.
       const experience = tailorStructuredResume?.experience ?? [];
       const retitled = new Set<number>();
-      for (const s of draftedItems) {
+      for (const s of opts?.allowRetitle ? draftedItems : []) {
         const role = (s.suggested_role ?? "").trim();
         if (!role || !experience.length) continue;
         const idx = pickExperienceIndex(experience, {

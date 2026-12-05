@@ -5,16 +5,19 @@
  *
  * Title is not a queue row (rewriting a bullet to "be" the posting title is
  * the wrong fix). The comparison still lives here. The user can retitle a
- * real role themselves; aggressive mode can apply the posting's title on the
- * closest existing role in one click.
+ * real role themselves; aggressive mode can offer the posting's job (never its
+ * level or team) on the closest existing role, and says why when it will not.
  */
 
 import React, { useMemo, useState } from "react";
 import type { RatingsData } from "@/lib/types";
 import { isDetailedRatings } from "@/lib/types";
 import {
-  defensibleRoleTitle,
   pickExperienceIndex,
+  postingCoreTitle,
+  renameableRoleIndex,
+  titleChangeVerdict,
+  titleKeptReason,
   titlesEqual,
 } from "@/lib/experienceTitle";
 import { FS, FW } from "@/lib/typography";
@@ -48,20 +51,24 @@ export function TailorTitleNote({
 
   const suggestedIndex = useMemo(() => {
     if (!list.length || !jd) return -1;
-    return pickExperienceIndex(
-      list.map((r) => ({ role: r.role, company: r.company })),
-      { jdTitle: jd },
-    );
+    const rows = list.map((r) => ({ role: r.role, company: r.company }));
+    // The most recent role that may change; with none, the closest by words,
+    // so the note can say why that one is kept.
+    const renameable = renameableRoleIndex(rows, jd);
+    return renameable >= 0 ? renameable : pickExperienceIndex(rows, { jdTitle: jd });
   }, [jd, list]);
 
   if (!jt) return null;
   if (!jd && !mine) return null;
 
   const suggestedRole = suggestedIndex >= 0 ? list[suggestedIndex] : null;
-  const oneClick =
-    aggressive
-    && suggestedRole
-    && defensibleRoleTitle(suggestedRole.role, jd);
+  const verdict = suggestedRole && jd ? titleChangeVerdict(suggestedRole.role, jd) : null;
+  /** The posting's job in the form the title rules allow, or "" when they refuse. */
+  const allowedTitle = verdict?.ok ? verdict.title : "";
+  const oneClick = aggressive && suggestedRole && allowedTitle;
+  const keptReason = aggressive && suggestedRole && jd ? titleKeptReason(suggestedRole.role, jd) : "";
+  /** What "match the posting" may put in the box: its job, never its level or team. */
+  const postingJob = allowedTitle || postingCoreTitle(jd);
 
   const startEdit = (index: number, initial: string) => {
     setPicked(index);
@@ -107,7 +114,10 @@ export function TailorTitleNote({
           <button
             type="button"
             data-testid="title-note-edit"
-            onClick={() => startEdit(suggestedIndex >= 0 ? suggestedIndex : 0, jd || list[0]?.role || "")}
+            onClick={() => startEdit(
+              suggestedIndex >= 0 ? suggestedIndex : 0,
+              allowedTitle || suggestedRole?.role || list[0]?.role || "",
+            )}
             style={{
               background: "none",
               border: "none",
@@ -135,12 +145,12 @@ export function TailorTitleNote({
         >
           <span style={{ color: "var(--text)" }}>
             Aggressive: retitle {suggestedRole.role}
-            {suggestedRole.company ? ` at ${suggestedRole.company}` : ""} to {jd}
+            {suggestedRole.company ? ` at ${suggestedRole.company}` : ""} to {allowedTitle}
           </span>
           <button
             type="button"
             data-testid="title-note-apply"
-            onClick={() => onApplyRoleTitle?.(suggestedRole.index, jd)}
+            onClick={() => onApplyRoleTitle?.(suggestedRole.index, allowedTitle)}
             style={{
               background: "var(--accent)",
               color: "var(--on-fill, #fff)",
@@ -153,8 +163,14 @@ export function TailorTitleNote({
               fontWeight: FW.bold,
             }}
           >
-            Use posting title
+            Use this title
           </button>
+        </div>
+      ) : null}
+
+      {keptReason && !editing ? (
+        <div data-testid="title-note-kept" style={{ color: "var(--muted)" }}>
+          {keptReason}
         </div>
       ) : null}
 
@@ -170,8 +186,9 @@ export function TailorTitleNote({
                 const i = Number(e.target.value);
                 setPicked(i);
                 const row = list.find((r) => r.index === i);
-                if (row && (!draft.trim() || titlesEqual(draft, jd) || list.some((r) => titlesEqual(r.role, draft)))) {
-                  setDraft(jd || row.role);
+                if (row && (!draft.trim() || titlesEqual(draft, postingJob) || list.some((r) => titlesEqual(r.role, draft)))) {
+                  const v = jd ? titleChangeVerdict(row.role, jd) : null;
+                  setDraft(v?.ok ? v.title : row.role);
                 }
               }}
               style={{
@@ -199,7 +216,7 @@ export function TailorTitleNote({
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={jd || "e.g. Software Engineer"}
+              placeholder={postingJob || "e.g. Software Engineer"}
               style={{
                 font: "inherit",
                 fontSize: FS.body,
@@ -215,7 +232,7 @@ export function TailorTitleNote({
             {jd ? (
               <button
                 type="button"
-                onClick={() => setDraft(jd)}
+                onClick={() => setDraft(postingJob)}
                 style={{
                   background: "none",
                   border: "1px solid var(--accent)",
@@ -269,7 +286,8 @@ export function TailorTitleNote({
           </div>
           <p style={{ margin: 0, fontSize: FS.caption, color: "var(--dim, var(--muted))", lineHeight: 1.5 }}>
             This changes the job title under Experience, not the headline at the
-            top. Only use a title you held or can defend in an interview.
+            top. Not every title can change: use one only if it is the same job
+            you did, and never the posting&rsquo;s level or team name.
           </p>
         </div>
       ) : null}

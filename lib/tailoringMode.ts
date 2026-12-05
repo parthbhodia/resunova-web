@@ -30,7 +30,7 @@ export const TAILORING_MODE_META: Record<TailoringMode, { label: string; blurb: 
   },
   aggressive: {
     label: "Aggressive",
-    blurb: "Rewrite content to match the job description closely. Adds the tools, methods and duties the job asks for to work you already describe, and marks each addition for you to confirm. Can retitle an existing role toward the posting.",
+    blurb: "Rewrite content to match the job description closely. Adds the tools, methods and duties the job asks for to work you already describe, and marks each addition for you to confirm. Can offer to rename one job title toward the posting when it is the same kind of job; you choose.",
   },
 };
 

@@ -7,9 +7,9 @@
  * paths, so the scorer and the structured doc kept the old role. Role title
  * changes now write through the same override map as bullets.
  *
- * Aggressive mode may retitle an EXISTING role toward the posting. It never
- * invents an employer or a new job. Intern/student → staff/director is refused
- * even in aggressive mode; the user can still type that themselves.
+ * Aggressive mode may OFFER to retitle one existing role toward the posting.
+ * It never invents an employer or a new job, and not every title can change:
+ * see "WHICH TITLES MAY CHANGE" below. The user can still type any title.
  */
 
 import { resolveTailoringMode } from "@/lib/tailoringModeDefault";
@@ -101,20 +101,143 @@ export function effectiveExperienceRole(
   return (entry?.role ?? "").trim();
 }
 
-const JUNIOR = /\b(intern|internship|co-?op|student|trainee|apprentice)\b/i;
-const SENIOR_JUMP = /\b(staff|principal|distinguished|fellow|director|vp|vice president|head of|chief)\b/i;
+/**
+ * WHICH TITLES MAY CHANGE.
+ *
+ * A job title is checked by employers, so the app renames one only when the
+ * new title says the same job in the posting's words. Field case that set
+ * these rules: one bulk pass stamped "Software Development Engineer II,
+ * Special Projects" (the posting's own level and team) on all three of a
+ * person's jobs, a research assistantship included.
+ *
+ *   1. Same kind of job. Developer, engineer and programmer are one kind;
+ *      otherwise the role word must be the same, and for a broad role word
+ *      (manager, analyst, ...) one more word must match too.
+ *   2. A research, teaching, student or intern role is never renamed.
+ *   3. The posting's level ("II", "Senior") and team (after a comma or dash)
+ *      are never copied. The person keeps the level their own title states.
+ *
+ * These gate what the APP proposes. A title the person types is theirs.
+ */
+
+const TRAINING_ROLE =
+  /\b(intern|internship|co-?op|student|trainee|apprentice|fellow|volunteer|(research|teaching|graduate|lab) assistant)\b/i;
+
+const LEVEL_WORDS = new Set([
+  "senior", "sr", "junior", "jr", "staff", "principal", "lead", "associate",
+  "distinguished", "entry", "mid", "level", "i", "ii", "iii", "iv", "v",
+  "1", "2", "3", "4", "5",
+]);
+
+const ENGINEERING_WORDS = new Set(["engineer", "developer", "programmer", "sde", "swe"]);
+
+/** Role words too broad to prove two titles are the same job. */
+const BROAD_ROLE_WORDS = new Set([
+  "manager", "analyst", "specialist", "consultant", "coordinator", "director",
+  "officer", "administrator", "representative", "assistant", "advisor", "head",
+]);
+
+function titleWords(s: string): string[] {
+  return String(s ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9+#]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+/** The title without a team or department: text after a comma, dash, bar or bracket. */
+function withoutTeam(title: string): string {
+  return String(title ?? "")
+    .split(/\s*(?:,|\(|\[|\||\s[-–—]\s|–|—)/)[0]
+    .trim();
+}
 
 /**
- * A title the model (or aggressive one-click) may apply without the user
- * typing it. Returns the trimmed suggestion, or null when it should not land.
+ * A posting's title reduced to the job itself: no level, no team.
+ * "Software Development Engineer II, Special Projects" -> "Software Development Engineer".
+ */
+export function postingCoreTitle(title: string): string {
+  return withoutTeam(title)
+    .split(/\s+/)
+    .filter((w) => !LEVEL_WORDS.has(w.toLowerCase().replace(/[^a-z0-9]/g, "")))
+    .join(" ")
+    .trim();
+}
+
+/** Level words the person's own title opens with ("Senior", "Lead"). */
+function ownLevelPrefix(title: string): string {
+  const out: string[] = [];
+  for (const w of withoutTeam(title).split(/\s+/)) {
+    if (!LEVEL_WORDS.has(w.toLowerCase().replace(/[^a-z0-9]/g, ""))) break;
+    out.push(w);
+  }
+  return out.join(" ");
+}
+
+/** Level the person's own title ends with ("Software Engineer II"). */
+function ownLevelSuffix(title: string): string {
+  const words = withoutTeam(title).split(/\s+/);
+  const last = words[words.length - 1] ?? "";
+  return words.length > 1 && /^(i{1,3}|iv|v|[1-5])$/i.test(last) ? last : "";
+}
+
+function roleWord(core: string): string {
+  const words = titleWords(core);
+  const eng = [...words].reverse().find((w) => ENGINEERING_WORDS.has(w));
+  if (eng) return "engineer";
+  return (words[words.length - 1] ?? "").replace(/s$/, "");
+}
+
+function sameKindOfJob(currentCore: string, nextCore: string): boolean {
+  const a = roleWord(currentCore);
+  const b = roleWord(nextCore);
+  if (!a || !b || a !== b) return false;
+  if (!BROAD_ROLE_WORDS.has(a)) return true;
+  const rest = (core: string) => new Set(titleWords(core).filter((w) => w.replace(/s$/, "") !== a));
+  const other = rest(nextCore);
+  return [...rest(currentCore)].some((w) => other.has(w));
+}
+
+export type TitleChangeVerdict =
+  | { ok: true; title: string }
+  | { ok: false; reason: "empty" | "same" | "training_role" | "different_job" };
+
+/**
+ * May the app rename `current` toward `toward` (a posting's title or a
+ * model's suggestion), and to what exactly? See the rules above.
+ */
+export function titleChangeVerdict(current: string, toward: string): TitleChangeVerdict {
+  const from = String(current ?? "").trim();
+  const core = postingCoreTitle(toward);
+  if (!from || !core) return { ok: false, reason: "empty" };
+  if (TRAINING_ROLE.test(from)) return { ok: false, reason: "training_role" };
+  if (!sameKindOfJob(postingCoreTitle(from), core)) return { ok: false, reason: "different_job" };
+  const title = [ownLevelPrefix(from), core, ownLevelSuffix(from)].filter(Boolean).join(" ");
+  if (titlesEqual(from, title)) return { ok: false, reason: "same" };
+  return { ok: true, title };
+}
+
+/** One line for the person when a title was left alone. Empty when nothing needs saying. */
+export function titleKeptReason(current: string, toward: string): string {
+  const v = titleChangeVerdict(current, toward);
+  if (v.ok) return "";
+  if (v.reason === "training_role") {
+    return "Title kept: a research, student or intern role is never renamed to match a posting.";
+  }
+  if (v.reason === "different_job") {
+    return `Title kept: ${current.trim()} and ${postingCoreTitle(toward)} are different kinds of job.`;
+  }
+  return "";
+}
+
+/**
+ * The title the app may apply without the person typing it, or null.
+ * Not always `suggested` as given: the level and team are taken out.
  */
 export function defensibleRoleTitle(current: string, suggested: string): string | null {
-  const next = String(suggested ?? "").trim();
-  const from = String(current ?? "").trim();
-  if (!next) return null;
-  if (titlesEqual(from, next)) return null;
-  if (from && JUNIOR.test(from) && SENIOR_JUMP.test(next) && !JUNIOR.test(next)) return null;
-  return next;
+  const v = titleChangeVerdict(current, suggested);
+  return v.ok ? v.title : null;
 }
 
 function significantTitleTokens(s: string): string[] {
@@ -165,6 +288,22 @@ export function pickExperienceIndex(
   return 0;
 }
 
+/**
+ * The one role the app may offer to rename toward the posting: the most
+ * recent role whose title is allowed to change. -1 when none is.
+ * (Word overlap is the wrong test here: "Research Assistant – Software
+ * Developer" shares more words with an engineering posting than "Senior
+ * Fullstack Developer" does, and it is the one that must not change.)
+ */
+export function renameableRoleIndex(
+  experience: ReadonlyArray<{ role?: string }>,
+  jdTitle: string,
+): number {
+  const jd = String(jdTitle ?? "").trim();
+  if (!jd) return -1;
+  return experience.findIndex((e) => titleChangeVerdict(e.role ?? "", jd).ok);
+}
+
 export type RoleTitleSuggestion = {
   suggested_role?: string;
   original_role?: string;
@@ -172,9 +311,14 @@ export type RoleTitleSuggestion = {
 };
 
 /**
- * Aggressive mode: if the writer did not send a role title, use the posting's
- * title on the closest existing role. Model-supplied `suggested_role` wins when
- * it is defensible.
+ * Decide which suggestions may OFFER a retitle.
+ *
+ * Only a title the writer proposed is kept, only in aggressive mode, only on
+ * the one role closest to the posting, and only in the form
+ * `titleChangeVerdict` allows. The posting's title is never filled in for a
+ * suggestion that came without one: that fallback is what renamed every job
+ * on a résumé in one bulk pass. Applying an offer is a separate, explicit
+ * choice (see `allowRetitle` in ResumeBuilder's applyGapFixes).
  */
 export function attachAggressiveRoleTitle<T extends RoleTitleSuggestion>(
   suggestions: T[],
@@ -182,27 +326,23 @@ export function attachAggressiveRoleTitle<T extends RoleTitleSuggestion>(
   jdTitle: string,
   mode: string | null | undefined,
 ): T[] {
-  if (resolveTailoringMode(mode) !== "aggressive") {
-    return suggestions.map((s) => (s.suggested_role ? { ...s, suggested_role: undefined } : s));
+  const strip = (s: T): T => (s.suggested_role ? { ...s, suggested_role: undefined } : s);
+  if (resolveTailoringMode(mode) !== "aggressive" || !experience.length) {
+    return suggestions.map(strip);
   }
   const jd = jdTitle.trim();
-  if (!jd || !experience.length) return suggestions;
+  const closest = jd ? renameableRoleIndex(experience, jd) : 0;
   return suggestions.map((s) => {
+    if (!s.suggested_role?.trim()) return s;
     const idx = pickExperienceIndex(experience, {
       employer: s.employer,
       currentRole: s.original_role,
       jdTitle: jd,
     });
-    const current = idx >= 0 ? (experience[idx].role ?? "").trim() : (s.original_role ?? "").trim();
-    const fromModel = defensibleRoleTitle(current, s.suggested_role ?? "");
-    if (fromModel) {
-      return { ...s, suggested_role: fromModel, original_role: s.original_role?.trim() || current };
-    }
-    const fallback = defensibleRoleTitle(current, jd);
-    if (!fallback) {
-      if (s.suggested_role) return { ...s, suggested_role: undefined };
-      return s;
-    }
-    return { ...s, suggested_role: fallback, original_role: current };
+    if (idx !== closest) return strip(s);
+    const current = (experience[idx].role ?? "").trim();
+    const title = defensibleRoleTitle(current, s.suggested_role);
+    if (!title) return strip(s);
+    return { ...s, suggested_role: title, original_role: s.original_role?.trim() || current };
   });
 }
