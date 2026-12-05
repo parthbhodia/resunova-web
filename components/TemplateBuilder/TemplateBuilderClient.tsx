@@ -737,8 +737,11 @@ export default function TemplateBuilderClient() {
     }
     const roleLabel = data.workExperiences[0]?.jobTitle?.trim() || "Resume";
     const filename = buildNameRoleExportFilename(data.profile.name, roleLabel, null, "pdf");
-    void exportHtmlPdf(previewRef.current, filename);
-  }, [data.profile.name, data.workExperiences, exportHtmlPdf]);
+    void exportHtmlPdf(previewRef.current, filename, {
+      surface: "template_builder",
+      template: data.customization.stylePreset,
+    });
+  }, [data.profile.name, data.workExperiences, data.customization.stylePreset, exportHtmlPdf]);
 
   const handleImportFile = useCallback(async (file: File) => {
     setImportError(null);

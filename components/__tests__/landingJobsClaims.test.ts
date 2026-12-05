@@ -65,7 +65,20 @@ describe("landing jobs claims", () => {
     expect(SRC).not.toMatch(/jobs on the board/i);
     expect(SRC).not.toMatch(/refreshed daily/i);
     // Any big round figure sitting next to a jobs noun, however it is worded.
-    expect(SRC).not.toMatch(/\d[\d,.]*\s*k?\+\s*(jobs|postings|listings|openings)\b/i);
+    // "M" included, so a typed-out "1M+ jobs" cannot slip past the shared
+    // constant below.
+    expect(SRC).not.toMatch(/\d[\d,.]*\s*[km]?\+\s*(jobs|postings|listings|openings)\b/i);
+  });
+
+  it("states the headline count only through the shared constant", () => {
+    // Founder, 2026-12-05: "keep 1M+ on homepage too", instead of asking the
+    // API for a live number on the busiest page. The figure is one constant,
+    // shared with /jobs/ and the blog, so the page cannot carry a second,
+    // drifting copy of it (the literal check above forbids that).
+    expect(SRC).toMatch(/import \{ JOBS_HEADLINE_COUNT \} from "@\/lib\/jobsHeadline";/);
+    expect(SRC).toMatch(/\{JOBS_HEADLINE_COUNT\} jobs from company career sites/);
+    // And never a fetcher: the homepage reads no job summary from the API.
+    expect(SRC).not.toMatch(/@\/lib\/jobsHub|jobs-hub/);
   });
 
   it("renders the jobs band only when the jobs board is enabled", () => {

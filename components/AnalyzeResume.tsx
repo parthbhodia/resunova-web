@@ -413,7 +413,7 @@ export default function AnalyzeResume() {
         // instructive banner instead of the generic "analysis failed" error.
         const gateErr = resumeGateErrorFromResponse(status, json);
         if (gateErr) { trackEvent("scan_blocked", { reason: "not_a_resume", status }); setError(gateErr); return; }
-        trackEvent("scan_blocked", { reason: "error", status });
+        trackEvent("scan_blocked", { reason: "error", status, message: typeof json.error === "string" ? json.error : undefined });
         setError(toUserFriendlyErrorMessage(json.error || "Analysis failed"));
         return;
       }
@@ -481,6 +481,13 @@ export default function AnalyzeResume() {
       clearRun("analyze");
       applyAnalyzeOutcome(outcome);
     } catch (e: unknown) {
+      // The request itself failed (network, timeout, unreadable answer), so
+      // no status came back. Reported like any other failed scan, or these
+      // would be the one failure no funnel could see.
+      trackEvent("scan_blocked", {
+        reason: "network",
+        message: e instanceof Error ? e.message : undefined,
+      });
       setError(toUserFriendlyErrorMessage(e instanceof Error ? e.message : "Unknown error"));
     } finally {
       setLoading(false);

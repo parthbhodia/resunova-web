@@ -216,7 +216,7 @@ function BoostPanelInner({
   const handleDownloadPdf = () => {
     if (!previewRef.current) return;
     const filename = `${(boostResult?.company ?? job.company).replace(/\s+/g, "-")}-${(boostResult?.title ?? job.title).replace(/\s+/g, "-")}-tailored.pdf`;
-    void exportPdf(previewRef.current, filename, { highlightsEnabled: false });
+    void exportPdf(previewRef.current, filename, { surface: "boost", highlightsEnabled: false });
   };
 
   // Stepper labels

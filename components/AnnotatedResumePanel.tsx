@@ -117,6 +117,8 @@ interface Props {
   gapFixTargetBulletIndices?: number[];
   /** Brief green flash on applied bullet indices after gap apply. */
   tailorAppliedBulletIndices?: ReadonlySet<number>;
+  /** Which screen a Download PDF from this panel is reported as. */
+  downloadSurface?: "analyze" | "tailor";
   /** Durable original→applied pairs so insert pills survive rescore. */
   appliedPillPairs?: readonly { original: string; applied: string }[];
   /** Found JD keywords to paint as inline pills in the résumé body. */
@@ -537,6 +539,7 @@ export default function AnnotatedResumePanel({
   tailorAppliedHighlights = [],
   gapFixTargetBulletIndices = NO_BULLET_INDICES,
   tailorAppliedBulletIndices = new Set<number>(),
+  downloadSurface = "analyze",
   appliedPillPairs = [],
   keywordHighlightTerms = [],
   keywordHighlightsEnabled = true,
@@ -647,8 +650,8 @@ export default function AnnotatedResumePanel({
   );
   const handleHtmlPdfDownload = useCallback(() => {
     if (!paperRef.current) return;
-    void exportHtmlPdf(paperRef.current, htmlPdfFilename, { highlightsEnabled });
-  }, [exportHtmlPdf, htmlPdfFilename, highlightsEnabled]);
+    void exportHtmlPdf(paperRef.current, htmlPdfFilename, { surface: downloadSurface, highlightsEnabled });
+  }, [exportHtmlPdf, htmlPdfFilename, highlightsEnabled, downloadSurface]);
 
   // A one-time "Download fixed PDF" request from the Library (via Analyze).
   // Exported on the next frame so the restored edits are painted, and always
@@ -660,10 +663,10 @@ export default function AnnotatedResumePanel({
       const el = paperRef.current;
       if (!el) return;
       useFixedPdfDownloadRequest.getState().clear();
-      void exportHtmlPdf(el, htmlPdfFilename, { highlightsEnabled: false });
+      void exportHtmlPdf(el, htmlPdfFilename, { surface: downloadSurface, highlightsEnabled: false });
     });
     return () => cancelAnimationFrame(raf);
-  }, [fixedDownloadPending, exportHtmlPdf, htmlPdfFilename]);
+  }, [fixedDownloadPending, exportHtmlPdf, htmlPdfFilename, downloadSurface]);
 
   // ── Live page-count estimate + overflow notice ──────────────────────────────
   // The paper renders at US-Letter proportions (8.5 × 11), so estimated pages =

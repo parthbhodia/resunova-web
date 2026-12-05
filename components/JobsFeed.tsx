@@ -25,7 +25,7 @@ import { loadProfile, saveProfile } from "@/lib/profileStorage";
 import { fetchJobDetail, prefetchJobDetail, invalidateJobDetail, fetchCompanyOptions, fetchTitleOptions, type JobDetail as JobDetailData, type CompanyOption, type TitleOption } from "@/lib/jobsApi";
 import SearchableSelect, { type SelectItem } from "@/components/SearchableSelect";
 import { fetchQueryReading, type QueryReading } from "@/lib/jobQueryReading";
-import { trackApply } from "@/lib/analytics";
+import { trackApply, trackEvent } from "@/lib/analytics";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
 import { useSignInDialog } from "@/components/SignInDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -637,12 +637,33 @@ async function analyzeResumeUpload(file: File): Promise<{ seniorityGuess?: strin
     fd.set("user_id", session.user.id);
     if (session.user.email) fd.set("user_email", session.user.email);
   }
-  const resp = await apiFetch("/api/analyze-upload", { method: "POST", body: fd });
+  // The same three scan events the Analyze screen reports, marked with where
+  // the upload came from: a first scan made here was invisible before.
+  trackEvent("scan_started", { place: "jobs_feed" });
+  let resp: Response;
+  try {
+    resp = await apiFetch("/api/analyze-upload", { method: "POST", body: fd });
+  } catch (err) {
+    trackEvent("scan_blocked", {
+      place: "jobs_feed",
+      reason: "network",
+      message: err instanceof Error ? err.message : undefined,
+    });
+    throw err;
+  }
   const json = await resp.json().catch(() => ({}));
   if (!resp.ok) {
+    const message = json?.error || json?.message;
+    trackEvent("scan_blocked", {
+      place: "jobs_feed",
+      reason: resp.status === 429 ? "limit" : "error",
+      status: resp.status,
+      message: typeof message === "string" ? message : undefined,
+    });
     if (resp.status === 429) throw new Error("Daily scan limit reached. Try tomorrow, or browse without ranking below.");
-    throw new Error(json?.error || json?.message || "Couldn't read that file. Use a text-based PDF résumé.");
+    throw new Error(message || "Couldn't read that file. Use a text-based PDF résumé.");
   }
+  trackEvent("scan_completed", { place: "jobs_feed" });
   // Optional: the backend may return an inferred experience-level bucket
   // (entry|mid|senior|lead) from the résumé's tenure, used to auto-default the
   // feed's seniority filter when the user didn't pick a level. Absent → no-op.

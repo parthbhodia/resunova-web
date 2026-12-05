@@ -125,6 +125,74 @@ describe("the /templates gallery", () => {
   });
 });
 
+describe("the /templates gallery, card by card", () => {
+  const gtag = vi.fn();
+  beforeEach(() => {
+    gtag.mockClear();
+    (window as unknown as { gtag: unknown }).gtag = gtag;
+  });
+
+  it("shows each template's whole first page, its chips and a full-width button", () => {
+    render(<TemplateGallery />);
+    const card = document.querySelector('[data-template-card="modern"]')!;
+    expect(card.querySelector(".tg-paper")).not.toBeNull();
+    expect(card.querySelector(".tg-cta")?.textContent).toBe("Use this template");
+    expect([...card.querySelectorAll(".tg-tag")].map((e) => e.textContent)).toEqual([
+      "ATS friendly", "One column", "Sans serif",
+    ]);
+  });
+
+  it("never calls a sidebar look ATS friendly", () => {
+    // The page's own copy says a sidebar is where parsers struggle most.
+    render(<TemplateGallery />);
+    for (const p of RESUME_STYLE_PRESETS.filter((x) => x.enforcedLayout)) {
+      const tags = [...document.querySelectorAll(`[data-template-card="${p.id}"] .tg-tag`)].map((e) => e.textContent);
+      expect(tags).toContain("Sidebar");
+      expect(tags).not.toContain("ATS friendly");
+    }
+  });
+
+  it("counts the templates from the presets, never a typed number", () => {
+    render(<TemplateGallery />);
+    expect(screen.getByText(new RegExp(`^${RESUME_STYLE_PRESETS.length} templates`))).toBeInTheDocument();
+  });
+
+  it("reports which template was picked, where, and at which position", () => {
+    render(<TemplateGallery />);
+    fireEvent.click(document.querySelector('[data-template-card="creative-teal"]')!);
+    const position = RESUME_STYLE_PRESETS.findIndex((p) => p.id === "creative-teal") + 1;
+    expect(gtag).toHaveBeenCalledWith("event", "template_select", {
+      template: "creative-teal", place: "gallery", position,
+    });
+    expect(push).toHaveBeenCalledWith("/template-builder/?preset=creative-teal");
+  });
+
+  it("filters by layout, reports the filter, and keeps the position from the full list", () => {
+    render(<TemplateGallery />);
+    fireEvent.click(screen.getByRole("button", { name: /^Sidebar/ }));
+    expect(gtag).toHaveBeenCalledWith("event", "template_filter", { filter: "sidebar" });
+    const shown = [...document.querySelectorAll("[data-template-card]")].map((e) => e.getAttribute("data-template-card"));
+    expect(shown).toEqual(RESUME_STYLE_PRESETS.filter((p) => p.enforcedLayout).map((p) => p.id));
+    fireEvent.click(document.querySelector("[data-template-card]")!);
+    const first = RESUME_STYLE_PRESETS.findIndex((p) => p.enforcedLayout) + 1;
+    expect(gtag).toHaveBeenLastCalledWith("event", "template_select", expect.objectContaining({ position: first }));
+  });
+
+  it("does not report pressing the filter that is already on", () => {
+    render(<TemplateGallery />);
+    fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+    expect(gtag).not.toHaveBeenCalled();
+  });
+
+  it("reports a pick from the Home shelf as place home", () => {
+    render(<HomeTemplateStrip />);
+    fireEvent.click(screen.getByRole("button", { name: "Use the Harper template, best for Data & analytics" }));
+    expect(gtag).toHaveBeenCalledWith("event", "template_select", expect.objectContaining({
+      template: "creative-banner", place: "home",
+    }));
+  });
+});
+
 describe("the Home template shelf", () => {
   it("shows every preset and opens the builder styled", () => {
     render(<HomeTemplateStrip />);

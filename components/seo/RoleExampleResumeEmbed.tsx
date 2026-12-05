@@ -47,7 +47,7 @@ export default function RoleExampleResumeEmbed({
         <button
           type="button"
           onClick={() => {
-            if (paperRef.current) void exportPdf(paperRef.current, filename);
+            if (paperRef.current) void exportPdf(paperRef.current, filename, { surface: "resume_example", template: data.customization.stylePreset });
           }}
           disabled={exporting}
           style={{

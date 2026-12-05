@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { SITE_URL } from "@/lib/brand";
+import JobsHubSections from "@/components/jobs/hub/JobsHubSections";
+import { fetchJobsHub } from "@/lib/jobsHub";
 import { fetchJobListPage, jobHref } from "@/lib/publicJobs";
 
 // Rendered per request so a build never depends on the API. Each page of the
@@ -41,17 +43,30 @@ export default async function JobsIndexPage({ searchParams }: Props) {
   const page = await requestedPage(searchParams);
   // Throws when the API cannot be reached, rather than drawing an empty board
   // that reads as "there are no jobs".
-  const { jobs, hasMore, generatedAt } = await fetchJobListPage(page);
+  // The summary sections sit above page 1 only. A missing or unreachable
+  // summary is null and the page is the list alone, as before.
+  const [{ jobs, hasMore, generatedAt }, hub] = await Promise.all([
+    fetchJobListPage(page),
+    page === 1 ? fetchJobsHub() : Promise.resolve(null),
+  ]);
   // Past the end is not a page worth indexing.
   if (page > 1 && jobs.length === 0 && !hasMore) notFound();
   return (
-    <div className="mx-auto min-h-screen max-w-5xl px-5 py-8 text-text sm:px-8">
-      <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Direct from employers</p>
-      <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">Fresh jobs, open to everyone.</h1>
-      <p className="mt-4 max-w-2xl text-base leading-7 text-rn-muted">
-        Read the full posting and apply on the company site. No subscription is required. Sign in only if you want Resunova to rank jobs against your resume.
-      </p>
-      {generatedAt && <p className="mt-3 text-xs text-dim">Updated {new Date(generatedAt).toLocaleDateString("en-US", { dateStyle: "long" })}</p>}
+    <>
+    {hub && <JobsHubSections hub={hub} />}
+    <div id="all-jobs" className={`mx-auto min-h-screen scroll-mt-4 py-8 text-text ${hub ? "max-w-[1120px] px-4 sm:px-6" : "max-w-5xl px-5 sm:px-8"}`}>
+      {hub ? (
+        <h2 className="text-2xl font-bold tracking-tight">All jobs, newest first</h2>
+      ) : (
+        <>
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-accent">Direct from employers</p>
+          <h1 className="max-w-3xl text-4xl font-bold tracking-tight sm:text-5xl">Fresh jobs, open to everyone.</h1>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-rn-muted">
+            Read the full posting and apply on the company site. No subscription is required. Sign in only if you want Resunova to rank jobs against your resume.
+          </p>
+        </>
+      )}
+      {generatedAt && <p className="mt-3 text-[12px] text-rn-muted">Updated {new Date(generatedAt).toLocaleDateString("en-US", { dateStyle: "long" })}</p>}
 
       <section aria-label="Current job openings" className="mt-10 grid gap-3">
         {jobs.map((job) => (
@@ -73,5 +88,6 @@ export default async function JobsIndexPage({ searchParams }: Props) {
         </nav>
       )}
     </div>
+    </>
   );
 }
