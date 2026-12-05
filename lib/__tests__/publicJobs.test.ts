@@ -11,6 +11,7 @@ import {
   FETCH_TIMEOUT_MS,
   INDEX_REVALIDATE_SECONDS,
   JOB_REVALIDATE_SECONDS,
+  SITEMAP_MAX_URLS,
   PublicJobsUnavailableError,
   fetchJobListPage,
   fetchPublicJob,
@@ -261,6 +262,13 @@ describe("jobHref", () => {
 });
 
 describe("fetchSitemapJobs", () => {
+  it("advertises few enough postings that a daily recrawl fits the Hobby render allowance", () => {
+    // A crawler that refetches every sitemap URL once a day renders each page
+    // once a day (JOB_REVALIDATE_SECONDS). Keep that well under 200,000 a month.
+    expect(JOB_REVALIDATE_SECONDS).toBeGreaterThanOrEqual(86400);
+    expect(SITEMAP_MAX_URLS * 30).toBeLessThanOrEqual(100_000);
+  });
+
   it("returns the id and date of each posting from the light list", async () => {
     fetchMock.mockReturnValue(
       respond(200, { jobs: [{ id: ID, postedAt: "2026-11-20T00:00:00+00:00" }, { id: "not an id" }], generatedAt: "2026-11-24T10:00:00+00:00" }),
@@ -269,7 +277,7 @@ describe("fetchSitemapJobs", () => {
       jobs: [{ id: ID, postedAt: "2026-11-20T00:00:00+00:00" }],
       generatedAt: "2026-11-24T10:00:00+00:00",
     });
-    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/api/seo/job-urls?max_age_days=90&max_urls=20000`);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${BASE}/api/seo/job-urls?max_age_days=30&max_urls=3000`);
   });
 
   it("throws on a 404 and never falls back to the retired full list", async () => {
