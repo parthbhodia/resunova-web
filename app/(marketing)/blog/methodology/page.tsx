@@ -38,9 +38,9 @@ export default function BlogMethodologyPage() {
           around to noticing.
         </p>
         <p style={{ margin: 0 }}>
-          The corpus refreshes several times a day and holds 1M+ active postings, of which the US subset
-          is what our research reports on. Individual posts quote the exact active count on the day they were
-          measured, because that number moves with the crawl cycle.
+          The corpus refreshes several times a day. We have tracked 1M+ job postings since June 2026, closed ones
+          included, and our research reports on the US ones. Individual posts say when their figures were
+          measured, because the numbers move with the crawl cycle.
         </p>
       </Section>
 

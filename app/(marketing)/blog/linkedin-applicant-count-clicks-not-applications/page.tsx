@@ -39,7 +39,7 @@ const FAQ_JSONLD = {
       name: "How specific are job requirements, really?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "More specific than most applicants assume. Across 164,913 active US job postings measured in the Resunova corpus, the median posting lists 13 concrete hard requirements (named skills, tools, certifications, licenses, degrees, or domain experience), and 76.4% list eight or more. In healthcare specifically, 81.3% of postings require at least one certification or license, which is a pass/fail gate rather than something a resume rewrite can bridge.",
+        text: "More specific than most applicants assume. Across active US job postings measured in the Resunova corpus, the median posting lists 13 concrete hard requirements (named skills, tools, certifications, licenses, degrees, or domain experience), and 76% list eight or more. In healthcare specifically, 81% of postings require at least one certification or license, which is a pass/fail gate rather than something a resume rewrite can bridge.",
       },
     },
   ],
@@ -58,9 +58,8 @@ const REQ_DENSITY = [
 ];
 
 const HEALTHCARE = {
-  postings: "8,236",
   medianReqs: 10,
-  certOrLicense: 81.3,
+  certOrLicense: 81,
 };
 
 function BarRow({ label, value, max, color = "var(--accent)", bold = false }: {
@@ -74,7 +73,7 @@ function BarRow({ label, value, max, color = "var(--accent)", bold = false }: {
         <div style={{ height: "100%", width: `${pct}%`, borderRadius: 5, background: color }} />
       </div>
       <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-        {value}%
+        {Math.round(value)}%
       </span>
     </div>
   );
@@ -94,7 +93,7 @@ function RequirementDensityChart() {
   return (
     <ChartCard
       title="How many concrete hard requirements a job posting actually lists"
-      note="Share of 164,913 active US postings by number of extracted hard requirements: named technical skills, tools, certifications, licenses, degrees, domain knowledge, and required experience. Responsibility prose is excluded. Queried live against the Resunova jobs corpus on 2026-07-16. The median posting lists 13."
+      note="Share of active US postings by number of extracted hard requirements: named technical skills, tools, certifications, licenses, degrees, domain knowledge, and required experience. Responsibility prose is excluded. Queried live against the Resunova jobs corpus on 2026-07-16. The median posting lists 13."
     >
       {REQ_DENSITY.map((row, i) => (
         <BarRow key={row.label} label={row.label} value={row.value} max={100} color={i === 2 ? "var(--accent)" : "var(--dim)"} bold={i === 2} />
@@ -110,7 +109,7 @@ export default function LinkedInApplicantCountPage() {
     <BlogArticleLayout
       slug="linkedin-applicant-count-clicks-not-applications"
       title="LinkedIn's Applicant Count Is Measuring Clicks, Not Applications"
-      subtitle="When a posting sends you to a company's own site, LinkedIn has confirmed it keeps no record of who actually applied. So what is that number counting? And once you subtract the people who never submitted and the people who don't meet the requirements, how many real competitors are left? Here's the mechanism, the employer-side data, and what our own corpus of 164,913 postings says about why the qualified pile is always so small."
+      subtitle="When a posting sends you to a company's own site, LinkedIn has confirmed it keeps no record of who actually applied. So what is that number counting? And once you subtract the people who never submitted and the people who don't meet the requirements, how many real competitors are left? Here's the mechanism, the employer-side data, and what our own job data says about why the qualified pile is always so small."
     >
       <JsonLd data={FAQ_JSONLD} />
 
@@ -143,6 +142,7 @@ export default function LinkedInApplicantCountPage() {
           { id: "not-competing", label: "Who isn't competing with you" },
           { id: "real-number", label: "The real number" },
           { id: "what-to-do", label: "What to do with this" },
+          { id: "posted-date", label: "What a posted date hides" },
           { id: "methodology", label: "Methodology" },
           { id: "faq", label: "FAQ" },
         ]}
@@ -224,7 +224,7 @@ export default function LinkedInApplicantCountPage() {
           experience. Not the responsibility prose, the actual checkable requirements.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          Across <strong>164,913 active US postings</strong>, the median posting lists <strong>13</strong> of them.
+          Across active US postings, the median posting lists <strong>13</strong> of them.
           Over three quarters list eight or more.
         </p>
         <RequirementDensityChart />
@@ -238,7 +238,7 @@ export default function LinkedInApplicantCountPage() {
       <Section id="healthcare" title="In healthcare, the gate is a license, and you either have it or you don't">
         <p style={{ margin: "0 0 12px" }}>
           The healthcare hiring manager&apos;s 3-or-4-out-of-90 ratio sounds extreme until you look at what healthcare
-          postings actually require. Across <strong>{HEALTHCARE.postings} active US healthcare postings</strong> in our
+          postings actually require. Across <strong>active US healthcare postings</strong> in our
           corpus (nursing, clinical, physician, therapy, pharmacy, imaging, and allied roles), the median posting lists
           {" "}{HEALTHCARE.medianReqs} hard requirements, and <strong>{HEALTHCARE.certOrLicense}% require at least one
           certification or license</strong>.
@@ -323,10 +323,26 @@ export default function LinkedInApplicantCountPage() {
           most of them, apply, and make each one impossible to miss on the page. If it is four, that is your answer, and
           your time is better spent on the posting where it is eleven.
         </p>
+      </Section>
+
+      <Section id="posted-date" title="What a posted date doesn't tell you">
         <p style={{ margin: "0 0 12px" }}>
-          This is the part Resunova helps with. We cannot tell you how many people really applied. What we can do is
-          compare your resume with the job description and put the gaps most likely to filter you out at the top, so
-          you can decide whether to apply and what to fix first.
+          We can&apos;t tell you how many people applied on LinkedIn. We can show you more about the job itself. Nearly
+          every job on Resunova comes from the employer&apos;s own hiring system, and we keep a record of each listing.
+          Sign in and, where our records show it, you can see how long a job has been open, how often it has been
+          reposted, and whether it is a talent pool rather than a specific opening.
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          A recent date can mislead. <strong>About 10%</strong> of active US postings showing a date within the last
+          seven days had already been posted and closed before (measured December 2026).{" "}
+          <Link href="/blog/ghost-jobs-what-we-measured/" style={{ color: "var(--accent)" }}>
+            See what we measured about ghost jobs
+          </Link>
+          .
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          Then check your resume against the requirements before you spend time applying. Resunova compares your resume
+          with the job description and puts the gaps most likely to filter you out at the top.
         </p>
         <Figure caption="Resunova's results screen, shown with sample data rather than a real person's resume.">
           <Image
@@ -348,9 +364,9 @@ export default function LinkedInApplicantCountPage() {
 
       <Section id="methodology" title="Methodology and honest caveats">
         <p style={{ margin: "0 0 10px" }}>
-          <strong>What we measured ourselves.</strong> The requirement-density figures (164,913 active US postings,
-          median 13 hard requirements, 88.3% with five or more, 76.4% with eight or more) and the healthcare figures
-          ({HEALTHCARE.postings} postings, median {HEALTHCARE.medianReqs}, {HEALTHCARE.certOrLicense}% requiring a
+          <strong>What we measured ourselves.</strong> The requirement-density figures (active US postings,
+          median 13 hard requirements, 88% with five or more, 76% with eight or more) and the healthcare figures
+          (median {HEALTHCARE.medianReqs}, {HEALTHCARE.certOrLicense}% requiring a
           certification or license) were queried live against the Resunova production jobs corpus on 2026-07-16.
           Healthcare postings are identified by title pattern matching, which is a rough cut: it will miss some roles
           and catch some administrative ones. &quot;Hard requirement&quot; means an extracted concept typed as a

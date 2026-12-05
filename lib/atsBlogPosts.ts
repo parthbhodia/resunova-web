@@ -66,12 +66,12 @@ export function formatPublishedAt(iso: string | undefined): string | null {
 export const BLOG_POSTS: BlogPostMeta[] = [
   {
     slug: "ghost-jobs-what-we-measured",
-    seoTitle: "Ghost Jobs: What 267,761 Live Postings Actually Show",
-    title: "We Measured Ghost Jobs Across 267,761 Live Job Postings",
+    seoTitle: "Ghost Jobs: 27% of US Postings Are Open 90+ Days",
+    title: "We Measured Ghost Jobs: 27% of US Postings Are 90+ Days Old",
     description:
-      "Ghost jobs get talked about constantly and measured almost never. We watch 267,761 active US postings every day, so we counted: how long they stay open, how often the same job is reposted, and how much of it is actually fake rather than just continuous hiring.",
+      "Ghost jobs get talked about constantly and measured almost never. We have tracked 1M+ job postings since June 2026, so we counted: how long they stay open, how often the same job is reposted, and how much of it is actually fake rather than just continuous hiring.",
     seoDescription:
-      "We measured ghost jobs across 267,761 active US job postings: how long they stay open, how often one job is reposted, and what that means for you.",
+      "We track 1M+ job postings, so we measured ghost jobs: how long listings stay open, how often one is reposted, and what that means for you.",
     readMinutes: 9,
     tag: "Data",
     publishedAt: "2026-12-05",
@@ -160,7 +160,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     description:
       "For postings that redirect to a company's own site, LinkedIn keeps no record of who applied. Add the 42% who don't meet requirements and the median posting's 13 hard requirements, and '127 applicants' is a much smaller number of real competitors.",
     seoDescription:
-      "LinkedIn applicant counts can include clicks that never become applications. See employer data and findings from 164,913 active US job postings.",
+      "LinkedIn applicant counts can include clicks that never become applications. See employer data and findings from active US job postings.",
     readMinutes: 6,
     tag: "Data",
     publishedAt: "2026-07-16",

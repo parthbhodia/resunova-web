@@ -30,7 +30,7 @@ const FAQ_JSONLD = {
       name: "Should I apply to a job that has been open for months?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Apply if the role genuinely fits, but do not build your week around it. In our corpus of 267,761 active US postings, 27.0% have been continuously open for 90 days or more, while 32.7% first appeared in the last 30 days. Both groups contain real jobs, but a tailored application is worth more in the fresh group, so that is where your best hour should go.",
+        text: "Apply if the role genuinely fits, but do not build your week around it. In our corpus of active US postings, 27.0% have been continuously open for 90 days or more, while 32.7% first appeared in the last 30 days. Both groups contain real jobs, but a tailored application is worth more in the fresh group, so that is where your best hour should go.",
       },
     },
     {
@@ -94,7 +94,7 @@ function FactStrip() {
         ))}
       </div>
       <p style={{ fontSize: 12, color: "var(--dim)", margin: "14px 0 0", lineHeight: 1.5 }}>
-        Queried against our corpus of 267,761 active US job postings on 2026-12-05. Full method and caveats in{" "}
+        Queried against our corpus of active US job postings on 2026-12-05. Full method and caveats in{" "}
         <Link href="/blog/ghost-jobs-what-we-measured/" style={{ color: "var(--accent)" }}>
           the ghost-jobs measurement
         </Link>
@@ -122,7 +122,7 @@ export default function LinkedInEasyApplyHacksPage() {
       </p>
 
       <p style={{ margin: "0 0 14px" }}>
-        We read about 267,761 active US job postings directly from employers&apos; own job boards, which means we see
+        We have tracked 1M+ job postings since June 2026, reading employers&apos; own job boards, which means we see
         the other side of that Apply button. Here is what that view suggests you should actually do.
       </p>
 
