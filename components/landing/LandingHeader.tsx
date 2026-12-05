@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useSignInDialog } from "@/components/SignInDialog";
 import { TAILOR_ROUTE } from "@/lib/tailorRoute";
 import { T, useLandingTheme } from "@/components/landing/landingTheme";
+import { latestBlogPosts, blogPostHref } from "@/lib/atsBlogPosts";
 
 /**
  * Homepage marketing header. Public pages that should feel like the homepage
@@ -237,18 +238,21 @@ export default function LandingHeader({
                     </div>
                   </div>
 
-                  {/* Column 3: Guides */}
+                  {/* Column 3: Latest writing, derived from the blog registry.
+                      Deliberately NOT a hand-written list: this column named the
+                      same three posts for long enough that anything newer was
+                      unreachable for a visitor who never opened /blog/ himself.
+                      Contextual blog links elsewhere in the product (the
+                      template gallery, the examples marketplace) stay hand
+                      written, because there the right article is the one that
+                      continues the subject rather than the one published last. */}
                   <div style={{ display: "flex", flexDirection: "column", borderLeft: `1px solid ${dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)"}`, paddingLeft: 40 }}>
-                    <h3 style={{ fontSize: 16, fontWeight: 600, color: dark ? "#ffffff" : "#0f172a", marginBottom: 20 }}>Guides</h3>
+                    <h3 style={{ fontSize: 16, fontWeight: 600, color: dark ? "#ffffff" : "#0f172a", marginBottom: 20 }}>Latest</h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-                      {[
-                        { title: "How to Tailor Your Resume to a Job Description", href: "/blog/tailor-resume-to-job-description" },
-                        { title: "How ATS Really Works (And Why You're Invisible, Not Rejected)", href: "/blog/how-ats-really-works" },
-                        { title: "Optimizing Résumés for Applicant Tracking Systems", href: "/blog/optimizing-resumes-for-ats" }
-                      ].map(post => (
+                      {latestBlogPosts(3).map(post => (
                         <Link
-                          key={post.title}
-                          href={post.href}
+                          key={post.slug}
+                          href={blogPostHref(post.slug)}
                           style={{
                             background: "transparent", border: "none", textAlign: "left",
                             fontSize: 14, color: dark ? "rgba(255,255,255,0.7)" : "#475569", cursor: "pointer",
@@ -274,7 +278,7 @@ export default function LandingHeader({
                         onMouseEnter={e => { (e.currentTarget as HTMLElement).style.textDecoration = "underline"; }}
                         onMouseLeave={e => { (e.currentTarget as HTMLElement).style.textDecoration = "none"; }}
                       >
-                        View all guides
+                        Read the blog
                       </Link>
                     </div>
                   </div>
