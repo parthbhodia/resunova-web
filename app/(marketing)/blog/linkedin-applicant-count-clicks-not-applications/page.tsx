@@ -1,5 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
-import BlogArticleLayout, { Section, TableOfContents, CTACard } from "@/components/blog/BlogArticleLayout";
+import BlogArticleLayout, { Section, TableOfContents, CTACard, Figure } from "@/components/blog/BlogArticleLayout";
 import JsonLd from "@/components/seo/JsonLd";
 import { createBlogPostMetadata } from "@/lib/atsBlogPosts";
 
@@ -122,6 +123,17 @@ export default function LinkedInApplicantCountPage() {
         That number is doing an enormous amount of damage, and it is not what most people think it is.
       </p>
 
+      <Figure caption="A public LinkedIn job posting, captured December 2026, with the employer's name and logo removed. The arrow on Apply means you leave LinkedIn to apply.">
+        <Image
+          src="/blog/linkedin-applicant-count/linkedin-job-applicant-badge.webp"
+          alt="LinkedIn job card for a Senior Data Analyst showing Over 200 applicants above an Apply button with an external link icon"
+          width={353}
+          height={216}
+          loading="eager"
+          style={{ display: "block", width: "100%", maxWidth: 353, height: "auto", margin: "0 auto", border: "1px solid var(--border)", borderRadius: 12 }}
+        />
+      </Figure>
+
       <TableOfContents
         items={[
           { id: "counting-clicks", label: "The badge counts clicks" },
@@ -156,6 +168,15 @@ export default function LinkedInApplicantCountPage() {
           cannot view applicant numbers in Job Analytics. LinkedIn is telling you plainly that once you leave, it has no
           idea what you did.
         </p>
+        <Figure caption="LinkedIn's Recruiter help page, captured December 2026. Applications made with LinkedIn are collected there. For external ones, it keeps no record of who applied.">
+          <Image
+            src="/blog/linkedin-applicant-count/linkedin-help-apply-flow.webp"
+            alt="LinkedIn help article titled Application flow for members applying to your job post, with an Important to know box saying LinkedIn does not keep a record of who applied on external websites"
+            width={785}
+            height={382}
+            style={{ display: "block", width: "100%", height: "auto", border: "1px solid var(--border)", borderRadius: 12 }}
+          />
+        </Figure>
         <p style={{ margin: "0 0 12px" }}>
           So what is the number on the front of the posting counting? Recruiters who have tested it report the answer:
           the counter moves the moment the Apply button is clicked, before the external page has even loaded. One
@@ -248,6 +269,17 @@ export default function LinkedInApplicantCountPage() {
           apply to &quot;any job that seems remotely possible.&quot; Half the market is playing volume. When you look at
           an applicant count, you are looking at a number that half the market is inflating on purpose.
         </p>
+        <p style={{ margin: "0 0 12px" }}>
+          For a sense of the platform&apos;s scale, LinkedIn says about{" "}
+          <a href="https://news.linkedin.com/about-us" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+            9,000 job applications are submitted every minute
+          </a>
+          , and that{" "}
+          <a href="https://business.linkedin.com/talent-solutions/post-jobs" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+            over 70 million active job seekers search every week
+          </a>{" "}
+          (both checked December 2026).
+        </p>
       </Section>
 
       <Section id="real-number" title="So what is the real number?">
@@ -291,6 +323,20 @@ export default function LinkedInApplicantCountPage() {
           most of them, apply, and make each one impossible to miss on the page. If it is four, that is your answer, and
           your time is better spent on the posting where it is eleven.
         </p>
+        <p style={{ margin: "0 0 12px" }}>
+          This is the part Resunova helps with. We cannot tell you how many people really applied. What we can do is
+          compare your resume with the job description and put the gaps most likely to filter you out at the top, so
+          you can decide whether to apply and what to fix first.
+        </p>
+        <Figure caption="Resunova's results screen, shown with sample data rather than a real person's resume.">
+          <Image
+            src="/blog/linkedin-applicant-count/resunova-requirements-check.webp"
+            alt="Resunova results showing an 83 percent ATS match, a quality grade of 48 out of 100, and a list of requirements that could get the applicant filtered out"
+            width={598}
+            height={643}
+            style={{ display: "block", width: "100%", maxWidth: 598, height: "auto", margin: "0 auto" }}
+          />
+        </Figure>
       </Section>
 
       <CTACard
