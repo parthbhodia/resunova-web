@@ -466,7 +466,7 @@ export default function LandingPage() {
           <span style={{ fontSize: 14, fontWeight: 500, color: "#fff", lineHeight: 1.4 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: 8 }}><path d="M12 2l1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7z" /></svg>
             <strong style={{ fontWeight: 700 }}>New:</strong>
-            {" "}Resunova for Chrome fills job applications from your profile in one click.
+            {" "}Autofill job applications in one click with Resunova for Chrome. AI drafts the open questions for you.
             {" "}
             {/* A solid white pill: white text on a translucent wash over the blue
                 read at 3.8:1, under AA for 13px. Blue on white is 8.7:1. */}
