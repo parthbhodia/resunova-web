@@ -129,6 +129,7 @@ export default function LinkedInApplicantCountPage() {
           alt="LinkedIn job card for a Senior Data Analyst showing Over 200 applicants above an Apply button with an external link icon"
           width={353}
           height={216}
+          loading="eager"
           style={{ display: "block", width: "100%", maxWidth: 353, height: "auto", margin: "0 auto", border: "1px solid var(--border)", borderRadius: 12 }}
         />
       </Figure>
