@@ -65,6 +65,52 @@ export function formatPublishedAt(iso: string | undefined): string | null {
 
 export const BLOG_POSTS: BlogPostMeta[] = [
   {
+    slug: "ghost-jobs-what-we-measured",
+    seoTitle: "Ghost Jobs: What 267,761 Live Postings Actually Show",
+    title: "We Measured Ghost Jobs Across 267,761 Live Job Postings",
+    description:
+      "Ghost jobs get talked about constantly and measured almost never. We watch 267,761 active US postings every day, so we counted: how long they stay open, how often the same job is reposted, and how much of it is actually fake rather than just continuous hiring.",
+    seoDescription:
+      "We measured ghost jobs across 267,761 active US job postings: how long they stay open, how often one job is reposted, and what that means for you.",
+    readMinutes: 9,
+    tag: "Data",
+    publishedAt: "2026-12-05",
+    modifiedAt: "2026-12-05",
+    relatedSlugs: ["ghost-jobs-duplicate-postings", "linkedin-applicant-count-clicks-not-applications", "job-search-2026-whats-working"],
+    stat: "27%",
+    statLabel: "of active US postings have been open 90 days or more",
+  },
+  {
+    slug: "linkedin-profile-keywords-that-match",
+    seoTitle: "LinkedIn Keywords: What Recruiter Search Really Matches",
+    title: "LinkedIn Keyword Hacks That Match How Recruiters Actually Search",
+    description:
+      "Recruiter search matches strings, not meaning. In our corpus one single skill shows up under three different spellings across 7,935 postings, and each spelling is a separate search. Here is what employers actually name, and how to write a profile that both spellings find.",
+    seoDescription:
+      "One skill, three spellings, 7,935 postings. What LinkedIn recruiter search really matches, measured against live job postings, and how to write for it.",
+    readMinutes: 8,
+    tag: "Data",
+    publishedAt: "2026-12-05",
+    modifiedAt: "2026-12-05",
+    relatedSlugs: ["linkedin-applicant-count-clicks-not-applications", "how-ats-really-works", "tailor-resume-to-job-description"],
+    stat: "7,935",
+    statLabel: "postings name one skill in three different spellings",
+  },
+  {
+    slug: "linkedin-easy-apply-hacks",
+    seoTitle: "LinkedIn Easy Apply vs Applying on the Company Site",
+    title: "LinkedIn Hacks That Survive Contact With a Real ATS",
+    description:
+      "Most LinkedIn advice is about LinkedIn. These eight hacks are about what happens after you press Apply: which apply path keeps your formatting, how to read a posting's real age, and how to tell a genuine reopening from a job that has been reposted eleven times.",
+    seoDescription:
+      "Eight practical LinkedIn hacks for the apply step: Easy Apply vs the company site, reading a posting's real age, and spotting a reposted job.",
+    readMinutes: 7,
+    tag: "Guide",
+    publishedAt: "2026-12-05",
+    modifiedAt: "2026-12-05",
+    relatedSlugs: ["linkedin-profile-keywords-that-match", "ghost-jobs-what-we-measured", "linkedin-applicant-count-clicks-not-applications"],
+  },
+  {
     slug: "smiling-in-job-interviews",
     seoTitle: "Should You Smile in a Job Interview? High vs Low Status",
     title: "Why Smiling Less Can Help Your Job Interview",
@@ -119,7 +165,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Data",
     publishedAt: "2026-07-16",
     modifiedAt: "2026-07-16",
-    relatedSlugs: ["job-search-2026-whats-working", "ghost-jobs-duplicate-postings", "tailor-resume-to-job-description"],
+    relatedSlugs: ["linkedin-easy-apply-hacks", "linkedin-profile-keywords-that-match", "ghost-jobs-what-we-measured"],
     stat: "13",
     statLabel: "median hard requirements per US posting",
   },
@@ -135,7 +181,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Data",
     publishedAt: "2026-07-14",
     modifiedAt: "2026-07-14",
-    relatedSlugs: ["linkedin-applicant-count-clicks-not-applications", "job-search-2026-whats-working", "sp100-tech-hiring-2026"],
+    relatedSlugs: ["ghost-jobs-what-we-measured", "linkedin-applicant-count-clicks-not-applications", "job-search-2026-whats-working"],
     stat: "38%",
     statLabel: "of one day's new postings were exact duplicates",
   },
