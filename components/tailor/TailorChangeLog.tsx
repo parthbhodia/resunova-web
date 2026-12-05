@@ -74,10 +74,12 @@ export function TailorChangeLog({
     const open = openKeys.has(c.key);
     const confirming = confirmKey === c.key;
     const title = rowTitle(c);
-    const chips = c.kind === "skill" || c.kind === "title" ? [] : restingChips(c, title);
+    const chips = c.kind === "skill" || c.kind === "title" || c.kind === "summary" ? [] : restingChips(c, title);
     const snippet =
       c.kind === "skill"
         ? "added to your Skills section"
+        : c.kind === "summary"
+          ? "one sentence added to your summary"
         : c.kind === "title"
           ? c.original
             ? `role title, was "${c.original}"`
@@ -222,6 +224,10 @@ export function TailorChangeLog({
               <p style={{ margin: 0, fontSize: FS.small, color: "var(--text)" }}>
                 Added <strong>{c.applied}</strong> to your Skills section.
               </p>
+            ) : c.kind === "summary" ? (
+              <p style={{ margin: 0, fontSize: FS.small, color: "var(--text)" }}>
+                Added to your summary: <strong>{c.applied}</strong>
+              </p>
             ) : c.kind === "title" ? (
               <p style={{ margin: 0, fontSize: FS.small, color: "var(--text)" }}>
                 Role title is now <strong>{c.applied}</strong>
@@ -275,7 +281,7 @@ export function TailorChangeLog({
             <div style={{ marginTop: 10, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               {/* No See-it on a skills row: the preview resolver only finds
                   bullets, and a link that scrolls nowhere is a dead click. */}
-              {onSee && c.kind !== "skill" && c.kind !== "added" && c.kind !== "title" ? (
+              {onSee && c.kind !== "skill" && c.kind !== "added" && c.kind !== "title" && c.kind !== "summary" ? (
                 <button
                   type="button"
                   style={{ ...QUIET_BTN, border: "none", color: "var(--accent-ink, var(--accent))", fontWeight: FW.semibold, padding: 0 }}
@@ -292,6 +298,8 @@ export function TailorChangeLog({
                   <span style={{ fontSize: FS.caption, color: "var(--text)" }}>
                     {c.kind === "skill"
                       ? "Removes it from your Skills section."
+                      : c.kind === "summary"
+                        ? "Removes the sentence from your summary and reopens the requirement."
                       : c.kind === "title"
                         ? "Puts the original job title back."
                       : c.kind === "added"

@@ -99,6 +99,7 @@ import {
 } from "@/lib/tailorGapFix";
 import { addSkillsToStructured, skillCategoryOptions } from "@/lib/addSkillsToStructured";
 import { mergeGapFixSuggestions } from "@/lib/gapFixAppendDelta";
+import { addedSummarySentence, withoutSummarySentence } from "@/lib/summarySentence";
 import { collectUnaddressedGaps, countGaps, batchGapName, batchGapNotes, planQueueRuns, keepFirstRewritePerBullet, suggestionIsUsable, inventedBulletPermission, appendBulletLine } from "@/lib/fixEverything";
 import { tailorResultHeadline } from "@/lib/tailorResultHeadline";
 import { gapFixEmptyError, withOneRetryOnFailure, gapFixFailureIsFinal } from "@/lib/gapFixEmptyReason";
@@ -3232,6 +3233,10 @@ export default function ResumeBuilder({
         body: JSON.stringify({
           tailoring_mode: resolveTailoringMode(tailoringMode),
           gap_name: item.name,
+          // What kind of row this is: the server answers the employer's field
+          // on a résumé from another field with a summary sentence first.
+          gap_kind: item.kind,
+          ...(item.reqType ? { gap_type: item.reqType } : {}),
           gap_notes: `${notes}\n\n${inventedBulletPermission(tailoringMode)}`.trim(),
           job_description: jd.trim(),
           // Provenance, not permission: the API uses confirmed facts to decide
@@ -3331,6 +3336,27 @@ export default function ResumeBuilder({
       setScoreStale(true);
       return;
     }
+    if (change.kind === "summary") {
+      const structured = structuredNowRef.current;
+      if (structured) {
+        const nextStructured = {
+          ...structured,
+          summary: withoutSummarySentence(String(structured.summary ?? ""), change.applied),
+        };
+        const nextProfile = structuredToPlainText(nextStructured) || candidateProfile || "";
+        setStructuredUpload({ profile: nextProfile, structured: nextStructured });
+        setCandidateProfile(nextProfile);
+      }
+      const labels = new Set(change.requirements.map((r) => r.trim().toLowerCase()));
+      setAddressedGapActions((prev) =>
+        prev.filter((a) => !(a.via === "summary" && labels.has(a.label.trim().toLowerCase()))),
+      );
+      setAddressedGaps((prev) =>
+        new Set([...prev].filter((g) => !labels.has(g.trim().toLowerCase()))),
+      );
+      setScoreStale(true);
+      return;
+    }
     if (change.kind === "skill") {
       let nextProfile: string | null = null;
       setStructuredUpload((prev) => {
@@ -3417,6 +3443,41 @@ export default function ResumeBuilder({
   }, [setStructuredUpload, setCandidateProfile, setAddressedGaps, setAddressedGapActions, setScoreStale]);
 
   /** Apply exactly one picked (possibly user-edited) suggestion from the queue. */
+  /**
+   * Write a summary suggestion: the whole summary is replaced by the
+   * suggested text, and the receipt holds only the sentence that was added so
+   * Undo can take exactly that back.
+   */
+  const applySummarySentence = useCallback((
+    item: QueueItem,
+    suggestion: FixSuggestion,
+    text: string,
+  ): boolean => {
+    const structured = structuredNowRef.current;
+    const nextSummary = text.trim();
+    if (!structured || !nextSummary) return false;
+    const sentence = addedSummarySentence(suggestion.original ?? "", nextSummary, suggestion.added);
+    const nextStructured = { ...structured, summary: nextSummary };
+    const nextProfile = structuredToPlainText(nextStructured) || candidateProfile || "";
+    setStructuredUpload({ profile: nextProfile, structured: nextStructured });
+    setCandidateProfile(nextProfile);
+    // A summary edit typed on the preview sits in front of the stored text;
+    // the suggestion was written from it, so it is folded in and dropped.
+    setTailorFieldOverride("summary", "");
+    setAddressedGaps((prev) => new Set([...prev, item.name]));
+    setAddressedGapActions((prev) => {
+      const id = makeStableGapId(item.name, "keyword");
+      const rest = prev.filter((a) => a.id !== id);
+      return [...rest, {
+        id, label: item.name, type: "keyword", appliedText: sentence,
+        via: "summary", originalText: (suggestion.original ?? "").trim(),
+      }];
+    });
+    setScoreStale(true);
+    return true;
+  }, [candidateProfile, setStructuredUpload, setCandidateProfile, setTailorFieldOverride,
+      setAddressedGaps, setAddressedGapActions, setScoreStale]);
+
   const applyFixSuggestion = useCallback(async (
     item: QueueItem,
     suggestion: FixSuggestion,
@@ -3425,6 +3486,10 @@ export default function ResumeBuilder({
     const chosen = editedText !== null && editedText.trim()
       ? { ...suggestion, suggested: editedText.trim() }
       : suggestion;
+    if ((suggestion.target ?? "").trim().toLowerCase() === "summary") {
+      applySummarySentence(item, suggestion, chosen.suggested);
+      return;
+    }
     await applyGapFixesRef.current([chosen], item.name, {
       closePanel: false,
       gapType: item.kind === "contextual" ? "keyword" : item.kind,
@@ -3442,7 +3507,7 @@ export default function ResumeBuilder({
       vouched: lastGuidanceToolsRef.current.get(item.id) ?? [],
       extra,
     }));
-  }, [fileToolsInSkills]);
+  }, [fileToolsInSkills, applySummarySentence]);
 
   /**
    * Apply one or more gap-fix suggestions to the HTML preview (Chromium export path — no LaTeX).

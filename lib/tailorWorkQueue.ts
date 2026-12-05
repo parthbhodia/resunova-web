@@ -58,6 +58,10 @@ export interface QueueItem {
    * See requirementNature().
    */
   nature?: string;
+  /** The requirement's own extraction type ("domain_knowledge", "tool"), when
+   *  the posting's stored list carries one. Sent with a fix request so the
+   *  server can tell the employer's field from a skill. */
+  reqType?: string;
   /**
    * How many times the posting repeats this term (max over its spellings),
    * stamped by stampPostingEmphasis on keyword-band rows at ×2 or more.

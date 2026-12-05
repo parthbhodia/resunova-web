@@ -631,6 +631,7 @@ export function deriveScorerQueue(
               : [nature?.why, SCORER_ONLY_DETAIL].filter(Boolean).join(" "),
       source: raterMissing ? "both" : "scorer",
       nature: nature?.label,
+      reqType: req?.type ? String(req.type) : undefined,
       band,
       // Both classes are unmatched by the scorer, so both move the number.
       movesScore: true,
