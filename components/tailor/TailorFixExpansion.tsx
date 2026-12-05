@@ -69,6 +69,16 @@ export interface FixSuggestion {
   /** Aggressive: retitle the existing role this rewrite sits under. */
   suggested_role?: string;
   original_role?: string;
+  /** "summary" when the change is a sentence for the résumé's summary and
+   *  not a bullet rewrite: the employer's field on a résumé from another one. */
+  target?: string;
+  /** The sentence a summary suggestion adds, on its own. */
+  added?: string;
+}
+
+/** A sentence for the summary, not a bullet rewrite. */
+export function isSummarySuggestion(s: Pick<FixSuggestion, "target" | "section">): boolean {
+  return (s.target ?? "").trim().toLowerCase() === "summary";
 }
 
 /** Words the résumé doesn't back, for the caution line. */
@@ -791,7 +801,7 @@ export function TailorFixExpansion({
         <div>
           {current.original.trim() ? (
             <>
-              <div style={label}>Your bullet</div>
+              <div style={label}>{isSummarySuggestion(current) ? "Your summary" : "Your bullet"}</div>
               <div style={{ fontSize: FS.small, color: "var(--muted)", lineHeight: 1.5 }}>{current.original}</div>
               {canCorrect ? (
                 <div style={{ fontSize: FS.caption, marginTop: 4 }}>

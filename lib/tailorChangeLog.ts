@@ -31,7 +31,7 @@ export interface ResumeChange {
   key: string;
   /** `added` = a line the user wrote themselves under a role; it has no
    *  original and lives in the structured doc, not the override map. */
-  kind: "fix" | "edit" | "skill" | "added" | "title";
+  kind: "fix" | "edit" | "skill" | "added" | "title" | "summary";
   /** The bullet this change lives on. -1 for a Skills-section add or an
    *  added line (the preview's bullet list predates it). */
   bulletIndex: number;
@@ -159,6 +159,7 @@ export function deriveResumeChanges(
   const addedRows = new Map<string, ResumeChange>();
   const titleRows: ResumeChange[] = [];
   const titleSeen = new Set<string>();
+  const summaryRows = new Map<string, ResumeChange>();
 
   // Requirement -> bullet, for every row that reports as applied.
   for (const item of items) {
@@ -185,6 +186,30 @@ export function deriveResumeChanges(
             (action.appliedText ?? item.name).trim(),
           ),
         });
+      }
+      continue;
+    }
+
+    // A sentence added to the summary: no bullet moved. Keyed on the sentence,
+    // so two rows answered by one sentence share the receipt.
+    if (action?.via === "summary") {
+      const sentence = (action.appliedText ?? "").trim();
+      const key = `summary:${sentence.toLowerCase()}`;
+      if (sentence) {
+        const existing = summaryRows.get(key);
+        if (existing) {
+          if (!existing.requirements.includes(item.name)) existing.requirements.push(item.name);
+        } else {
+          summaryRows.set(key, {
+            key,
+            kind: "summary",
+            bulletIndex: -1,
+            original: (action.originalText ?? "").trim(),
+            applied: sentence,
+            requirements: [item.name],
+            unverifiedTerms: [],
+          });
+        }
       }
       continue;
     }
@@ -319,6 +344,7 @@ export function deriveResumeChanges(
   return [
     ...bulletRows.filter((c) => c.kind === "fix"),
     ...addedRows.values(),
+    ...summaryRows.values(),
     ...skillRows,
     ...titleRows,
     ...bulletRows.filter((c) => c.kind === "edit"),
