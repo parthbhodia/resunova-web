@@ -1,6 +1,5 @@
 "use client";
 import { JOBS_ENABLED, JOBS_ENTRY_HREF } from "@/lib/featureFlags";
-import { IS_STORE_LIVE } from "@/lib/extensionContent";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { TAILOR_ROUTE, tailorHref } from "@/lib/tailorRoute";
 import Link from "next/link";
@@ -19,6 +18,7 @@ import LandingFAQ from "@/components/LandingFAQ";
 import LandingTopCompanies from "@/components/LandingTopCompanies";
 import { FloatingFeatureNav, Reveal, TealScrollStyles } from "@/components/landing/TealScroll";
 import ResumeExamplesBand from "@/components/landing/ResumeExamplesBand";
+import ExtensionBand from "@/components/landing/ExtensionBand";
 import LandingHeader from "@/components/landing/LandingHeader";
 import { T, useLandingTheme } from "@/components/landing/landingTheme";
 import { RESUME_STYLE_PRESETS, type TBStylePreset } from "@/lib/resumeLayout";
@@ -358,6 +358,13 @@ function TemplateCard({ t, C, dark }: { t: TemplateDef; C: Record<string, string
 }
 
 
+/**
+ * The announcement banner's dismissal key. Bump it whenever the banner
+ * announces something new: a visitor who closed the last announcement has not
+ * seen this one. v2 was "AI bullet rewrites"; v3 is the Chrome extension.
+ */
+export const BANNER_KEY = "rn-banner-v3";
+
 // ── Root ────────────────────────────────────────────────────────────────────
 export default function LandingPage() {
   const { openSignIn } = useSignInDialog();
@@ -366,12 +373,13 @@ export default function LandingPage() {
   const [showBanner, setShowBanner] = useState(false);
   /** Mobile hamburger menu (≤768px). */
   useEffect(() => {
-    const dismissed = localStorage.getItem("rn-banner-v2");
+    let dismissed: string | null = null;
+    try { dismissed = localStorage.getItem(BANNER_KEY); } catch { /* storage blocked: show it */ }
     if (!dismissed) setShowBanner(true);
   }, []);
   const dismissBanner = useCallback(() => {
     setShowBanner(false);
-    localStorage.setItem("rn-banner-v2", "1");
+    try { localStorage.setItem(BANNER_KEY, "1"); } catch { /* closes for this visit only */ }
   }, []);
 
   // Sticky mobile CTA: with the page many screens tall, the hero's primary
@@ -448,7 +456,9 @@ export default function LandingPage() {
       {showBanner && (
         <div style={{
           position: "relative", zIndex: 101,
-          background: "linear-gradient(90deg, #1e40af 0%, #2563eb 50%, #0ea5e9 100%)",
+          // The light sky end (#0ea5e9) put white text at 2.8:1; #0369a1 keeps the
+          // blue-to-cyan run with white at 5.9:1 across the whole bar.
+          background: "linear-gradient(90deg, #1e40af 0%, #2563eb 50%, #0369a1 100%)",
           padding: "11px 48px 11px 20px",
           display: "flex", alignItems: "center", justifyContent: "center", gap: 10,
           textAlign: "center",
@@ -456,19 +466,22 @@ export default function LandingPage() {
           <span style={{ fontSize: 14, fontWeight: 500, color: "#fff", lineHeight: 1.4 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={{ display: "inline-block", verticalAlign: "-2px", marginRight: 8 }}><path d="M12 2l1.7 6.3L20 10l-6.3 1.7L12 18l-1.7-6.3L4 10l6.3-1.7z" /></svg>
             <strong style={{ fontWeight: 700 }}>New:</strong>
-            {" "}AI bullet rewrites + 8-dimension résumé scoring. Free to start.
+            {" "}Resunova for Chrome fills job applications from your profile in one click.
             {" "}
-            <button
-              onClick={() => { goToFreeScan(); }}
+            {/* A solid white pill: white text on a translucent wash over the blue
+                read at 3.8:1, under AA for 13px. Blue on white is 8.7:1. */}
+            <Link
+              href="/extension/"
               style={{
-                background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.35)",
-                color: "#fff", borderRadius: 6, padding: "2px 10px",
-                fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit",
-                marginLeft: 6, transition: "background 0.15s",
+                display: "inline-block",
+                background: "#fff", border: "1px solid #fff",
+                color: "#1e40af", borderRadius: 6, padding: "2px 10px",
+                fontSize: 13, fontWeight: 700, textDecoration: "none",
+                marginLeft: 6, transition: "opacity 0.15s",
               }}
-              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.28)"; }}
-              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.18)"; }}
-            >Try it free →</button>
+              onMouseEnter={e => { (e.currentTarget as HTMLElement).style.opacity = "0.88"; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLElement).style.opacity = "1"; }}
+            >See how it works →</Link>
           </span>
           <button
             onClick={dismissBanner}
@@ -645,6 +658,7 @@ export default function LandingPage() {
         accent={T.hotHover}
         items={[
           ...(JOBS_ENABLED ? [{ id: "jobs", label: "Jobs", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5.5A1.5 1.5 0 0 1 9.5 4h5A1.5 1.5 0 0 1 16 5.5V7"/></svg> }] : []),
+          { id: "extension", label: "Extension", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 4h4v2.5a1.5 1.5 0 0 0 3 0V4h4v6h-2.5a1.5 1.5 0 0 0 0 3H20v7H4v-7h2.5a1.5 1.5 0 0 0 0-3H4V4h5Z"/></svg> },
           { id: "product-rewrite", label: "AI Rewrites", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> },
           { id: "product-tour", label: "Tailor", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg> },
           { id: "templates", label: "Templates", icon: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 8h6M9 12h6M9 16h4"/></svg> },
@@ -654,6 +668,9 @@ export default function LandingPage() {
 
       {/* ───────────── Jobs — promoted to first band after the hero ─────── */}
       {JOBS_ENABLED && <JobsBand C={C} dark={dark} />}
+
+      {/* ───────────── Chrome extension — the feed finds the job, this fills the form ── */}
+      <ExtensionBand C={C} />
 
       {/* ───────────── AI rewrite preview (B) ─────────────── */}
       <LandingPreviewSection
@@ -1105,9 +1122,7 @@ export default function LandingPage() {
                 ["Skills for Resume", "/skills-for-resume"],
                 ["Cover Letter", "/cover-letter"],
                 ["ATS Checker", "/ats-resume-checker"],
-                // Hidden until the Web Store listing exists: before that the page
-                // can only lead to a connect flow nobody can complete.
-                ...(IS_STORE_LIVE ? [["Chrome Extension", "/extension/"] as [string, string]] : []),
+                ["Chrome Extension", "/extension/"],
                 ["Contact", "/contact"],
                 ["Privacy", "/privacy"],
                 ["Terms", "/terms"],
