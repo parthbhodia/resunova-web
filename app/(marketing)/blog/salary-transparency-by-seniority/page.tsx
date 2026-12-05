@@ -7,17 +7,15 @@ export const metadata = createBlogPostMetadata("salary-transparency-by-seniority
 
 // ── data (Resunova jobs corpus, active US postings, queried 2026-07-14) ──────
 
-const TOTAL_POSTINGS = 109159;
-
 const BY_SENIORITY = [
-  { label: "Intern", value: 36.0, n: 567 },
-  { label: "Entry", value: 41.4, n: 49836 },
-  { label: "Mid-level", value: 28.7, n: 15060 },
-  { label: "Senior", value: 28.3, n: 37648 },
-  { label: "Lead", value: 19.2, n: 3817 },
-  { label: "Principal", value: 22.9, n: 1365 },
-  { label: "Director", value: 14.2, n: 655 },
-  { label: "Executive", value: 14.2, n: 211 },
+  { label: "Intern", value: 36.0 },
+  { label: "Entry", value: 41.4 },
+  { label: "Mid-level", value: 28.7 },
+  { label: "Senior", value: 28.3 },
+  { label: "Lead", value: 19.2 },
+  { label: "Principal", value: 22.9 },
+  { label: "Director", value: 14.2 },
+  { label: "Executive", value: 14.2 },
 ];
 
 const TECH_ONLY = [
@@ -40,7 +38,7 @@ function BarRow({ label, value, max, color = "var(--accent)", bold = false }: {
         <div style={{ height: "100%", width: `${pct}%`, borderRadius: 5, background: color }} />
       </div>
       <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-        {value}%
+        {Math.round(value)}%
       </span>
     </div>
   );
@@ -60,7 +58,7 @@ function SeniorityChart() {
   return (
     <ChartCard
       title="Share of active US postings that disclose a salary range, by seniority"
-      note={`n = ${TOTAL_POSTINGS.toLocaleString()} active US postings with extracted job facts, July 2026. A posting counts as disclosing if it lists a salary figure or range, either as structured data or stated in the job description text. Director (n=655) and executive (n=211) are smaller samples; the downward trend from entry through lead is measured on tens of thousands of postings per rung.`}
+      note="Active US postings with extracted job facts, July 2026. A posting counts as disclosing if it lists a salary figure or range, either as structured data or stated in the job description text. Entry, mid-level and senior make up about 94% of the sample. Intern, director and executive are each under 1%, so read those bars with more caution."
     >
       {BY_SENIORITY.map((row) => (
         <BarRow
@@ -106,7 +104,7 @@ const FAQ_JSONLD = {
       name: "Why do fewer senior job postings list a salary than entry-level ones?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Across 109,159 active US postings, entry-level roles disclose salary 41.4% of the time versus 14.2% for director and executive roles. The gap holds even after removing hourly-wage-heavy industries and restricting to tech postings only, so it is not explained by industry mix. Likely drivers: senior pay has more negotiation room a printed range would anchor, compensation leans more on bonus and equity that don't reduce to a clean base range, and a public senior salary is readable by people already in that role internally.",
+        text: "Across active US postings, entry-level roles disclose salary 41% of the time versus 14% for director and executive roles. The gap holds even after removing hourly-wage-heavy industries and restricting to tech postings only, so it is not explained by industry mix. Likely drivers: senior pay has more negotiation room a printed range would anchor, compensation leans more on bonus and equity that don't reduce to a clean base range, and a public senior salary is readable by people already in that role internally.",
       },
     },
     {
@@ -114,7 +112,7 @@ const FAQ_JSONLD = {
       name: "What percentage of job postings disclose salary by seniority level?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "In Resunova's corpus of active US postings: entry-level 41.4%, intern 36.0%, mid-level 28.7%, senior 28.3%, principal 22.9%, lead 19.2%, director 14.2%, executive 14.2%.",
+        text: "In Resunova's corpus of active US postings: entry-level 41%, intern 36%, mid-level 29%, senior 28%, principal 23%, lead 19%, director 14%, executive 14%.",
       },
     },
     {
@@ -157,9 +155,9 @@ export default function SalaryTransparencyBySeniorityPage() {
 
       <Section id="disclosure-by-rung" title="Disclosure falls with every rung of the ladder">
         <p style={{ margin: "0 0 12px" }}>
-          Across <strong>109,159 active US postings</strong>, 41.4% of entry-level roles list a salary figure or
-          range. Mid-level and senior roles hover around 28%. Lead and principal roles drop to roughly one in five.
-          Director and executive postings disclose pay just <strong>14.2%</strong> of the time. An entry-level
+          Across active US postings, 41% of entry-level roles list a salary figure or
+          range. Mid-level and senior roles hover just under 30%. Lead and principal roles drop to roughly one in five.
+          Director and executive postings disclose pay just <strong>14%</strong> of the time. An entry-level
           candidate is nearly three times as likely to know the pay before applying as a director-level one.
         </p>
         <SeniorityChart />
@@ -172,8 +170,8 @@ export default function SalaryTransparencyBySeniorityPage() {
           effect.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          So we removed those industries entirely and measured again: entry drops from 41.4% to 38.6%, but director
-          falls to 12.2%. The gap persists. Then we restricted to tech postings only, where pay-transparency norms
+          So we removed those industries entirely and measured again: entry drops from 41% to 39%, but director
+          falls to 12%. The gap persists. Then we restricted to tech postings only, where pay-transparency norms
           are supposedly strongest. Same picture:
         </p>
         <TechOnlyChart />
@@ -236,11 +234,11 @@ export default function SalaryTransparencyBySeniorityPage() {
 
       <Section id="methodology" title="Methodology">
         <p style={{ margin: "0 0 12px" }}>
-          Figures are from Resunova&apos;s jobs corpus: 109,159 US postings active on 2026-07-14 with extracted job
+          Figures are from Resunova&apos;s jobs corpus: US postings active on 2026-07-14 with extracted job
           facts and a classified seniority level. A posting counts as disclosing salary if it carries a pay figure
           or range, either as structured posting data or stated in the description text. Seniority is classified
-          from the posting itself. Small rungs (intern, director, executive) are noted with sample sizes in the
-          chart; the core gradient rests on rungs with 15,000 to 50,000 postings each.
+          from the posting itself. Intern, director and executive are small rungs, each under 1% of the sample;
+          entry, mid-level and senior together make up about 94%.
         </p>
         <p style={{ margin: 0 }}>
           Full details on the corpus, extraction, and what it excludes:{" "}

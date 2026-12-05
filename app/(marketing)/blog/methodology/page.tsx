@@ -31,16 +31,16 @@ export default function BlogMethodologyPage() {
     >
       <Section title="Where the postings come from">
         <p style={{ margin: "0 0 14px" }}>
-          Postings are pulled directly from each company&apos;s own public applicant tracking system or career-site
+          Nearly all postings are pulled directly from each company&apos;s own public applicant tracking system or career-site
           API (Greenhouse, Ashby, Lever, Workday, iCIMS, SmartRecruiters, and others), not scraped from job boards
           and not bought from a data vendor. That matters for two reasons: the text is the employer&apos;s own, and a
           posting disappears from our corpus when the employer takes it down rather than when an aggregator gets
           around to noticing.
         </p>
         <p style={{ margin: 0 }}>
-          The corpus refreshes several times a day and holds 1M+ active postings, of which the US subset
-          is what our research reports on. Individual posts quote the exact active count on the day they were
-          measured, because that number moves with the crawl cycle.
+          The corpus refreshes several times a day. We have tracked 1M+ job postings since June 2026, closed ones
+          included, and our research reports on the US ones. Individual posts say when their figures were
+          measured, because the numbers move with the crawl cycle.
         </p>
       </Section>
 
@@ -67,7 +67,7 @@ export default function BlogMethodologyPage() {
         </p>
         <p style={{ margin: 0 }}>
           This is an approximation, not a hand-audited count. The extraction runs once per posting and is not
-          reviewed by a human. Coverage is high (99.7% on the S&amp;P 100 cut), but the per-posting count should be
+          reviewed by a human. Coverage is high (almost all of the S&amp;P 100 cut), but the per-posting count should be
           read as an estimate. We do not re-extract a corpus with a different model mid-analysis, because
           requirement counts are not comparable across extraction models.
         </p>

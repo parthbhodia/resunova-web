@@ -60,7 +60,7 @@ function BarRow({ label, value, max, suffix = "%", color = "var(--accent)", bold
         <div style={{ height: "100%", width: `${pct}%`, borderRadius: 5, background: color }} />
       </div>
       <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-        {suffix === "%" ? `${value}%` : fmtK(value)}
+        {suffix === "%" ? `${Math.round(value)}%` : fmtK(value)}
       </span>
     </div>
   );
@@ -80,7 +80,7 @@ function WorkModelChart() {
   return (
     <ChartCard
       title="Work model: S&P 100 tech postings vs the rest of the market"
-      note="US software and data postings that state a work model. S&P 100 n=1,582; rest of market n=14,133."
+      note="US software and data postings that state a work model."
     >
       {WORK_MODEL.map((row) => (
         <div key={row.label} style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 4 }}>
@@ -135,36 +135,35 @@ export default function Sp100TechHiringPage() {
   return (
     <BlogArticleLayout
       slug="sp100-tech-hiring-2026"
-      title="What 13,128 Live Job Postings at S&P 100 Companies Reveal About Tech Hiring"
-      subtitle="We pulled the openings straight from ~50 S&P 100 career-page APIs, extracted every skill requirement, and cross-referenced salaries with federal wage filings. Five findings surprised us."
+      title="What S&P 100 Job Postings Reveal About Tech Hiring"
+      subtitle="We pulled the openings straight from the career-page APIs of about half the S&P 100, extracted every skill requirement, and cross-referenced salaries with federal wage filings. Five findings surprised us."
     >
       <p style={{ margin: "0 0 14px" }}>
         Resunova exists to match résumés to jobs, and doing that well means holding an unusually fresh copy of the job market:
         our pipeline pulls postings directly from company ATS and career-site APIs (Workday, Greenhouse, SmartRecruiters,
-        Lever, Ashby, and a dozen more) several times a day. Right now that is about 247,000 active postings across 9,400
-        companies, deduplicated by JD content so one national req copied across 800 locations counts once.
+        Lever, Ashby, and a dozen more) several times a day. We deduplicate by JD content, so one national req copied across 800 locations counts once.
       </p>
       <p style={{ margin: "0 0 14px" }}>
-        In early July 2026 we isolated the S&P 100 companies our sources cover directly: <strong>about 50 of them, with
-        13,128 live openings, 2,960 of those in software and data roles</strong>. 99.7% of that tech slice has
+        In early July 2026 we isolated the S&P 100 companies our sources cover directly: <strong>about half of them, with
+        software and data roles making up about 23% of their live openings</strong>. Almost all of that tech slice has
         machine-extracted skill requirements. Here is what the data says.
       </p>
 
       <TableOfContents
         items={[
-          { id: "remote", label: "Remote is 3x rarer" },
+          { id: "remote", label: "Remote is about 3x rarer" },
           { id: "pay-premium", label: "The pay premium is gone" },
           { id: "dol-gap", label: "Advertised vs. filed wages" },
-          { id: "skills", label: "Python beats the rest combined" },
+          { id: "skills", label: "Python beats Java, C++ and JavaScript" },
           { id: "entry-level", label: "Where entry-level went" },
           { id: "methodology", label: "Methodology" },
         ]}
       />
 
-      <Section id="remote" title="1. Remote is three times rarer at the giants">
+      <Section id="remote" title="1. Remote is about three times rarer at the giants">
         <p style={{ margin: "0 0 12px" }}>
-          Of big-company tech postings that state a work model, <strong>78.8% are onsite and only 4.6% are remote</strong>.
-          The rest of the market posts 13.7% remote. Four out of five engineering openings at America&apos;s largest
+          Of big-company tech postings that state a work model, <strong>79% are onsite and only 5% are remote</strong>.
+          The rest of the market posts 14% remote. Four out of five engineering openings at America&apos;s largest
           companies now expect you in a building.
         </p>
         <WorkModelChart />
@@ -205,12 +204,12 @@ export default function Sp100TechHiringPage() {
 
       <Section id="skills" title="4. Python appears in more postings than Java, C++, and JavaScript combined">
         <p style={{ margin: "0 0 12px" }}>
-          Across the 2,960 tech postings, Python leads at 28.3%, more than the next three languages combined. One more
-          number worth sitting with: AI and machine-learning skills appear in <strong>18.5%</strong> of giant-company tech
-          postings, which is statistically identical to the 18.4% rate across the rest of the market. The giants are not
+          Across the tech postings, Python leads at 28%, more than Java, C++ and JavaScript combined. One more
+          number worth sitting with: AI and machine-learning skills appear in <strong>just under one in five</strong> giant-company tech
+          postings, which is statistically identical to the rate across the rest of the market. The giants are not
           ahead of the market on AI hiring. They are exactly at it.
         </p>
-        <ChartCard title="Share of S&P 100 tech postings requiring each skill" note="Machine-extracted requirements (skills and tools) from 2,950 postings; a posting counts once per skill.">
+        <ChartCard title="Share of S&P 100 tech postings requiring each skill" note="Machine-extracted requirements (skills and tools); a posting counts once per skill.">
           {SKILLS.map((s) => (
             <BarRow key={s.skill} label={s.skill} value={s.pct} max={30} color={s.skill === "Python" ? "var(--accent)" : "var(--dim)"} bold={s.skill === "Python"} />
           ))}
@@ -219,8 +218,8 @@ export default function Sp100TechHiringPage() {
 
       <Section id="entry-level" title="5. Entry-level did not die, it moved to the giants">
         <p style={{ margin: "0 0 12px" }}>
-          Of postings with a stated experience level, <strong>21.2% of S&P 100 tech openings are entry-level or intern
-          roles, versus 14.6% across the rest of the market</strong>. The &quot;no junior jobs&quot; story is real for
+          Of postings with a stated experience level, <strong>21% of S&P 100 tech openings are entry-level or intern
+          roles, versus 15% across the rest of the market</strong>. The &quot;no junior jobs&quot; story is real for
           startups and mid-market companies. The giants still run structured university pipelines. The catch is in finding
           number one: those junior roles are overwhelmingly onsite.
         </p>
@@ -237,17 +236,16 @@ export default function Sp100TechHiringPage() {
         <p style={{ margin: "0 0 10px" }}>
           <strong>Source.</strong>{" "}
           Live postings pulled directly from each company&apos;s public ATS or career-site API,
-          refreshed several times daily, deduplicated by JD content hash. This cut: ~50 S&P 100 members, 13,128 live
-          openings, 2,960 software/data roles as of July 5, 2026.
+          refreshed several times daily, deduplicated by JD content hash. This cut: about half the S&P 100, with software
+          and data roles about 23% of their live openings, as of July 5, 2026.
         </p>
         <p style={{ margin: "0 0 10px" }}>
           <strong>Skills.</strong> One LLM extraction per posting into a typed requirement graph (skill, tool,
-          certification, required vs preferred). 99.7% coverage on this cut.
+          certification, required vs preferred). Almost all of this cut was covered.
         </p>
         <p style={{ margin: "0 0 10px" }}>
           <strong>Salary.</strong> Midpoint of the posted US range, base pay only, $30k to $900k sanity bounds. No equity,
-          so stock-heavy companies read low. Work-model and level stats only cover postings that state them, and the
-          denominators are quoted above.
+          so stock-heavy companies read low. Work-model and level stats only cover postings that state them.
         </p>
         <p style={{ margin: "0 0 10px" }}>
           <strong>What is missing.</strong>{" "}

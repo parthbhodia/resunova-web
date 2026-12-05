@@ -14,7 +14,7 @@ const FAQ_JSONLD = {
       name: "What keywords should I put on my LinkedIn profile?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "The exact strings the postings you want actually use, spelled the way they spell them. Recruiter search matches text, not meaning, so a profile saying problem solving does not match a search for problem-solving. Across our corpus of live US job postings, that one skill appears under three different spellings in 7,935 postings: problem-solving in 2,973, problem solving in 2,563, and problem-solving skills in 2,399. Each of those is a separate search.",
+        text: "The exact strings the postings you want actually use, spelled the way they spell them. Recruiter search matches text, not meaning, so a profile saying problem solving does not match a search for problem-solving. Across our corpus of live US job postings, that one skill is split across three spellings: problem-solving has 37% of them, problem solving 32% and problem-solving skills 30%. Each of those is a separate search.",
       },
     },
     {
@@ -22,7 +22,7 @@ const FAQ_JSONLD = {
       name: "Are technical skills the most in-demand skills on job postings?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Not across the whole market. In our corpus the single most frequently named skill is customer service, appearing in 7,431 postings, ahead of Excel at 4,789 and Python at 4,692. Technical skills dominate inside technical role families, where Python leads software postings at 3,576, but a profile written only for a technology keyword list is invisible to most of the market.",
+        text: "Not across the whole market. In our corpus the single most frequently named skill is customer service, named about 60% more often than Python, with Excel in second place. Technical skills dominate inside technical role families, where Python leads software postings, but a profile written only for a technology keyword list is invisible to most of the market.",
       },
     },
     {
@@ -46,66 +46,65 @@ const FAQ_JSONLD = {
 
 // ── data ─────────────────────────────────────────────────────────────────────
 // Skill-frequency figures queried live against the Resunova production jobs
-// corpus on 2026-12-05. Counts are the number of active US postings in which
-// our extraction named that skill, with the share of those postings that listed
-// it as a requirement rather than a preference.
+// corpus on 2026-12-05. Rows are ordered by how many active US postings our
+// extraction found naming the skill; `req` is the share of those that listed it
+// as a requirement rather than a preference. The page shows shares, not counts.
 
 const VARIANTS = [
-  { label: "problem-solving", n: 2973 },
-  { label: "problem solving", n: 2563 },
-  { label: "problem-solving skills", n: 2399 },
+  { label: "problem-solving", share: 37 },
+  { label: "problem solving", share: 32 },
+  { label: "problem-solving skills", share: 30 },
 ];
-const VARIANT_TOTAL = "7,935";
 
 const TOP_OVERALL = [
-  { skill: "customer service", n: "7,431", req: 91 },
-  { skill: "Excel", n: "4,789", req: 87 },
-  { skill: "Python", n: "4,692", req: 78 },
-  { skill: "organizational skills", n: "4,169", req: 90 },
-  { skill: "inventory", n: "3,911", req: 99 },
-  { skill: "project management", n: "3,324", req: 85 },
-  { skill: "troubleshooting", n: "3,297", req: 95 },
+  { skill: "customer service", req: 91 },
+  { skill: "Excel", req: 87 },
+  { skill: "Python", req: 78 },
+  { skill: "organizational skills", req: 90 },
+  { skill: "inventory", req: 99 },
+  { skill: "project management", req: 85 },
+  { skill: "troubleshooting", req: 95 },
 ];
 
-const BY_FAMILY: { family: string; rows: { skill: string; n: string; req: number }[] }[] = [
+const BY_FAMILY: { family: string; rows: { skill: string; req: number }[] }[] = [
   {
     family: "Software",
     rows: [
-      { skill: "Python", n: "3,576", req: 81 },
-      { skill: "AWS", n: "1,597", req: 79 },
-      { skill: "Java", n: "1,459", req: 84 },
-      { skill: "Kubernetes", n: "1,082", req: 78 },
-      { skill: "TypeScript", n: "902", req: 84 },
+      { skill: "Python", req: 81 },
+      { skill: "AWS", req: 79 },
+      { skill: "Java", req: 84 },
+      { skill: "Kubernetes", req: 78 },
+      { skill: "TypeScript", req: 84 },
     ],
   },
   {
     family: "Sales",
     rows: [
-      { skill: "business development", n: "1,028", req: 94 },
-      { skill: "Salesforce", n: "997", req: 82 },
-      { skill: "forecasting", n: "712", req: 97 },
-      { skill: "prospecting", n: "632", req: 97 },
-      { skill: "CRM", n: "399", req: 88 },
+      { skill: "business development", req: 94 },
+      { skill: "Salesforce", req: 82 },
+      { skill: "forecasting", req: 97 },
+      { skill: "prospecting", req: 97 },
+      { skill: "CRM", req: 88 },
     ],
   },
   {
     family: "Marketing",
     rows: [
-      { skill: "project management", n: "296", req: 90 },
-      { skill: "digital marketing", n: "224", req: 91 },
-      { skill: "SEO", n: "204", req: 91 },
-      { skill: "marketing campaigns", n: "187", req: 97 },
-      { skill: "paid media", n: "151", req: 95 },
+      { skill: "project management", req: 90 },
+      { skill: "digital marketing", req: 91 },
+      { skill: "SEO", req: 91 },
+      { skill: "marketing campaigns", req: 97 },
+      { skill: "paid media", req: 95 },
     ],
   },
   {
     family: "Healthcare",
     rows: [
-      { skill: "customer service", n: "1,152", req: 91 },
-      { skill: "Excel", n: "705", req: 89 },
-      { skill: "inventory", n: "630", req: 99 },
-      { skill: "RN", n: "428", req: 94 },
-      { skill: "SOPs", n: "393", req: 98 },
+      { skill: "customer service", req: 91 },
+      { skill: "Excel", req: 89 },
+      { skill: "inventory", req: 99 },
+      { skill: "RN", req: 94 },
+      { skill: "SOPs", req: 98 },
     ],
   },
 ];
@@ -121,11 +120,11 @@ function ChartCard({ title, note, children }: { title: string; note?: string; ch
 }
 
 function VariantChart() {
-  const max = VARIANTS[0].n;
+  const max = VARIANTS[0].share;
   return (
     <ChartCard
       title="One skill, three spellings, three separate searches"
-      note={`Active US postings naming each exact string, queried 2026-12-05. These are the same skill. A recruiter who searches one spelling does not see candidates who wrote another, and neither does a keyword filter inside an applicant tracking system.`}
+      note={`Each spelling's share of the three combined, in active US postings, queried 2026-12-05. These are the same skill. A recruiter who searches one spelling does not see candidates who wrote another, and neither does a keyword filter inside an applicant tracking system.`}
     >
       {VARIANTS.map((row) => (
         <div key={row.label} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px 70px", alignItems: "center", gap: 10 }}>
@@ -133,10 +132,10 @@ function VariantChart() {
             &ldquo;{row.label}&rdquo;
           </span>
           <div style={{ height: 10, borderRadius: 5, background: "var(--surface2)", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${(100 * row.n) / max}%`, borderRadius: 5, background: "var(--accent)" }} />
+            <div style={{ height: "100%", width: `${(100 * row.share) / max}%`, borderRadius: 5, background: "var(--accent)" }} />
           </div>
           <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-            {row.n.toLocaleString("en-US")}
+            {row.share}%
           </span>
         </div>
       ))}
@@ -144,14 +143,14 @@ function VariantChart() {
   );
 }
 
-function SkillTable({ title, rows, note }: { title: string; rows: { skill: string; n: string; req: number }[]; note: string }) {
+function SkillTable({ title, rows, note }: { title: string; rows: { skill: string; req: number }[]; note: string }) {
   return (
     <figure style={{ margin: "18px 0 6px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: "18px 20px", overflowX: "auto" }}>
       <figcaption style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 14 }}>{title}</figcaption>
-      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 380 }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 280 }}>
         <thead>
           <tr>
-            {["Skill as written", "Postings naming it", "Listed as required"].map((h, i) => (
+            {["Skill as written, most named first", "Listed as required"].map((h, i) => (
               <th key={h} style={{ textAlign: i === 0 ? "left" : "right", padding: "0 0 8px", color: "var(--dim)", fontSize: 12, fontWeight: 700, borderBottom: "1px solid var(--border)" }}>
                 {h}
               </th>
@@ -162,7 +161,6 @@ function SkillTable({ title, rows, note }: { title: string; rows: { skill: strin
           {rows.map((row) => (
             <tr key={row.skill}>
               <td style={{ padding: "9px 0", color: "var(--text)", fontWeight: 600, borderBottom: "1px solid var(--border)" }}>{row.skill}</td>
-              <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.n}</td>
               <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.req}%</td>
             </tr>
           ))}
@@ -209,15 +207,15 @@ export default function LinkedInKeywordsPage() {
         ]}
       />
 
-      <Section id="three-spellings" title="One skill, three spellings, 7,935 postings">
+      <Section id="three-spellings" title="One skill, three spellings, three searches">
         <p style={{ margin: "0 0 12px" }}>
           Employers do not agree on how to write a skill. The clearest example in our corpus is the most ordinary skill
           imaginable, and it is split three ways:
         </p>
         <VariantChart />
         <p style={{ margin: "12px 0 12px" }}>
-          That is <strong>{VARIANT_TOTAL} postings</strong> naming one capability, under three strings that no exact-match
-          search treats as equivalent. Write <em>problem solving</em> and you are invisible to a filter looking for{" "}
+          That is <strong>one capability under three strings</strong> that no exact-match search treats as equivalent, and
+          even the most common spelling covers only 37% of them. Write <em>problem solving</em> and you are invisible to a filter looking for{" "}
           <em>problem-solving</em>. The hyphen decides.
         </p>
         <p style={{ margin: "0 0 4px" }}>
@@ -230,16 +228,16 @@ export default function LinkedInKeywordsPage() {
 
       <Section id="not-technical" title="The most in-demand skill in the whole market is not a technology">
         <p style={{ margin: "0 0 12px" }}>
-          If you read technology job-search advice all day you would conclude the market runs on Python. Across all
+          If you read technology job-search advice all day you would conclude the market runs on Python. Across
           active US postings, it does not:
         </p>
         <SkillTable
-          title="Most frequently named skills across all active US postings"
+          title="Most frequently named skills across active US postings"
           rows={TOP_OVERALL}
-          note="Postings in which our extraction named that skill, queried 2026-12-05. These are counts of postings, not of job openings weighted by headcount, and they cover the whole market rather than one field."
+          note="Ordered by how many postings our extraction found naming the skill, queried 2026-12-05. This ranks postings, not job openings weighted by headcount, and covers the whole market rather than one field."
         />
         <p style={{ margin: "12px 0 4px" }}>
-          <strong>Customer service appears in 7,431 postings, well ahead of Python at 4,692.</strong> Excel beats Python
+          <strong>Customer service is named about 60% more often than Python.</strong> Excel beats Python
           too. If your profile is written entirely in the vocabulary of one technical specialism, it is matching a
           narrow slice of a market whose largest single demand is something you probably do every day and never
           mentioned.
@@ -264,7 +262,7 @@ export default function LinkedInKeywordsPage() {
 
       <Section id="by-family" title="What your field actually names">
         <p style={{ margin: "0 0 12px" }}>
-          Market-wide counts are the wrong unit for writing your own profile. Here are the leaders inside four role
+          Market-wide rankings are the wrong unit for writing your own profile. Here are the leaders inside four role
           families, with how often each is a hard requirement:
         </p>
         {BY_FAMILY.map((group) => (
@@ -344,8 +342,9 @@ export default function LinkedInKeywordsPage() {
       <Section id="methodology" title="Methodology and honest caveats">
         <p style={{ margin: "0 0 12px" }}>
           Every figure here was queried against our production jobs corpus on <strong>2026-12-05</strong>, restricted to
-          active postings in the United States. Counts are the number of postings in which our extraction named a
-          skill, together with the share of those postings that listed it as a requirement rather than a preference.
+          active postings in the United States. Rows are ordered by how many postings our extraction found naming a
+          skill, and the percentage is the share of those postings that listed it as a requirement rather than a
+          preference. The figures cover postings whose requirements we have extracted, not every active one.
         </p>
         <p style={{ margin: "0 0 12px" }}>
           <strong>We are measuring job postings, not LinkedIn.</strong> This is the most important caveat on the page.
@@ -366,7 +365,7 @@ export default function LinkedInKeywordsPage() {
           the finding.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          <strong>Counts are postings, not openings.</strong> One posting can represent many headcount, and large
+          <strong>These measure postings, not openings.</strong> One posting can represent many headcount, and large
           employers post more often, so these are measures of how often a skill is asked for in writing rather than of
           how many jobs exist.
         </p>
