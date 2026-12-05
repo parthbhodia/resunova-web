@@ -66,3 +66,31 @@ describe("the change log", () => {
     expect(changes[0].requirements).toEqual(["healthcare", "healthcare workflows"]);
   });
 });
+
+import { appendSummarySentence, splitSummarySuggestion } from "@/lib/summarySentence";
+
+describe("the bulk pass's summary sentence", () => {
+  it("adds a sentence to the end, closing the summary first", () => {
+    expect(appendSummarySentence(SUMMARY, SENTENCE)).toBe(`${SUMMARY}. ${SENTENCE}`);
+    expect(appendSummarySentence(`${SUMMARY}.`, SENTENCE)).toBe(`${SUMMARY}. ${SENTENCE}`);
+  });
+
+  it("adds two rows' sentences one after the other, and one sentence once", () => {
+    const second = "Looking to bring this experience to healthcare workflows.";
+    const once = appendSummarySentence(SUMMARY, SENTENCE);
+    expect(appendSummarySentence(once, second)).toBe(`${SUMMARY}. ${SENTENCE} ${second}`);
+    expect(appendSummarySentence(once, SENTENCE)).toBe(once);
+  });
+
+  it("separates the summary suggestion from the bullet rewrites", () => {
+    const rows: Array<{ id: string; target?: string }> = [
+      { id: "summary1", target: "summary" },
+      { id: "gf1" },
+      { id: "gf2", target: "" },
+    ];
+    const split = splitSummarySuggestion(rows);
+    expect(split.summary?.id).toBe("summary1");
+    expect(split.bullets.map((s) => s.id)).toEqual(["gf1", "gf2"]);
+    expect(splitSummarySuggestion([rows[1]]).summary).toBeNull();
+  });
+});

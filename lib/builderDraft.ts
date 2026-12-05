@@ -48,3 +48,63 @@ export function clearBuilderDraft(): void {
     /* private mode */
   }
 }
+
+/**
+ * The draft as THIS browser tab should start with it.
+ *
+ * Founder, 2026-12-05: "when i do new tab it should forget the old jd
+ * posting". The draft lives in localStorage, which every tab shares, so a new
+ * tab reopened the last posting with its score, its queue and its edits. The
+ * first time Tailor opens in a tab (no marker in sessionStorage, which is per
+ * tab) the posting and everything worked out from it is dropped; the résumé
+ * the person uploaded is kept, so they do not have to upload it again. A
+ * reload of the same tab keeps the marker and keeps everything.
+ */
+export const BUILDER_TAB_MARKER = "rn_builder_tab";
+
+/** Keys that belong to the posting, not to the résumé. */
+const POSTING_KEYS = ["company", "role", "jd", "jobUrl", "tailorJobs", "activeTailorJobId"] as const;
+/** The parts of the saved session that are the résumé itself. */
+const RESUME_SESSION_KEYS = [
+  "v", "candidateProfile", "uploadedFileName", "uploadedPdfDataUrl", "structuredUpload", "baseFolder",
+] as const;
+
+export function startsNewTab(): boolean {
+  try {
+    if (typeof sessionStorage === "undefined") return false;
+    if (sessionStorage.getItem(BUILDER_TAB_MARKER)) return false;
+    sessionStorage.setItem(BUILDER_TAB_MARKER, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `draft` with the posting and its work removed and the résumé kept. */
+export function withoutPosting(draft: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...draft };
+  for (const key of POSTING_KEYS) delete out[key];
+  const session = out.builderSession;
+  if (session && typeof session === "object") {
+    const kept: Record<string, unknown> = {};
+    for (const key of RESUME_SESSION_KEYS) {
+      if (key in (session as Record<string, unknown>)) kept[key] = (session as Record<string, unknown>)[key];
+    }
+    out.builderSession = kept;
+  }
+  return out;
+}
+
+export function loadBuilderDraftForTab(): Record<string, unknown> {
+  const draft = loadBuilderDraft();
+  if (!startsNewTab()) return draft;
+  const fresh = withoutPosting(draft);
+  try {
+    if (typeof localStorage !== "undefined" && Object.keys(draft).length) {
+      localStorage.setItem(BUILDER_DRAFT_KEY, JSON.stringify({ ...fresh, _ts: Date.now() }));
+    }
+  } catch {
+    /* private mode: the tab still starts fresh, it just is not saved */
+  }
+  return fresh;
+}

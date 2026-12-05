@@ -353,6 +353,15 @@ export function TailorQueuePanel({
    */
   const appliedChangeFor = useCallback(
     (name: string): { before: string; after: string } | null => {
+      // A change that is not a bullet (a job title, a summary sentence, a
+      // Skills entry) has no bullet to find; reading it from the change list
+      // keeps the row from claiming "a later fix rewrote the same line".
+      const key = name.trim().toLowerCase();
+      const other = changes.find(
+        (c) => c.kind !== "fix" && c.kind !== "edit"
+          && c.requirements.some((r) => r.trim().toLowerCase() === key),
+      );
+      if (other) return { before: other.original, after: other.applied };
       const idx = findAppliedBulletIndex(name, addressedGapActions ?? [], lineOverrides ?? {});
       if (idx === null) return null;
       const after = (lineOverrides ?? {})[idx];
@@ -360,7 +369,18 @@ export function TailorQueuePanel({
       const before = (bulletAnalysis?.[idx]?.originalBullet ?? "").trim();
       return { before, after: after.trim() };
     },
-    [addressedGapActions, lineOverrides, bulletAnalysis],
+    [changes, addressedGapActions, lineOverrides, bulletAnalysis],
+  );
+
+  /** The change an applied row stands for, so the row can be undone where it is. */
+  const undoFor = useCallback(
+    (name: string): (() => void) | null => {
+      if (!onUndoChange) return null;
+      const key = name.trim().toLowerCase();
+      const change = changes.find((c) => c.requirements.some((r) => r.trim().toLowerCase() === key));
+      return change ? () => onUndoChange(change) : null;
+    },
+    [changes, onUndoChange],
   );
 
   const grade =
@@ -545,6 +565,7 @@ export function TailorQueuePanel({
           // is nothing to locate a change in, and the legacy rendering is the
           // honest one.
           appliedChangeFor={lineOverrides ? appliedChangeFor : undefined}
+          undoFor={undoFor}
           // See-it on open rows whose term the document already carries: the
           // resolver reads the SAME preview state the receipts scroll against,
           // so the link renders only where a target exists (a link that

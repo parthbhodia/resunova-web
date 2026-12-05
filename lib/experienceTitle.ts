@@ -13,6 +13,7 @@
  */
 
 import { resolveTailoringMode } from "@/lib/tailoringModeDefault";
+import { titleFromGluedLine } from "@/lib/gluedHeader";
 
 export function titlesEqual(a: string, b: string): boolean {
   return normalizeTitle(a) === normalizeTitle(b);
@@ -66,6 +67,13 @@ export function applyHeaderLineToExperience<T extends {
   location?: string;
   dates?: string;
 }>(entry: T, line: string): T {
+  // A line saved glued together (no separators) carries the title before the
+  // company name; take only that. See lib/gluedHeader.ts.
+  const glued = titleFromGluedLine(line, entry.company);
+  if (glued) {
+    entry.role = glued;
+    return entry;
+  }
   const parts = splitExperienceHeader(line);
   if (!parts.length) return entry;
   entry.role = parts[0];
@@ -95,10 +103,13 @@ export function effectiveExperienceRole(
   if (roleOver) return roleOver;
   const headOver = overrides?.[`exp.${index}.head`]?.trim();
   if (headOver) {
+    const glued = titleFromGluedLine(headOver, (entry as { company?: string } | undefined)?.company);
+    if (glued) return glued;
     const first = splitExperienceHeader(headOver)[0];
     if (first) return first;
   }
-  return (entry?.role ?? "").trim();
+  const own = (entry?.role ?? "").trim();
+  return titleFromGluedLine(own, (entry as { company?: string } | undefined)?.company) ?? own;
 }
 
 /**
