@@ -43,6 +43,14 @@ const FAQ_JSONLD = {
     },
     {
       "@type": "Question",
+      name: "Can you tell if a LinkedIn job posting is a ghost job?",
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: "Not from the listing itself, and we cannot measure LinkedIn directly: every posting we track comes from the employer's own applicant tracking system, which sits upstream of the job boards. What we can measure is the job underneath. Of 28,169 active US postings currently showing a posted date inside the last seven days, at least 2,672 of them, about one in ten, are relistings of a job that had already been posted and closed earlier, and those chains reach back a median of 66 days. A recent posted date is therefore a fact about the listing rather than about the role.",
+      },
+    },
+    {
+      "@type": "Question",
       name: "Can you trust the posted date on a job listing?",
       acceptedAnswer: {
         "@type": "Answer",
@@ -83,6 +91,29 @@ const REPEAT_OFFENDERS = [
   { company: "AccorHotel", jobs: "88", avg: "4.6", worst: "19" },
   { company: "Senior Resource Group", jobs: "64", avg: "7.6", worst: "18" },
   { company: "Accelschools", jobs: "58", avg: "7.3", worst: "17" },
+];
+
+// What a job board shows as this week's new jobs, against what the job's own
+// history says. Repost history is computed for recently-posted jobs, so for this
+// cohort specifically the coverage is near-total (28,081 of 28,169).
+const FRESH_SHOWN = "28,169";
+const FRESH_WITH_HISTORY = "28,081";
+const FRESH_REPOSTS = "2,672";
+const FRESH_MEDIAN_CHAIN = 66;
+
+const CHAIN_AGE_BUCKETS = [
+  { label: "Cycling 30 days or more", value: 82.9 },
+  { label: "Cycling 60 days or more", value: 55.1 },
+  { label: "Cycling 90 days or more", value: 34.3 },
+];
+
+const FRESH_BUT_OLD = [
+  { company: "LifeStance", title: "Clinical Testing Neuropsychologist", reposts: "5", shown: "Dec 4", since: "Jun 20" },
+  { company: "Paychex", title: "Sales Executive - HR Solutions", reposts: "2", shown: "Dec 2", since: "Jun 24" },
+  { company: "GOAT Group", title: "Sneaker and Apparel Authenticator", reposts: "2", shown: "Dec 2", since: "Jun 27" },
+  { company: "Kimberly-Clark", title: "Associate Trainee", reposts: "5", shown: "Dec 2", since: "Jun 28" },
+  { company: "Perplexity AI", title: "Member of Technical Staff", reposts: "3", shown: "Nov 30", since: "Jun 28" },
+  { company: "BAYADA", title: "1:1 Home Care LPN", reposts: "2", shown: "Dec 4", since: "Jul 2" },
 ];
 
 function BarRow({ label, value, suffix, color = "var(--accent)", bold = false }: {
@@ -149,6 +180,46 @@ function OffenderTable() {
   );
 }
 
+function FreshButOldTable() {
+  return (
+    <figure style={{ margin: "18px 0 6px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: "18px 20px", overflowX: "auto" }}>
+      <figcaption style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 14 }}>
+        Jobs a board currently shows as posted this week
+      </figcaption>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 300 }}>
+        <thead>
+          <tr>
+            {["Employer and role", "Board shows", "Cycling since", "Reposts"].map((h, i) => (
+              <th key={h} style={{ textAlign: i === 0 ? "left" : "right", padding: i === 0 ? "0 0 8px" : "0 0 8px 12px", color: "var(--dim)", fontSize: 12, fontWeight: 700, borderBottom: "1px solid var(--border)" }}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {FRESH_BUT_OLD.map((row) => (
+            <tr key={`${row.company}-${row.title}`}>
+              <td style={{ padding: "9px 10px 9px 0", borderBottom: "1px solid var(--border)" }}>
+                <span style={{ display: "block", color: "var(--text)", fontWeight: 600 }}>{row.company}</span>
+                <span style={{ display: "block", color: "var(--muted)", fontSize: 12, lineHeight: 1.35 }}>{row.title}</span>
+              </td>
+              <td style={{ padding: "9px 0 9px 12px", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>{row.shown}</td>
+              <td style={{ padding: "9px 0 9px 12px", textAlign: "right", color: "var(--text)", fontWeight: 600, fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" }}>{row.since}</td>
+              <td style={{ padding: "9px 0 9px 12px", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.reposts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p style={{ fontSize: 12, color: "var(--dim)", margin: "12px 0 0", lineHeight: 1.5 }}>
+        Read live on 2026-12-05. Every row is an active posting whose own displayed date falls inside the last seven
+        days, beside the date the first copy of that same job appeared. Several of these employers hire continuously by
+        nature, so this is a measure of how little the displayed date tells you, not a claim that any one of these roles
+        is fake.
+      </p>
+    </figure>
+  );
+}
+
 // ── page ─────────────────────────────────────────────────────────────────────
 
 export default function GhostJobsMeasuredPage() {
@@ -178,6 +249,7 @@ export default function GhostJobsMeasuredPage() {
           { id: "not-fake", label: "Why a repost is not proof of a fake job" },
           { id: "talent-pools", label: "The postings that are not jobs at all" },
           { id: "dates", label: "Why the posted date lies" },
+          { id: "linkedin", label: "What this looks like on LinkedIn" },
           { id: "what-to-do", label: "What to do with this" },
           { id: "methodology", label: "Methodology and honest caveats" },
           { id: "faq", label: "FAQ" },
@@ -328,6 +400,58 @@ export default function GhostJobsMeasuredPage() {
           aggregator. If the req number is low relative to the company&apos;s recent postings, or the same title appears
           on the board repeatedly with different req numbers, you are looking at a long-running or cyclical posting
           regardless of the date it shows.
+        </p>
+      </Section>
+
+      <Section id="linkedin" title="What this looks like on LinkedIn">
+        <p style={{ margin: "0 0 12px" }}>
+          This is the version of the question we get asked most, so it is worth being exact about what we can and
+          cannot see. We do not ingest LinkedIn. All {CORPUS}{" "}postings here come from employers&rsquo; own applicant
+          tracking systems: Workday, Greenhouse, SmartRecruiters, Ashby, Lever and a dozen smaller ones. That is
+          upstream of the job boards rather than downstream of them, so nothing below is a measurement of
+          LinkedIn&rsquo;s interface. It is a measurement of the job sitting behind the listing, which is the thing you
+          are actually deciding whether to apply to.
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          Right now {FRESH_SHOWN}{" "}active US postings display a posted date inside the last seven days. That is what
+          &ldquo;this week&rsquo;s new jobs&rdquo; looks like on any board that reads from these systems. We have
+          computed repost history for {FRESH_WITH_HISTORY} of them, which is effectively all of them, so this
+          particular finding is not limited by the coverage gap described in the methodology below. Of those,{" "}
+          <strong>{FRESH_REPOSTS}</strong>, about one in ten, are relistings of a job that had already been posted and
+          closed earlier. Those chains reach back a median of <strong>{FRESH_MEDIAN_CHAIN} days</strong>.
+        </p>
+        <ChartCard
+          title="Chain age of reposted jobs that a board shows as posted this week"
+          note={`Share of the ${FRESH_REPOSTS} reposted postings whose first copy appeared at least this long before the date now displayed. Buckets are cumulative. Chains whose first copy lands on our data start are excluded from these shares, which removes 52 of them, because for those the chain is only as old as our records.`}
+        >
+          {CHAIN_AGE_BUCKETS.map((b) => (
+            <BarRow key={b.label} label={b.label} value={b.value} color="var(--amber-ink)" />
+          ))}
+        </ChartCard>
+        <p style={{ margin: "0 0 12px" }}>
+          So <em>Posted 3 days ago</em> is a true statement about the listing and a misleading one about the role. The
+          listing really is three days old. The vacancy has been cycling since the summer, and the people who applied
+          to the previous three copies are not in the pile you are joining, because that pile was closed and thrown
+          away with the old req.
+        </p>
+        <FreshButOldTable />
+        <p style={{ margin: "0 0 12px" }}>
+          The other number LinkedIn puts next to a job has its own version of this problem. The applicant count is not
+          a count of applications: it counts people who clicked through to the application, including everyone who
+          looked at the form and left.{" "}
+          <Link href="/blog/linkedin-applicant-count-clicks-not-applications/" style={{ color: "var(--accent)", textDecoration: "underline" }}>
+            We took that one apart separately
+          </Link>
+          . Taken together, the two figures a board shows beside a posting, the date and the applicant count, both mean
+          something other than the obvious reading, and in both cases the error runs in the direction that makes you
+          act faster.
+        </p>
+        <p style={{ margin: "0 0 4px" }}>
+          Two honest limits. This is not evidence of deception, for the reason the repost section already gives: a role
+          relisted every few weeks may be a job someone is genuinely hired into every few weeks. And one in ten is a
+          floor rather than a ceiling, because our repost rule only matches a previous copy with the same description,
+          employer, title and location. An employer who edits the job description before relisting it does not show up
+          in that count at all.
         </p>
       </Section>
 
