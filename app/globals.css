@@ -2161,7 +2161,7 @@ select option { background: var(--surface); }
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 .tg-zoom { display: block; zoom: 0.36; -webkit-font-smoothing: antialiased; }
-.tg-title { display: block; margin-top: 16px; font-size: 22px; font-weight: 700; line-height: 1.25; color: var(--text); }
+.tg-title { display: block; margin-top: 16px; font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .tg-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .tg-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .tg-tag {
@@ -2174,6 +2174,7 @@ select option { background: var(--surface); }
   background: var(--accent); color: var(--on-fill);
 }
 .tg-card:hover .tg-cta { filter: brightness(1.06); }
+@media (min-width: 380px) { .tg-zoom { zoom: 0.4; } }
 @media (min-width: 420px) { .tg-zoom { zoom: 0.44; } }
 @media (min-width: 640px) { .tg-zoom { zoom: 0.68; } }
 @media (min-width: 1024px) {

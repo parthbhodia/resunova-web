@@ -106,7 +106,7 @@ export default function TemplateGallery() {
         <h1 className="text-[28px] font-bold leading-tight text-[var(--text)]">
           Free resume templates
         </h1>
-        <p className="mt-2 max-w-[70ch] text-[15px] leading-relaxed text-[var(--muted)]">
+        <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-[var(--muted)]">
           {entries.length} templates, every one free and opened in the builder with the style
           already applied. Any template works for any role, so switch whenever you like without
           losing your content.
