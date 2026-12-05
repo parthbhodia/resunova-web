@@ -69,6 +69,16 @@ export interface FixSuggestion {
   /** Aggressive: retitle the existing role this rewrite sits under. */
   suggested_role?: string;
   original_role?: string;
+  /** "summary" when the change is a sentence for the résumé's summary and
+   *  not a bullet rewrite: the employer's field on a résumé from another one. */
+  target?: string;
+  /** The sentence a summary suggestion adds, on its own. */
+  added?: string;
+}
+
+/** A sentence for the summary, not a bullet rewrite. */
+export function isSummarySuggestion(s: Pick<FixSuggestion, "target" | "section">): boolean {
+  return (s.target ?? "").trim().toLowerCase() === "summary";
 }
 
 /** Words the résumé doesn't back, for the caution line. */
@@ -301,8 +311,8 @@ export function TailorFixExpansion({
 }) {
   const [chosen, setChosen] = useState(0);
   const [editText, setEditText] = useState<string | null>(null);
-  /** Default on: if the suggestion carries a role title, applying the bullet also retitles the role. */
-  const [keepRoleTitle, setKeepRoleTitle] = useState(true);
+  /** Default OFF: a job title changes only when the person ticks the box. */
+  const [keepRoleTitle, setKeepRoleTitle] = useState(false);
   /**
    * Recount, stamped with the suggestion it describes.
    *
@@ -791,7 +801,7 @@ export function TailorFixExpansion({
         <div>
           {current.original.trim() ? (
             <>
-              <div style={label}>Your bullet</div>
+              <div style={label}>{isSummarySuggestion(current) ? "Your summary" : "Your bullet"}</div>
               <div style={{ fontSize: FS.small, color: "var(--muted)", lineHeight: 1.5 }}>{current.original}</div>
               {canCorrect ? (
                 <div style={{ fontSize: FS.caption, marginTop: 4 }}>
@@ -926,8 +936,8 @@ export function TailorFixExpansion({
                 Also retitle this role
                 {current.original_role ? ` from ${current.original_role}` : ""}
                 {" "}to {current.suggested_role}
-                {current.employer ? ` at ${current.employer}` : ""}. Uncheck to
-                keep the current title.
+                {current.employer ? ` at ${current.employer}` : ""}. Tick this
+                only if it is the same job and you can defend the title.
               </span>
             </label>
           ) : null}

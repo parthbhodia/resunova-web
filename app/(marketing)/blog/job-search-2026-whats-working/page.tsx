@@ -169,6 +169,13 @@ export default function JobSearch2026WhatsWorkingPage() {
           cited as the main hurdle. More people are applying. Recruiters are not reviewing every file with the care
           the volume implies.
         </p>
+        <p>
+          The crowd can also look bigger than it is. See why{" "}
+          <Link href="/blog/linkedin-applicant-count-clicks-not-applications/" style={{ color: "var(--accent)" }}>
+            LinkedIn&apos;s applicant count can measure clicks, not applications
+          </Link>
+          .
+        </p>
         <Callout kind="tip" title="What this means for your calendar">
           Extra Easy Apply clicks are a rational response to anxiety. They are a weak response to a funnel that is
           already drowning in inbound.
@@ -334,6 +341,10 @@ export default function JobSearch2026WhatsWorkingPage() {
           common ATS products, see{" "}
           <Link href="/blog/how-ats-really-works/" style={{ color: "var(--accent)" }}>
             how ATS really works
+          </Link>
+          . When an application turns into an interview, read{" "}
+          <Link href="/blog/smiling-in-job-interviews/" style={{ color: "var(--accent)" }}>
+            why smiling less can help your job interview
           </Link>
           .
         </p>

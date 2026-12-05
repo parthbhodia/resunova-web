@@ -359,6 +359,8 @@ export function createBlogPostMetadata(slug: string): Metadata {
   return {
     title: post.seoTitle,
     description: post.seoDescription,
+    // LinkedIn reports "No author found" without these.
+    authors: [{ name: blogAuthorName() }],
     robots: { index: true, follow: true },
     alternates: {
       canonical,
@@ -374,6 +376,7 @@ export function createBlogPostMetadata(slug: string): Metadata {
       description: post.seoDescription,
       publishedTime,
       modifiedTime,
+      authors: [blogAuthorName()],
     },
     twitter: {
       card: "summary_large_image",

@@ -594,7 +594,7 @@ export function deriveScorerQueue(
     // What KIND of thing this requirement is (founder-asked: "the chips on why
     // language, qualification was needed"). Extraction's own type first; the
     // banding kind as the fallback claim when the type is unknown.
-    const nature = requirementNature(req?.type, kind);
+    const nature = requirementNature(req?.type, kind, name);
 
     out.push({
       id,
@@ -631,6 +631,7 @@ export function deriveScorerQueue(
               : [nature?.why, SCORER_ONLY_DETAIL].filter(Boolean).join(" "),
       source: raterMissing ? "both" : "scorer",
       nature: nature?.label,
+      reqType: req?.type ? String(req.type) : undefined,
       band,
       // Both classes are unmatched by the scorer, so both move the number.
       movesScore: true,

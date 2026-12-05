@@ -3,6 +3,7 @@
 import { create } from "zustand";
 // Value import here + `import type` back from the lib — no runtime cycle.
 import { applyBulletOpToStructured, remapOverlayPaths, type StructuredBulletOp } from "@/lib/structuredBulletOps";
+import { repairGluedRole } from "@/lib/gluedHeader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -98,7 +99,9 @@ export function normalizeStructuredResume(
       : [],
     summary: s.summary ?? "",
     skills: Array.isArray(s.skills) ? s.skills : [],
-    experience: Array.isArray(s.experience) ? s.experience : [],
+    // A title saved with its company and dates glued on is repaired here,
+    // so a résumé the old editor damaged loads clean. See lib/gluedHeader.ts.
+    experience: Array.isArray(s.experience) ? s.experience.map(repairGluedRole) : [],
     education: Array.isArray(s.education) ? s.education : [],
     projects: Array.isArray(s.projects) ? s.projects : [],
     extra_sections: Array.isArray(s.extra_sections) ? s.extra_sections : [],

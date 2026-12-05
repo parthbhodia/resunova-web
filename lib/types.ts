@@ -44,7 +44,7 @@ export interface AddressedGapAction {
    *  "title" when an Experience job title changed. The change log renders
    *  and undoes each differently. The api's parse_addressed_gaps picks known
    *  keys, so the extra fields are inert on the wire. */
-  via?: "skills" | "bullet" | "title";
+  via?: "skills" | "bullet" | "title" | "summary";
   /** For via "bullet"/"title": the structured entry (`exp.0`). */
   entryPath?: string;
   /** For via "title": the role as it read before the change. */

@@ -254,7 +254,7 @@ describe("TailorFixExpansion", () => {
     expect(onTryFix).toHaveBeenCalled();
   });
 
-  it("offers to retitle the role when the suggestion carries suggested_role", () => {
+  it("retitles the role only after the person ticks the offer", () => {
     const onApply = vi.fn();
     render(
       <TailorFixExpansion
@@ -273,6 +273,7 @@ describe("TailorFixExpansion", () => {
       />,
     );
     expect(screen.getByTestId("role-title-offer")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByText("Add to résumé"));
     expect(onApply).toHaveBeenCalledWith(
       expect.objectContaining({ suggested_role: "Senior Fullstack Engineer" }),
@@ -280,7 +281,7 @@ describe("TailorFixExpansion", () => {
     );
   });
 
-  it("can keep the current title when the retitle box is unchecked", () => {
+  it("leaves the title alone by default: the retitle box starts unticked", () => {
     const onApply = vi.fn();
     render(
       <TailorFixExpansion
@@ -297,7 +298,7 @@ describe("TailorFixExpansion", () => {
         onClose={() => undefined}
       />,
     );
-    fireEvent.click(screen.getByRole("checkbox"));
+    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
     fireEvent.click(screen.getByText("Add to résumé"));
     expect(onApply).toHaveBeenCalledWith(
       expect.objectContaining({ suggested_role: undefined }),

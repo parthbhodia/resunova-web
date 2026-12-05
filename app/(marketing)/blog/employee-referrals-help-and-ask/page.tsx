@@ -293,6 +293,10 @@ export default function EmployeeReferralsHelpAndAskPage() {
             },
           ]}
         />
+        <p>
+          If the referral gets you an interview, here is{" "}
+          <IntLink href="/blog/smiling-in-job-interviews/">why smiling less can help your job interview</IntLink>.
+        </p>
       </Section>
 
       <Section title="Key takeaways" id="takeaways">

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act, fireEvent, waitFor } from "@testing-library/react";
 import ExtensionConnect, { askedFrom, copyFor, progressFor, type Phase } from "@/components/ExtensionConnect";
+import { CHROME_STORE_URL } from "@/lib/extensionContent";
 
 const { mockGetSession, mockApiFetch, mockOpenSignIn, authListeners } = vi.hoisted(() => ({
   mockGetSession: vi.fn(),
@@ -93,6 +94,10 @@ describe("ExtensionConnect handshake outcomes", () => {
     await connectedPage();
     await act(async () => { vi.advanceTimersByTime(4100); });
     expect(screen.getByText("We can't see the extension")).toBeInTheDocument();
+    // The person most likely has not installed it yet, so the page offers the store.
+    const install = screen.getByRole("link", { name: "Install the extension" });
+    expect(install).toHaveAttribute("href", CHROME_STORE_URL);
+    expect(install).toHaveAttribute("rel", expect.stringContaining("noopener"));
   });
 
   it("a late error after the timeout still replaces the guess with the real answer", async () => {
