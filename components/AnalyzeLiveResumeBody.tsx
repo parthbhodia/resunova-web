@@ -459,7 +459,9 @@ export function buildBlocksFromStructured(
         const sum = (s.summary || "").trim();
         if (!sum) return;
         blocks.push({ type: "section", text: "SUMMARY", key });
-        blocks.push({ type: "paragraph", lines: [sum] });
+        // The path makes the summary editable where no summary handler is
+        // passed (Tailor); Analyze keeps routing it through summaryOverride.
+        blocks.push({ type: "paragraph", lines: [sum], paths: ["summary"] });
         return;
       }
       case "experience": {
@@ -2369,7 +2371,7 @@ export default function AnalyzeLiveResumeBody({
                 // so the applied-rewrite render, PDF export, and rescore all see
                 // one override — but only when the block isn't acting as a
                 // flagged/applied click-target (those clicks open the fix card).
-                const fieldPath = isSummaryBlock ? undefined : linePaths?.[li];
+                const fieldPath = isSummaryBlock && onSummaryEdit ? undefined : linePaths?.[li];
                 const fieldEdited = !!(fieldPath && fieldOverrides[fieldPath] !== undefined);
                 // A flagged/applied summary stays a click-target for the left
                 // fix card (outer onClick), but is ALSO editable inline when

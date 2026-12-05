@@ -5,6 +5,7 @@ import AnalyzeLiveResumeBody, {
   readEditedLineText,
 } from "@/components/AnalyzeLiveResumeBody";
 import type { StructuredResume } from "@/store/resumeAnalyzeStore";
+import { applyFieldOverridesToStructured } from "@/lib/resumeBulletMatch";
 
 // Field report 2026-12-05: clicking into "University of Maryland, Baltimore
 // County" on the Tailor preview and out again redrew the row as one plain
@@ -21,7 +22,7 @@ const structured: StructuredResume = {
   phone: "",
   linkedin: "",
   github: "",
-  summary: "",
+  summary: "Senior Fullstack Developer with 7+ years building web applications.",
   skills: [],
   experience: [
     {
@@ -133,5 +134,74 @@ describe("editing a header line on the preview", () => {
     const { container } = mount({ fieldOverrides: { "edu.0.head": glued } });
     const segs = box(container, "edu.0.head").querySelectorAll("[data-header-seg]");
     expect(segs).toHaveLength(2);
+  });
+});
+
+describe("editing the summary and header on the Tailor preview", () => {
+  // Tailor passes no summary handler, so the summary could not be typed into
+  // there at all. It now edits like any other line.
+  it("the summary is editable when only a field handler is passed", () => {
+    const onFieldEdit = vi.fn();
+    const { container } = mount({ onFieldEdit, onSummaryEdit: undefined });
+    const el = box(container, "summary");
+    expect(el.getAttribute("contenteditable")).toBe("true");
+    el.textContent = "Software engineer building ML inference and data pipelines.";
+    fireEvent.blur(el);
+    expect(onFieldEdit).toHaveBeenCalledWith(
+      "summary",
+      "Software engineer building ML inference and data pipelines.",
+    );
+  });
+
+  it("Analyze keeps its own summary handler", () => {
+    const onFieldEdit = vi.fn();
+    const onSummaryEdit = vi.fn();
+    const { container } = mount({ onFieldEdit, onSummaryEdit });
+    const el = box(container, "summary");
+    el.textContent = "New summary.";
+    fireEvent.blur(el);
+    expect(onSummaryEdit).toHaveBeenCalledWith("New summary.");
+    expect(onFieldEdit).not.toHaveBeenCalled();
+  });
+
+  it("an edited summary is drawn from the override", () => {
+    const { container } = mount({
+      onSummaryEdit: undefined,
+      fieldOverrides: { summary: "Software engineer building ML pipelines." },
+    });
+    expect(box(container, "summary").textContent).toBe("Software engineer building ML pipelines.");
+  });
+
+  it("summary, name, headline, contact and education edits reach the saved résumé", () => {
+    const out = applyFieldOverridesToStructured(structured, {
+      summary: "Software engineer building ML pipelines.",
+      "header.name": "Parth B. Bhodia",
+      "header.headline": "Software Engineer, ML Systems",
+      "header.contact.0": "parth@new.example",
+      "header.contact.1": "Newark",
+      "edu.0.head": "UMBC | Baltimore, MD | Aug 2021 - May 2023",
+      "edu.0.degree": "M.S. Computer Science",
+      "exp.0.head": "Senior Software Engineer | Eccalon LLC | May 2022 - Present",
+    }) as unknown as Record<string, any>;
+    expect(out.summary).toBe("Software engineer building ML pipelines.");
+    expect(out.full_name).toBe("Parth B. Bhodia");
+    expect(out.headline).toBe("Software Engineer, ML Systems");
+    expect(out.email).toBe("parth@new.example");
+    expect(out.location).toBe("Newark"); // phone is empty, so item 1 is the location
+    expect(out.education[0]).toMatchObject({
+      institution: "UMBC",
+      location: "Baltimore, MD",
+      dates: "Aug 2021 - May 2023",
+      degree: "M.S. Computer Science",
+    });
+    expect(out.experience[0].role).toBe("Senior Software Engineer");
+    // The original is not touched.
+    expect((structured as unknown as Record<string, any>).summary).toMatch(/^Senior Fullstack Developer/);
+  });
+
+  it("does not guess which field a contact item is when the location has a comma", () => {
+    const withComma = { ...(structured as object), location: "Jersey City, New Jersey" } as never;
+    const out = applyFieldOverridesToStructured(withComma, { "header.contact.1": "Newark" }) as unknown as Record<string, any>;
+    expect(out.location).toBe("Jersey City, New Jersey");
   });
 });
