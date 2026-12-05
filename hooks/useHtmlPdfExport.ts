@@ -20,7 +20,7 @@ import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
  *  5. Strip [data-bullet-idx] annotation backgrounds — defense-in-depth for
  *     the non-live-doc fallback path.
  */
-function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElement {
+export function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElement {
   const clone = source.cloneNode(true) as HTMLElement;
 
   // 1. Remove all explicitly marked UI chrome
@@ -135,7 +135,9 @@ function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElem
     [data-field-path]            { background: transparent !important; box-shadow: none !important; text-decoration: none !important; outline: none !important; }
     [data-section-idx]           { background: transparent !important; outline: none !important; }
     .az-pdf-ignore               { display: none !important; }
-    .az-highlights-off .az-metric { font-weight: inherit !important; color: inherit !important; background: transparent !important; }
+    /* <mark> is yellow by default and the export has no globals.css to clear
+       it, so a number in a bullet printed with a highlighter over it. */
+    .az-metric { font-weight: inherit !important; color: inherit !important; background: transparent !important; }
     mark.az-change-hl,
     mark.az-gap-pill,
     mark.az-kw-pill {
@@ -161,21 +163,14 @@ function cleanForExport(source: HTMLElement, highlightsEnabled = true): HTMLElem
   return clone;
 }
 
-export function useHtmlPdfExport() {
-  const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const exportPdf = useCallback(async (
-    containerEl: HTMLElement,
-    filename = "resume.pdf",
-    opts?: { highlightsEnabled?: boolean },
-  ) => {
-    setExporting(true);
-    setError(null);
-    try {
-      const cleaned = cleanForExport(containerEl, opts?.highlightsEnabled ?? true);
-
-      const html = `<!DOCTYPE html>
+/**
+ * The whole HTML document the PDF renderer receives for `source`: the cleaned
+ * clone on a white Letter page. Downloads and share links send the same
+ * document, so a shared PDF looks exactly like the downloaded one.
+ */
+export function exportHtmlDocument(source: HTMLElement, highlightsEnabled = true): string {
+  const cleaned = cleanForExport(source, highlightsEnabled);
+  return `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -188,6 +183,21 @@ export function useHtmlPdfExport() {
 </head>
 <body>${cleaned.outerHTML}</body>
 </html>`;
+}
+
+export function useHtmlPdfExport() {
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const exportPdf = useCallback(async (
+    containerEl: HTMLElement,
+    filename = "resume.pdf",
+    opts?: { highlightsEnabled?: boolean },
+  ) => {
+    setExporting(true);
+    setError(null);
+    try {
+      const html = exportHtmlDocument(containerEl, opts?.highlightsEnabled ?? true);
 
       const resp = await apiFetch("/api/export-pdf-html", {
         method: "POST",

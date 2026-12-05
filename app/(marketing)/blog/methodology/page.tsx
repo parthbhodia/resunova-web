@@ -38,7 +38,7 @@ export default function BlogMethodologyPage() {
           around to noticing.
         </p>
         <p style={{ margin: 0 }}>
-          The corpus refreshes several times a day and holds roughly 270,000 active postings, of which the US subset
+          The corpus refreshes several times a day and holds 1M+ active postings, of which the US subset
           is what our research reports on. Individual posts quote the exact active count on the day they were
           measured, because that number moves with the crawl cycle.
         </p>

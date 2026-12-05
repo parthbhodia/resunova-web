@@ -65,6 +65,20 @@ export function formatPublishedAt(iso: string | undefined): string | null {
 
 export const BLOG_POSTS: BlogPostMeta[] = [
   {
+    slug: "smiling-in-job-interviews",
+    seoTitle: "Should You Smile in a Job Interview? High vs Low Status",
+    title: "Why Smiling Less Can Help Your Job Interview",
+    description:
+      "A smile that asks for approval quietly lowers your status. What theater, hiring research, and a busy restaurant teach about when to smile in an interview, and how to turn the tables.",
+    seoDescription:
+      "Should you smile in a job interview? Research shows less smiling mid-interview rates better. Learn high-status vs low-status smiles and when to use each.",
+    readMinutes: 5,
+    tag: "Guide",
+    publishedAt: "2026-11-30",
+    modifiedAt: "2026-11-30",
+    relatedSlugs: ["job-search-2026-whats-working", "employee-referrals-help-and-ask", "tailor-resume-to-job-description"],
+  },
+  {
     slug: "employee-referrals-help-and-ask",
     seoTitle: "Employee Referrals: How to Ask and Offer Help",
     title: "Ask for a Referral Without Being Awkward (And Offer One Without Getting Flooded)",
@@ -76,7 +90,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-10-14",
     modifiedAt: "2026-10-14",
-    relatedSlugs: ["job-search-2026-whats-working", "tailor-resume-to-job-description", "linkedin-applicant-count-clicks-not-applications"],
+    relatedSlugs: ["job-search-2026-whats-working", "tailor-resume-to-job-description", "smiling-in-job-interviews"],
   },
   {
     slug: "job-search-2026-whats-working",
@@ -91,7 +105,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-10-14",
     modifiedAt: "2026-10-14",
-    relatedSlugs: ["employee-referrals-help-and-ask", "tailor-resume-to-job-description", "how-ats-really-works"],
+    relatedSlugs: ["employee-referrals-help-and-ask", "tailor-resume-to-job-description", "smiling-in-job-interviews"],
   },
   {
     slug: "linkedin-applicant-count-clicks-not-applications",
@@ -206,7 +220,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     tag: "Guide",
     publishedAt: "2026-06-10",
     modifiedAt: "2026-07-18",
-    relatedSlugs: ["job-search-2026-whats-working", "how-ats-really-works", "optimizing-resumes-for-ats"],
+    relatedSlugs: ["job-search-2026-whats-working", "how-ats-really-works", "smiling-in-job-interviews"],
   },
   {
     slug: "how-ats-really-works",
@@ -291,6 +305,8 @@ export function createBlogPostMetadata(slug: string): Metadata {
   if (!post) throw new Error(`Unknown blog post: ${slug}`);
 
   const canonical = blogPostCanonical(slug);
+  // No `images` below on purpose: Next fills them from the post's opengraph-image.tsx,
+  // whose served URL carries a generated suffix that can't be written by hand.
   const publishedTime = `${post.publishedAt}T00:00:00.000Z`;
   const modifiedTime = `${post.modifiedAt}T00:00:00.000Z`;
 
@@ -312,13 +328,11 @@ export function createBlogPostMetadata(slug: string): Metadata {
       description: post.seoDescription,
       publishedTime,
       modifiedTime,
-      images: [`${canonical}opengraph-image.png`],
     },
     twitter: {
       card: "summary_large_image",
       title: post.title,
       description: post.seoDescription,
-      images: [`${canonical}opengraph-image.png`],
     },
   };
 }
@@ -334,7 +348,7 @@ export function createBlogPostJsonLd(slug: string): object[] {
       "@type": "BlogPosting",
       headline: post.title,
       description: post.seoDescription,
-      image: `${canonical}opengraph-image.png`,
+      image: `${SITE_URL}/blog-image/${slug}/`,
       datePublished: post.publishedAt,
       dateModified: post.modifiedAt,
       // A Person once someone is credited, the Organization until then. Emitting

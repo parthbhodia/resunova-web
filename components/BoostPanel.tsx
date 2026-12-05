@@ -38,6 +38,10 @@ import AnalyzeLiveResumeBody from "@/components/AnalyzeLiveResumeBody";
 import { GapFixSuggestionCard, type GapFixSuggestion } from "@/components/ratings/GapFixSuggestionCard";
 import { resumeLayoutFromPreviewStyle, resumeLayoutCssVars, resumePageRootStyle, RESUME_BULLET_STYLESHEET } from "@/lib/resumeLayout";
 import { apiFetch } from "@/lib/apiClient";
+import { notifyResumeChanged } from "@/lib/resumeChange";
+import { acceptedBoostChanges, appliedBoostText, effectiveSuggested } from "@/lib/boostApplied";
+import { JOB_MATCH_WEIGHTING } from "@/lib/jobMatchCopy";
+import { skipReasonText, type BoostSkip } from "@/lib/boostSkipReasons";
 
 // ─── Boost API response ────────────────────────────────────────────────────
 // Contract mirrors resunova-api's /api/jobs/boost (docs/boost-frontend-spec.md).
@@ -52,11 +56,6 @@ type BoostSuggestion = GapFixSuggestion & {
   gainedRequirements?: string[];
 };
 
-type BoostSkip = {
-  keyword: string;
-  reason: string;   // not_keyword_shaped | over_limit | no_honest_bridge | validation_failed | no_score_flip
-  detail?: string;  // the model's own words for no_honest_bridge, when it gave one
-};
 
 type BoostResult = {
   company: string;
@@ -73,14 +72,6 @@ type BoostResult = {
   skipped?: BoostSkip[];      // per-keyword reasons (older backends omit this)
 };
 
-const SKIP_REASON_LABEL: Record<string, string> = {
-  not_keyword_shaped: "a full phrase, not a keyword",
-  over_limit: "over the per-run limit — boost again to cover it",
-  no_honest_bridge: "no honest match in your experience",
-  validation_failed: "the rewrite lost facts from your original bullet",
-  no_score_flip: "couldn't verifiably raise your match",
-  not_covered: "didn't make this run — boost again to cover it",
-};
 
 /** Per-keyword skip list with honest reasons; falls back to the legacy blanket
  *  list when the backend predates `skipped`. */
@@ -103,7 +94,7 @@ function SkippedKeywordList({ result }: { result: BoostResult }) {
         <span key={s.keyword} style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5 }}>
           <strong style={{ color: "var(--text)", fontWeight: 600 }}>{s.keyword}</strong>
           {" — "}
-          {s.reason === "no_honest_bridge" && s.detail ? s.detail : (SKIP_REASON_LABEL[s.reason] ?? "couldn't honestly support")}
+          {skipReasonText(s)}
         </span>
       ))}
     </div>
@@ -395,7 +386,7 @@ function Step1({ job, ready, onNext, onScanFirst }: {
         </div>
         {score != null && (
           <p style={{ fontSize: 13, color: "var(--muted)", margin: 0, lineHeight: 1.5 }}>
-            You match <strong style={{ color: "var(--text)" }}>{job.matchedCount}</strong> of <strong style={{ color: "var(--text)" }}>{job.totalRequirements}</strong> requirements for this role.
+            You match <strong style={{ color: "var(--text)" }}>{job.matchedCount}</strong> of <strong style={{ color: "var(--text)" }}>{job.totalRequirements}</strong> requirements for this role. {JOB_MATCH_WEIGHTING}
             {score < 25 && (
               <> This role is a weak fit for your résumé, so tailoring can only honestly add a few keywords — expect a modest jump, not a transformation.</>
             )}
@@ -687,22 +678,14 @@ function Step3({
     return () => { cancelled = true; clearTimeout(timer); };
   }, [accepted, drafts, acceptedCount, total, suggestions, postingId, result]);
 
-  // Text fed to the preview + PDF, reflecting accept/reject + edits. Best-effort:
-  // the backend's `tailoredText` already has every suggestion applied, so we
-  // revert rejected ones (append → remove, rewrite → restore original) and swap
-  // in any edited draft. Only touches text we can match verbatim.
-  const appliedText = useMemo(() => {
-    if (!result) return "";
-    let text = result.tailoredText;
-    suggestions.forEach((s, i) => {
-      if (!s.suggested || !text.includes(s.suggested)) return;
-      const replacement = accepted[i]
-        ? (drafts[i] ?? s.suggested)
-        : (s.action_type === "append" ? "" : s.original);
-      text = text.replace(s.suggested, replacement);
-    });
-    return text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
-  }, [result, suggestions, accepted, drafts]);
+  // Text fed to the preview + PDF, reflecting accept/reject + edits. The
+  // backend's `tailoredText` already has every suggestion applied, so a
+  // rejected one gets its original back and an accepted one carries its edit.
+  // One rule for this and for what "Use as my résumé" saves: lib/boostApplied.
+  const appliedText = useMemo(
+    () => (result ? appliedBoostText(result.tailoredText, suggestions, accepted, drafts) : ""),
+    [result, suggestions, accepted, drafts],
+  );
 
   // Text of every ACCEPTED suggestion as it now appears in the preview, so the
   // changed bullets get the same green "applied" highlight Analyze/Tailor use.
@@ -710,7 +693,7 @@ function Step3({
   const appliedHighlights = useMemo(
     () =>
       suggestions
-        .map((s, i) => (accepted[i] ? (drafts[i]?.trim() || s.suggested) : null))
+        .map((s, i) => (accepted[i] ? effectiveSuggested(s, drafts[i]) : null))
         .filter((x): x is string => !!x && x.trim().length > 0),
     [suggestions, accepted, drafts],
   );
@@ -750,12 +733,19 @@ function Step3({
           title: result.title,
           company: result.company,
           tailoredText: appliedText,
+          // The rewrites kept, so the server can write them into the saved
+          // structured résumé too. Without them the next Optimize run would
+          // still pick from the pre-Optimize bullets.
+          changes: acceptedBoostChanges(suggestions, accepted, drafts),
           matchScore: headlineScore,
         }),
       });
       const body = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(body?.message || body?.error || `HTTP ${resp.status}`);
-      if (typeof body?.analysisId === "string") onResumePromoted?.(body.analysisId);
+      if (typeof body?.analysisId === "string") {
+        notifyResumeChanged();
+        onResumePromoted?.(body.analysisId);
+      }
       setPromoteMessage(body?.message || "Optimized resume is now used for future job matching.");
     } catch (err) {
       setPromoteError(err instanceof Error ? err.message : "Could not save this optimized resume.");

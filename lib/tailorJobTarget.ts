@@ -4,9 +4,18 @@
  * The résumé stays on the page. A tab is one of these records. Pure helpers
  * live here so the store and the page share one meaning of "empty", "full",
  * and "the same posting".
+ *
+ * Résumé text: the page holds a shared base (the upload, as the person wrote
+ * it) and shows the active tab's copy of it. A tab that tailors the document
+ * -- the generated doc from `structured_doc`, a skill, a bullet added from a
+ * gap fix or the preview, a Phase-2 line edit -- keeps that copy in
+ * `tailoredResume`. A tab that has not touched the document stores null and
+ * reads the base. Facts about the person (a new upload, an education entry)
+ * go to the base and, for education, into every open tab's copy.
  */
 
 import type { AddressedGapAction, GenerationResult, RatingsData } from "@/lib/types";
+import type { StructuredResume } from "@/store/resumeAnalyzeStore";
 import type { LiveBulletItem } from "@/lib/resumeBulletMatch";
 import {
   emptySuggestionsSnapshot,
@@ -45,7 +54,70 @@ export type TailorJobWork = {
   /** Results-panel section. Kept as a string so this module does not import the view. */
   resultsActiveTab: string;
   bulletEdits: Array<[number, string]>;
+  /** This tab's copy of the résumé, once it differs from the shared base. */
+  tailoredResume: TailorResumeDoc | null;
 };
+
+/** The two page fields that together are "the résumé". */
+export type TailorResumeDoc = {
+  candidateProfile: string | null;
+  structuredUpload: { profile: string; structured: StructuredResume } | null;
+};
+
+/**
+ * What the leaving tab should keep. Null when the page still shows the base.
+ *
+ * The text is compared by value and the structured doc by reference: a line
+ * edit changes only the text, and every structured write makes a new object.
+ */
+export function tailorResumeLayer(
+  live: TailorResumeDoc,
+  base: TailorResumeDoc,
+): TailorResumeDoc | null {
+  if (
+    (live.candidateProfile ?? null) === (base.candidateProfile ?? null)
+    && live.structuredUpload === base.structuredUpload
+  ) {
+    return null;
+  }
+  return { candidateProfile: live.candidateProfile, structuredUpload: live.structuredUpload };
+}
+
+/** The résumé a tab shows: its own copy, or the base. */
+export function tailorResumeForJob(
+  work: Pick<TailorJobWork, "tailoredResume">,
+  base: TailorResumeDoc,
+): TailorResumeDoc {
+  return work.tailoredResume ?? base;
+}
+
+/**
+ * The generated document (`structured_doc`) as that tab's copy. It is
+ * already tailored to the tab's posting, so it never goes to the base. The
+ * text the request was sent with stays as the flat profile.
+ */
+export function tailorResumeFromGenerated(
+  profileAtRequest: string | null,
+  structured: StructuredResume,
+): TailorResumeDoc {
+  return {
+    candidateProfile: profileAtRequest,
+    structuredUpload: { profile: (profileAtRequest ?? "").trim(), structured },
+  };
+}
+
+export function parseTailorResumeDoc(raw: unknown): TailorResumeDoc | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const candidateProfile = typeof row.candidateProfile === "string" ? row.candidateProfile : null;
+  const up = row.structuredUpload as Record<string, unknown> | null | undefined;
+  const structuredUpload =
+    up && typeof up === "object" && typeof up.profile === "string" && up.structured && typeof up.structured === "object"
+      ? { profile: up.profile, structured: up.structured as StructuredResume }
+      : null;
+  if (candidateProfile === null && structuredUpload === null) return null;
+  return { candidateProfile, structuredUpload };
+}
 
 export type TailorJobTarget = {
   id: string;
@@ -104,6 +176,7 @@ export function emptyTailorJobWork(): TailorJobWork {
     suggestResearchSources: [],
     resultsActiveTab: "overall",
     bulletEdits: [],
+    tailoredResume: null,
   };
 }
 
@@ -205,6 +278,8 @@ export type PersistedTailorJob = {
   jd: string;
   jobUrl: string;
   result: GenerationResult | null;
+  /** Absent in drafts written before tabs kept their own résumé: reads as the base. */
+  tailoredResume?: TailorResumeDoc | null;
 };
 
 export function persistTailorJob(job: TailorJobTarget): PersistedTailorJob {
@@ -218,6 +293,7 @@ export function persistTailorJob(job: TailorJobTarget): PersistedTailorJob {
     jd: job.work.jd,
     jobUrl: job.work.jobUrl,
     result,
+    tailoredResume: job.work.tailoredResume,
   };
 }
 
@@ -244,6 +320,7 @@ export function tailorJobFromPersisted(raw: unknown): TailorJobTarget | null {
       jd: asString(row.jd),
       jobUrl: asString(row.jobUrl),
       result,
+      tailoredResume: parseTailorResumeDoc(row.tailoredResume),
     },
   });
 }

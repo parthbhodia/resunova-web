@@ -228,6 +228,28 @@ export function toolsNamedInText(text: string): string[] {
 }
 
 /**
+ * True for a short piece of a compound name: "ci" and "cd" out of "CI/CD",
+ * "pl" out of "PL/SQL". The server's unverified list sometimes carries the
+ * pieces, and filing them put "cd, ci" on a real Skills line. A piece is
+ * three characters or fewer, is not a tool we know by name, and every place
+ * it appears in the text is joined to a neighbour by "/" or "&".
+ */
+export function isCompoundFragment(tool: string, text: string): boolean {
+  const t = tool.trim();
+  if (!t || t.length > 3) return false;
+  if (CATALOG_TOOLS.some((c) => c.toLowerCase() === t.toLowerCase())) return false;
+  const re = new RegExp(`(^|[^A-Za-z0-9+.#])${escapeRe(t)}(?=$|[^A-Za-z0-9+.#])`, "gi");
+  let found = false;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    found = true;
+    const before = m[1] ?? "";
+    const after = text[m.index + m[0].length] ?? "";
+    if (!/[\/&]/.test(before) && !/[\/&]/.test(after)) return false;
+  }
+  return found;
+}
+
+/**
  * Every tool a rewrite or a user-written line actually names.
  *
  * Invented tools are included: the server flags them as `unverified`, the
@@ -257,6 +279,7 @@ export function collectAppliedTools(opts: {
     const key = tool.toLowerCase();
     if (seen.has(key)) continue;
     if (!toolAppearsIn(tool, applied) && !applied.toLowerCase().includes(key)) continue;
+    if (isCompoundFragment(tool, applied)) continue;
     seen.add(key);
     out.push(tool);
   }

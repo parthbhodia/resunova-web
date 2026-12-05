@@ -208,11 +208,29 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               var __rnView = (new URLSearchParams(location.search).get('view') || '').toLowerCase();
               if (__rnView) __rnTitle = __rnTitles[__rnView] || null;
             } catch (e) {}
+
+            /* Three cheap signals on every automatic page_view, so a traffic
+               spike is explainable from the GA4 UI alone instead of a manual
+               drill-down through every report. landing_referrer_host and
+               landing_deep_entry together catch a cold hit on one specific
+               /jobs/<uuid>/ URL with no referrer — the shape a scraper leaves,
+               since no one types or bookmarks that exact address. navigator.webdriver
+               is set by every major headless-automation driver (Puppeteer,
+               Playwright, Selenium) and survives even when the UA string is
+               spoofed to a normal browser, which header-sniffing does not. */
+            var __rnRef = 'none';
+            try { if (document.referrer) { __rnRef = new URL(document.referrer).hostname || 'none'; } } catch (e) {}
+            var __rnDeep = false;
+            try { __rnDeep = /^\\/jobs\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\/?$/i.test(location.pathname); } catch (e) {}
+            var __rnAuto = false;
+            try { __rnAuto = !!navigator.webdriver || (Array.isArray(navigator.languages) && navigator.languages.length === 0); } catch (e) {}
+            var __rnSignal = { landing_referrer_host: __rnRef, landing_deep_entry: __rnDeep, landing_automation_signal: __rnAuto };
+
             if (__rnTitle) {
               document.title = __rnTitle;
-              gtag('config', '${GA_ID}', { page_title: __rnTitle });
+              gtag('config', '${GA_ID}', Object.assign({ page_title: __rnTitle }, __rnSignal));
             } else {
-              gtag('config', '${GA_ID}');
+              gtag('config', '${GA_ID}', __rnSignal);
             }
           `}
         </Script>

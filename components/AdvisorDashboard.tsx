@@ -42,7 +42,7 @@ interface ScoreTiers { low: number; mid: number; good: number; strong: number; }
 interface WeakDim    { dimension: string; avg: number; }
 interface TopIssue   { issue: string; count: number; }
 
-interface Student {
+export interface Student {
   user_id: string;
   user_email?: string;
   latest_score: number | null;
@@ -50,9 +50,14 @@ interface Student {
   score_delta?: number | null;
   latest_at: string | null;
   analysis_count: number;
+  /** When the account was created. Sent for the admin's roster only. */
+  signed_up_at?: string | null;
+  last_sign_in_at?: string | null;
+  /** Signed up and has no scan, no tailored résumé and no tracked application. */
+  no_activity?: boolean;
 }
 
-interface CohortStats {
+export interface CohortStats {
   student_count: number;
   analysis_count: number;
   tailored_resume_count?: number;
@@ -154,6 +159,17 @@ function pluralStudents(count: number): string {
   return count === 1 ? "student" : "students";
 }
 
+/**
+ * The line above the roster. It says how many of the rows are accounts with
+ * no activity, so a roster of every account does not read as that many
+ * students with work to look at.
+ */
+export function rosterCountLabel(rows: Student[]): string {
+  const total = `${rows.length} ${pluralStudents(rows.length)}`;
+  const idle = rows.filter((row) => row.no_activity === true).length;
+  return idle > 0 ? `${total} · ${idle} with no activity yet` : total;
+}
+
 function resolvePublicPdfUrl(url: string): string {
   if (url.startsWith("http")) return url;
   return apiUrl(url.startsWith("/") ? url : `/${url}`);
@@ -181,6 +197,12 @@ function StudentPdfEmbed({ url, title }: { url: string; title: string }) {
   );
 }
 
+/** `fmtRelative` for the middle of a sentence: "today", "3 days ago", "Nov 1, 2026". */
+function fmtRelativeLower(d: string): string {
+  const text = fmtRelative(d);
+  return text === "Today" || text === "Yesterday" ? text.toLowerCase() : text;
+}
+
 function fmtRelative(d: string | null): string {
   if (!d) return "—";
   try {
@@ -198,9 +220,18 @@ function fmtRelative(d: string | null): string {
   }
 }
 
-type StudentStatus = "Needs Work" | "Improving" | "Ready" | "On Track" | "No Analysis Yet";
+export type StudentStatus =
+  | "Needs Work" | "Improving" | "Ready" | "On Track" | "No Analysis Yet" | "No Activity Yet";
 
-function studentStatus(student: Student): StudentStatus {
+/**
+ * "No Activity Yet" is an account that signed up and did nothing. It is kept
+ * apart from "No Analysis Yet" (someone who tailored or tracked an application
+ * but never scanned) because it is not a person to review: there is nothing of
+ * theirs to open. The server decides it; an older API never sends the flag and
+ * every row keeps the status it had.
+ */
+export function studentStatus(student: Student): StudentStatus {
+  if (student.no_activity === true) return "No Activity Yet";
   if ((student.analysis_count ?? 0) <= 0 || student.latest_score === null) return "No Analysis Yet";
 
   const count = student.analysis_count ?? 0;
@@ -220,7 +251,28 @@ function studentPriority(student: Student): number {
   if (status === "No Analysis Yet") return 1;
   if (status === "Improving") return 2;
   if (status === "On Track") return 3;
+  if (status === "No Activity Yet") return 5;
   return 4;
+}
+
+/** Someone an advisor should look at. An account with no activity is not one. */
+export function needsAttention(student: Student): boolean {
+  const status = studentStatus(student);
+  return status === "Needs Work" || status === "No Analysis Yet";
+}
+
+/** Rows offered in "Students needing review": everyone but Ready and no-activity accounts. */
+export function inReviewQueue(student: Student): boolean {
+  const status = studentStatus(student);
+  return status === "Needs Work" || status === "No Analysis Yet" || status === "Improving" || status === "On Track";
+}
+
+/** What the roster's "Last Activity" cell says for a row. */
+export function lastActivityLabel(student: Student): string {
+  if (studentStatus(student) === "No Activity Yet") {
+    return student.signed_up_at ? `Signed up ${fmtRelativeLower(student.signed_up_at)}` : "Signed up";
+  }
+  return fmtRelative(student.latest_at);
 }
 
 // ── roster column sorting ────────────────────────────────────────────────────
@@ -236,7 +288,10 @@ function rosterSortValue(s: Student, key: RosterSortKey): number | string {
     case "email": return (s.user_email ?? "￿").toLowerCase();
     case "score": return s.latest_score ?? -1;
     case "status": return studentPriority(s);
-    case "latest_at": return s.latest_at ? Date.parse(s.latest_at) || 0 : 0;
+    case "latest_at": {
+      const when = s.latest_at ?? (s.no_activity ? s.signed_up_at ?? null : null);
+      return when ? Date.parse(when) || 0 : 0;
+    }
     case "analyses": return s.analysis_count ?? 0;
   }
 }
@@ -762,7 +817,7 @@ function BugReportsPanel({
 
 // ── Cohort Overview ───────────────────────────────────────────────────────────
 
-function CohortOverview({
+export function CohortOverview({
   data,
   globalAdmin,
   bugReports,
@@ -790,10 +845,7 @@ function CohortOverview({
   useEffect(() => { advisorTabCache = activeTab; }, [activeTab]);
   const { score_tiers: tiers } = data;
   const tierTotal = tiers.low + tiers.mid + tiers.good + tiers.strong;
-  const needAttentionCount = data.student_roster.filter(s => {
-    const status = studentStatus(s);
-    return status === "Needs Work" || status === "No Analysis Yet";
-  }).length;
+  const needAttentionCount = data.student_roster.filter(needsAttention).length;
   const topImprovementAreas = data.top_issues.slice(0, 5);
   const studentsNeedingReview = [...data.student_roster]
     .sort((a, b) => {
@@ -804,10 +856,7 @@ function CohortOverview({
       if (as !== bs) return as - bs;
       return (new Date(a.latest_at || 0).getTime()) - (new Date(b.latest_at || 0).getTime());
     })
-    .filter(s => {
-      const status = studentStatus(s);
-      return status === "Needs Work" || status === "No Analysis Yet" || status === "Improving" || status === "On Track";
-    })
+    .filter(inReviewQueue)
     .slice(0, 6);
   // Roster sort: default = most recent activity first. Clicking a header
   // toggles direction; switching columns starts with that column's natural
@@ -1010,7 +1059,7 @@ function CohortOverview({
               className="w-[240px]"
             />
             <div className="text-xs text-muted-foreground">
-              {filtered.length} {pluralStudents(filtered.length)}
+              {rosterCountLabel(filtered)}
             </div>
           </div>
 
@@ -1044,12 +1093,15 @@ function CohortOverview({
                           {status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{fmtRelative(s.latest_at)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{lastActivityLabel(s)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground">{s.analysis_count}</TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="sm" onClick={() => onSelectStudent(s.user_id)}>
-                          {status === "Needs Work" ? "Review" : "View"}
-                        </Button>
+                        {/* Nothing of theirs to open: no scan, no résumé, no application. */}
+                        {status === "No Activity Yet" ? null : (
+                          <Button variant="ghost" size="sm" onClick={() => onSelectStudent(s.user_id)}>
+                            {status === "Needs Work" ? "Review" : "View"}
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   );

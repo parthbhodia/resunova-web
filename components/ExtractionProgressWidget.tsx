@@ -34,8 +34,9 @@ export default function ExtractionProgressWidget({
   lastUpdatedAt = null,
 }: Props) {
   const progress = computeExtractionProgress({
-    extracted: jobs.postings.extracted,
-    pending: jobs.postings.pending_extraction,
+    // All-age extracted is only the fallback for an API without the window counts.
+    extracted: jobs.postings.window_extracted ?? jobs.postings.extracted,
+    pending: jobs.postings.window_waiting ?? jobs.postings.pending_extraction,
     windowExtracted: jobs.scan_runs.extracted,
     windowDays,
     dailyExtracted: jobs.scan_runs.daily,
@@ -214,6 +215,13 @@ export default function ExtractionProgressWidget({
               );
             })}
           </ul>
+        </div>
+      )}
+
+      {(jobs.postings.window_unextractable ?? 0) > 0 && (
+        <div style={{ fontSize: 12, color: "var(--dim)", marginTop: 12 }}>
+          {fmtInt(jobs.postings.window_unextractable ?? 0)} in the window cannot be extracted (no
+          description, or failed 3 times).
         </div>
       )}
 

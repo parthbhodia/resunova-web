@@ -634,6 +634,34 @@ export function getRewriteForCategory(
   return buildFallbackRewrite(bullet.originalBullet ?? "", category);
 }
 
+/**
+ * The other categories this same rewrite is filed under.
+ *
+ * A line weak in both numbers and opening used to carry two different
+ * rewrites, one shown under each category, and only one can be applied. The
+ * scan now files ONE rewrite under each category it fixes, so the card under
+ * one category can say which other list the same rewrite clears: nobody should
+ * go looking for a second fix for a line they have just fixed.
+ *
+ * Only a category the line is listed under counts, and only when the text is
+ * the same; a different rewrite filed elsewhere is a different fix.
+ */
+export function categoriesSharingRewrite(
+  bullet: CategoryRewriteBullet,
+  category: string,
+  rewrite: string,
+): string[] {
+  const shown = rewrite.trim().replace(/\s+/g, " ");
+  if (!shown) return [];
+  const listed = new Set(Array.isArray(bullet.issueCategories) ? bullet.issueCategories : []);
+  const rewrites = bullet.categoryRewrites ?? {};
+  return CATEGORY_SCORE_KEYS.filter((key) => {
+    if (key === category || !listed.has(key)) return false;
+    const other = rewrites[key];
+    return typeof other === "string" && other.trim().replace(/\s+/g, " ") === shown;
+  });
+}
+
 export const CATEGORY_REWRITE_HINTS: Record<string, string> = {
   quantification:
     "Add a number where it helps—%, $, scale, or time saved. Not every bullet needs one; use [X%] if unknown.",

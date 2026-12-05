@@ -418,6 +418,43 @@ export function patchStructuredWithOverrides<T extends {
   return cloned;
 }
 
+type ContactKey = "email" | "phone" | "linkedin" | "github" | "location";
+
+/**
+ * Which field each contact item in the preview header is, in the order the
+ * preview draws them (AnalyzeLiveResumeBody: email, phone, LinkedIn, GitHub,
+ * then the location when the contact line does not already contain it).
+ * `header.contact.N` is keyed by that position.
+ */
+export function headerContactFields(s: {
+  email?: string; phone?: string; linkedin?: string; github?: string; location?: string;
+}): ContactKey[] {
+  const keys = (["email", "phone", "linkedin", "github"] as const)
+    .filter((k) => (s[k] ?? "").trim());
+  const contact = keys.map((k) => (s[k] ?? "").trim()).join(" | ");
+  const loc = (s.location ?? "").trim();
+  // A location with a comma is drawn as several items ("City", "State"), so
+  // its position says nothing certain; that edit stays on the page and in the
+  // PDF only, as before.
+  return loc && !loc.includes(",") && !contact.includes(loc) ? [...keys, "location"] : [...keys];
+}
+
+/** "School | Location | Dates" written back onto an education row. */
+function applyHeaderLineToEducation(
+  entry: { institution?: string; location?: string; dates?: string },
+  line: string,
+): void {
+  const parts = line.split(/\s*\|\s*/).map((p) => p.trim()).filter(Boolean);
+  if (!parts.length) return;
+  entry.institution = parts[0];
+  if (parts.length === 1) return;
+  const last = parts[parts.length - 1];
+  const lastIsDate = /\b(19|20)\d{2}\b|present|current/i.test(last);
+  if (lastIsDate) entry.dates = last;
+  const middle = parts.slice(1, lastIsDate ? -1 : undefined);
+  if (middle.length) entry.location = middle.join(", ");
+}
+
 /** Apply PATH-based inline field edits from the Tailor preview (e.g.
  *  `exp.0.bullets.2`, `proj.1.bullets.0`, `exp.0.head`, `exp.0.role`) onto the
  *  structured doc, so a preview edit reaches the scorer — the Tailor rescore
@@ -435,6 +472,15 @@ export function applyFieldOverridesToStructured<T extends {
     bullets?: string[];
   }>;
   projects?: Array<{ bullets?: string[] }>;
+  education?: Array<{ institution?: string; location?: string; dates?: string; degree?: string }>;
+  summary?: string;
+  full_name?: string;
+  headline?: string;
+  email?: string;
+  phone?: string;
+  linkedin?: string;
+  github?: string;
+  location?: string;
 }>(structured: T, fieldOverrides: Record<string, string> | undefined): T {
   if (!structured || !fieldOverrides || !Object.keys(fieldOverrides).length) return structured;
   let cloned: T | null = null;
@@ -455,6 +501,30 @@ export function applyFieldOverridesToStructured<T extends {
     if (head) {
       const entry = ensure().experience?.[Number(head[1])];
       if (entry) applyHeaderLineToExperience(entry, text);
+      continue;
+    }
+    // Header, summary and education edits. Until these were written through,
+    // an edit showed on the page and in the PDF while the saved résumé and
+    // every request built from it kept the old text.
+    if (path === "summary") { ensure().summary = text; continue; }
+    if (path === "header.name") { ensure().full_name = text; continue; }
+    if (path === "header.headline") { ensure().headline = text; continue; }
+    const contact = /^header\.contact\.(\d+)$/.exec(path);
+    if (contact) {
+      const key = headerContactFields(structured)[Number(contact[1])];
+      if (key) ensure()[key] = text;
+      continue;
+    }
+    const eduHead = /^edu\.(\d+)\.head$/.exec(path);
+    if (eduHead) {
+      const entry = ensure().education?.[Number(eduHead[1])];
+      if (entry) applyHeaderLineToEducation(entry, text);
+      continue;
+    }
+    const eduDegree = /^edu\.(\d+)\.degree$/.exec(path);
+    if (eduDegree) {
+      const entry = ensure().education?.[Number(eduDegree[1])];
+      if (entry) entry.degree = text;
       continue;
     }
     const m = /^(exp|proj)\.(\d+)\.bullets\.(\d+)$/.exec(path);

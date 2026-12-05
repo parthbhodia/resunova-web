@@ -24,6 +24,8 @@ import { getSupabaseClient, upsertUserProfile, fetchJobPrepStatuses, fetchAnalys
 import { loadProfile, saveProfile } from "@/lib/profileStorage";
 import { fetchJobDetail, prefetchJobDetail, invalidateJobDetail, fetchCompanyOptions, fetchTitleOptions, type JobDetail as JobDetailData, type CompanyOption, type TitleOption } from "@/lib/jobsApi";
 import SearchableSelect, { type SelectItem } from "@/components/SearchableSelect";
+import { fetchQueryReading, type QueryReading } from "@/lib/jobQueryReading";
+import { trackApply } from "@/lib/analytics";
 import { prefillPrepFromJob } from "@/lib/interviewPrepLaunch";
 import { useSignInDialog } from "@/components/SignInDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -36,18 +38,24 @@ import {
   type FilterSnapshot,
 } from "@/lib/jobFiltersApi";
 import CompanyLogo from "@/components/CompanyLogo";
+import { GhostChip, GhostFactsLine } from "@/components/jobs/GhostJobSignals";
+import type { GhostSignals } from "@/lib/ghostJob";
 import FeaturedCompaniesRail from "@/components/FeaturedCompaniesRail";
 import BoostPanel from "@/components/BoostPanel";
 import JobsOnboardingWizard from "@/components/JobsOnboardingWizard";
+import GuestRoleBar from "@/components/jobs/GuestRoleBar";
+import { guestRoleSelection } from "@/lib/guestRoleBar";
 import { JobTopMatchesCard } from "@/components/jobs/JobTopMatchesCard";
 import { JobAlertNudge, JobAlertsCard } from "@/components/jobs/JobAlerts";
 import { alertCriteria, useJobAlertsPref, type JobAlertsPref } from "@/lib/jobAlerts";
 import { useJobTopMatches, type JobTopMatch } from "@/lib/useJobTopMatches";
 import type { JobsBrowseSelection } from "@/lib/jobsTaxonomy";
-import { SENIORITY_BUCKET_VALS, NATIONWIDE_LOCATION, matchRoleSuggestions } from "@/lib/jobsTaxonomy";
+import { SENIORITY_BUCKET_VALS, NATIONWIDE_LOCATION, matchRoleSuggestions, titleTermsForSearch } from "@/lib/jobsTaxonomy";
+import { activeFilterNames, emptyCardCopy, outsideFiltersNote } from "@/lib/jobsEmptyState";
 import { Tip } from "@/components/ui/tip";
 import { usePrefetchOnIntent } from "@/hooks/usePrefetchOnIntent";
 import { apiFetch } from "@/lib/apiClient";
+import { notifyResumeChanged, subscribeResumeChanged } from "@/lib/resumeChange";
 
 export type FeedJob = {
   id: string;
@@ -77,6 +85,7 @@ export type FeedJob = {
   totalRequirements: number;
   titleMatch: boolean;
   locationMatch: boolean;
+  ghost?: GhostSignals | null;
 };
 
 /** Project a full JobDetail down to the FeedJob card shape — used to PIN a deep-
@@ -94,6 +103,7 @@ function detailToFeedJob(d: JobDetailData): FeedJob {
     h1bSponsor: d.h1bSponsor, h1bCertifiedCount: d.h1bCertifiedCount, h1bMedianWage: d.h1bMedianWage,
     postedAt: d.postedAt, matchScore: d.matchScore, matchedCount: d.matchedCount,
     totalRequirements: d.totalRequirements, titleMatch: false, locationMatch: false,
+    ghost: d.ghost ?? null,
   };
 }
 
@@ -505,6 +515,12 @@ function appendBrowseParams(
 type FeedReady = Extract<FeedState, { status: "ready" }>;
 const FEED_TTL_MS = 5 * 60 * 1000;
 let feedCache: { key: string; at: number; data: FeedReady } | null = null;
+// A feed ranked against the previous résumé must not be served from cache
+// after the résumé changes, including a scan saved in Analyze while this view
+// was unmounted (its 5-minute window would otherwise outlive the change).
+subscribeResumeChanged(() => {
+  feedCache = null;
+});
 // Current page index, persisted at module scope so selecting a job (which remounts
 // JobsFeed as JobsView swaps to the split layout) restores the page instead of
 // snapping back to page 1. Reset to 0 on a genuine filter/search change.
@@ -630,6 +646,12 @@ async function analyzeResumeUpload(file: File): Promise<{ seniorityGuess?: strin
   // Optional: the backend may return an inferred experience-level bucket
   // (entry|mid|senior|lead) from the résumé's tenure, used to auto-default the
   // feed's seniority filter when the user didn't pick a level. Absent → no-op.
+  // The file was read but the scan was not saved, so every surface is still
+  // scored against the previous résumé. Saying "ranked against your résumé"
+  // then would be false, so it is an error the person can retry.
+  if (json?.analysisPersisted === false) {
+    throw new Error("We read your résumé but couldn't save it, so jobs are still ranked against your previous one. Try again.");
+  }
   const guess = typeof json?.seniorityGuess === "string" ? json.seniorityGuess : undefined;
   return { seniorityGuess: guess };
 }
@@ -798,6 +820,9 @@ export default function JobsFeed({
   // 3-state eligibility filters: "any" | "required" | "exclude".
   const [clearance, setClearance] = useState<string>(() => urlInit("clearance") ?? "any");
   const [citizenship, setCitizenship] = useState<string>(() => urlInit("citizenship") ?? "any");
+  // Hide jobs open more than 90 days (the API's hide_long_open filter).
+  const [hideLongOpen, setHideLongOpen] = useState<boolean>(() => urlInit("open90") === "1");
+  const [guest, setGuest] = useState(false);
   // Role-family override for the ranked feed's role chip. null = use the résumé's
   // inferred family (default); "" = broaden to ALL roles; "data"/etc = scope to a
   // chosen family. Sent as ?feed_family= on page 0 (backend honors it there).
@@ -855,12 +880,13 @@ export default function JobsFeed({
     }
     if (clearance !== "any") entries.push(["clearance", clearance]);
     if (citizenship !== "any") entries.push(["citizenship", citizenship]);
+    if (hideLongOpen) entries.push(["hide_long_open", "1"]);
     // Featured-rail company scope. Sent as a server param like any other facet, so
     // it flows into the cache key (filterSig), the refetch, and pagination at once.
     // The backend treats it specially — overrides role-family scoping.
     if (companyFilter) entries.push(["company", companyFilter]);
     return { serverFilterEntries: entries, filterSig: entries.map(([k, v]) => `${k}=${v}`).join("&") };
-  }, [countryScope, debouncedLocation, workModels, seniorities, empType, industry, yearsBucket, clearance, citizenship, companyFilter]);
+  }, [countryScope, debouncedLocation, workModels, seniorities, empType, industry, yearsBucket, clearance, citizenship, hideLongOpen, companyFilter]);
   // Sync active filters INTO the URL so the board is shareable — a copied link
   // reproduces the exact filters for whoever opens it. Debounced; skips the first
   // mount (that would rewrite the URL we just hydrated from); reads the LIVE
@@ -883,6 +909,7 @@ export default function JobsFeed({
       put("years", yearsBucket, yearsBucket !== "any");
       put("clearance", clearance, clearance !== "any");
       put("citizenship", citizenship, citizenship !== "any");
+      put("open90", "1", hideLongOpen);
       put("date", ageFilter, ageFilter !== DEFAULT_AGE_FILTER);
       put("sort", sortBy, sortBy !== "match");
       put("score", scoreFilter, scoreFilter !== "all");
@@ -892,7 +919,7 @@ export default function JobsFeed({
     }, 350);
     return () => clearTimeout(t);
   }, [countryScope, debouncedSearch, debouncedLocation, workModels, seniorities, empType, industry,
-      yearsBucket, clearance, citizenship, ageFilter, sortBy, scoreFilter, roleQuery, companyFilter, router]);
+      yearsBucket, clearance, citizenship, hideLongOpen, ageFilter, sortBy, scoreFilter, roleQuery, companyFilter, router]);
   // Open a job WITHOUT dropping the filter params — preserve the current URL query
   // (which carries the filters) and just set view/job, so the link stays shareable
   // and the board keeps its filters when you click a card.
@@ -935,6 +962,13 @@ export default function JobsFeed({
   }, [search]);
   // Remember a committed free-text search (typed + settled via the 400ms debounce).
   useEffect(() => { if (debouncedSearch.trim()) pushRecent(debouncedSearch); }, [debouncedSearch, pushRecent]);
+  // The filters the API reads out of the settled search text, to show under the box.
+  const [queryReading, setQueryReading] = useState<QueryReading | null>(null);
+  useEffect(() => {
+    let ignore = false;
+    fetchQueryReading(debouncedSearch).then((reading) => { if (!ignore) setQueryReading(reading); });
+    return () => { ignore = true; };
+  }, [debouncedSearch]);
   const searchItems = useMemo<SelectItem[]>(() => {
     const q = search.trim();
     const items: SelectItem[] = [];
@@ -1149,9 +1183,10 @@ export default function JobsFeed({
       if (days) params.set("max_age_days", String(days));
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId); // rank against a chosen past scan
+      setGuest(!session); // the ghost-job filter is for signed-in readers (the API ignores it for a guest)
       appendBrowseParams(params, browseSel, !session); // anonymous browse uses the selected title/work-model scope; signed-in ranking uses the résumé family
       if (familyOverride !== null) params.set("feed_family", familyOverride); // role-chip pick: "" broadens to all roles, else scope to it
-      if (debouncedSearch) params.set("title_any", debouncedSearch); // search the DB by title across all roles
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|")); // search the DB by title across all roles
       serverFilterEntries.forEach(([k, v]) => params.set(k, v)); // facet filters → server (DB-wide)
       const qs = params.toString() ? `?${params.toString()}` : "";
       const resp = await apiFetch(`/api/jobs/feed${qs}`);
@@ -1237,7 +1272,7 @@ export default function JobsFeed({
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId);
       appendBrowseParams(params, browseSel, false); // relaxed fallback: no hard title/work-model scope
-      if (debouncedSearch) params.set("title_any", debouncedSearch);
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|"));
       if (companyFilter) params.set("company", companyFilter); // keep the fallback inside the company scope
       // Country scope IS applied even in the relaxed set — a US user shouldn't see
       // foreign postings in "outside your filters" (that was the Malta-under-US leak).
@@ -1322,6 +1357,7 @@ export default function JobsFeed({
     const p = (async () => {
       try {
         const { seniorityGuess } = await analyzeResumeUpload(file);
+        notifyResumeChanged();
         if (!mountedRef.current || roleQueryRef.current !== sel.role.trim()) return;
         // Auto-default the experience-level filter from the résumé when the user
         // skipped the wizard's level step ("Any") — so a new-grad isn't buried
@@ -1484,8 +1520,8 @@ export default function JobsFeed({
     locationText, workModels: [...workModels],
     seniorities: [...seniorities],
     empType, industry, yearsBucket, scoreFilter, ageFilter, search, sortBy,
-    clearance, citizenship,
-  }), [countryScope, companyFilter, familyOverride, locationText, workModels, seniorities, empType, industry, yearsBucket, scoreFilter, ageFilter, search, sortBy, clearance, citizenship]);
+    clearance, citizenship, hideLongOpen,
+  }), [countryScope, companyFilter, familyOverride, locationText, workModels, seniorities, empType, industry, yearsBucket, scoreFilter, ageFilter, search, sortBy, clearance, citizenship, hideLongOpen]);
 
   const applySnapshot = useCallback((f: Partial<FilterSnapshot>) => {
     setCountryScope(f.countryScope ?? "US");
@@ -1503,17 +1539,18 @@ export default function JobsFeed({
     setSortBy((f.sortBy as SortKey) ?? "match");
     setClearance(f.clearance ?? "any");
     setCitizenship(f.citizenship ?? "any");
+    setHideLongOpen(!!f.hideLongOpen);
   }, []);
 
   const anyFilterActive =
     !!search || !!companyFilter || !!locationText || workModels.size > 0 || seniorities.size > 0 ||
     !!empType || !!industry || yearsBucket !== "any" || scoreFilter !== "all" || ageFilter !== DEFAULT_AGE_FILTER ||
-    clearance !== "any" || citizenship !== "any";
+    clearance !== "any" || citizenship !== "any" || hideLongOpen;
 
   const clearAllFilters = useCallback(() => {
     setSearch(""); setLocationText(""); setWorkModels(new Set()); setSeniorities(new Set());
     setEmpType(""); setIndustry(""); setYearsBucket("any"); setScoreFilter("all"); setAgeFilter(DEFAULT_AGE_FILTER);
-    setClearance("any"); setCitizenship("any"); setCompanyFilter("");
+    setClearance("any"); setCitizenship("any"); setHideLongOpen(false); setCompanyFilter("");
   }, []);
 
   // Reset to the first page whenever the filtered result set changes — but NOT on
@@ -1523,7 +1560,7 @@ export default function JobsFeed({
   useEffect(() => {
     if (!filterMountRef.current) { filterMountRef.current = true; return; }
     setCurrentPage(0);
-  }, [search, companyFilter, locationText, workModels, seniorities, empType, industry, yearsBucket, clearance, citizenship, sortBy, scoreFilter, ageFilter]);
+  }, [search, companyFilter, locationText, workModels, seniorities, empType, industry, yearsBucket, clearance, citizenship, hideLongOpen, sortBy, scoreFilter, ageFilter]);
 
   // Numbered pagination over the loaded set (PAGE_SIZE per page). `serverHasMore`
   // means the backend has further pages past what we've fetched (the 600-cap is
@@ -1639,6 +1676,17 @@ export default function JobsFeed({
   const fallbackSettled = fallback.key === fallbackFkey && !fallback.loading;
   const mainEmpty = state.status === "ready" && state.jobs.length === 0;
   const showEmptyCard = mainEmpty && fallbackSettled && fallback.jobs.length === 0;
+  // The filters that are on, named, so an empty result says which ones to drop.
+  const filterNames = activeFilterNames({
+    experience: SENIORITY_BUCKETS.filter((b) => seniorities.has(b.key)).map((b) => b.label),
+    workModels: WORK_MODELS.filter((w) => workModels.has(w.key)).map((w) => w.label),
+    age: ageFilter !== DEFAULT_AGE_FILTER ? (AGE_FILTERS.find((f) => f.key === ageFilter)?.label ?? null) : null,
+    jobType: empType ? (EMPLOYMENT_OPTIONS.find((o) => o.key === empType)?.label ?? null) : null,
+    location: locationText.trim() || null,
+    more: (yearsBucket !== "any" ? 1 : 0) + (industry ? 1 : 0) + (state.status === "ready" && state.ranked && scoreFilter !== "all" ? 1 : 0)
+      + (clearance !== "any" ? 1 : 0) + (citizenship !== "any" ? 1 : 0) + (hideLongOpen ? 1 : 0),
+  });
+  const emptyCopy = emptyCardCopy(debouncedSearch, filterNames);
   const showFeedLoading = mainEmpty && !fallbackSettled && fallback.jobs.length === 0;
 
   // Fetch the next backend page and append (dedup by id). Mirrors loadFeed's
@@ -1653,7 +1701,7 @@ export default function JobsFeed({
       if (roleQuery) params.set("role", roleQuery);
       if (rankAnalysisId) params.set("analysis_id", rankAnalysisId); // keep paging ranked against the same scan
       appendBrowseParams(params, browseSel, false); // ranked paging: match loadFeed's scope (no wizard hard filters)
-      if (debouncedSearch) params.set("title_any", debouncedSearch); // page the same DB search
+      if (debouncedSearch) params.set("title_any", titleTermsForSearch(debouncedSearch).join("|")); // page the same DB search
       serverFilterEntries.forEach(([k, v]) => params.set(k, v)); // page the same facet filters
       params.set("offset", String(state.nextOffset));
       params.set("feed_family", state.feedFamily ?? "");
@@ -1779,6 +1827,16 @@ export default function JobsFeed({
       {/* "Top companies hiring" rail — recognizable companies with live roles,
           shown on landing in every signed-in state (ranked, browse, needs-role).
           Clicking a tile scopes the feed to that company. */}
+      {/* Signed-out visitors get one question above the feed, never in front of
+          it: picking a role narrows the jobs they can already see. */}
+      {!listMode && guest && (state.status === "ready" || state.status === "loading") && (
+        <GuestRoleBar
+          currentRole={browseSel?.role ?? ""}
+          onPick={(role) => submitBrowse(guestRoleSelection(role, browseSel))}
+          isMobile={isMobile}
+        />
+      )}
+
       {!listMode && (
         <FeaturedCompaniesRail selected={companyFilter} onSelect={handleCompanySelect} />
       )}
@@ -1883,7 +1941,7 @@ export default function JobsFeed({
                 onSelect={onSearchSelect}
                 items={searchItems}
                 placeholder="Search role, title, or company…"
-                emptyHint="Keep typing to search this text"
+                emptyHint={search.trim().length >= 3 ? "No matching job titles. The results search for these words anyway." : "Keep typing to search this text"}
               />
               {revalidating && (
                 <span aria-hidden style={{
@@ -1907,6 +1965,21 @@ export default function JobsFeed({
               <LocationPicker value={locationText} onChange={setLocationText} />
             </FilterMenu>
           </div>
+
+          {/* What the API read out of the typed search ("over 200k remote"). It
+              filters on these by itself, so say so. */}
+          {queryReading && (
+            <div role="status" data-testid="query-reading" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, fontSize: 13, color: "var(--muted)" }}>
+              <span>From your search:</span>
+              {queryReading.labels.map((label) => (
+                <span key={label} style={{ fontWeight: 600, color: "var(--accent-ink)", background: "var(--accent-bg)", padding: "3px 10px", borderRadius: 999 }}>
+                  {label}
+                </span>
+              ))}
+              {queryReading.text && <span>Searching for “{queryReading.text}”.</span>}
+              {queryReading.hidesUnpaid && <span style={{ color: "var(--dim)" }}>Jobs that don&apos;t list pay are hidden.</span>}
+            </div>
+          )}
 
           {/* Row 2 — filter dropdowns. One swipeable line on phones (see
               .rn-scroll-rail); wraps as before on desktop. */}
@@ -1937,10 +2010,17 @@ export default function JobsFeed({
 
             <FilterMenu
               label="More"
-              count={(yearsBucket !== "any" ? 1 : 0) + (industry ? 1 : 0) + (state.ranked && scoreFilter !== "all" ? 1 : 0) + (clearance !== "any" ? 1 : 0) + (citizenship !== "any" ? 1 : 0)}
-              onClear={() => { setYearsBucket("any"); setIndustry(""); setScoreFilter("all"); setClearance("any"); setCitizenship("any"); }}
+              count={(yearsBucket !== "any" ? 1 : 0) + (industry ? 1 : 0) + (state.ranked && scoreFilter !== "all" ? 1 : 0) + (clearance !== "any" ? 1 : 0) + (citizenship !== "any" ? 1 : 0) + (hideLongOpen ? 1 : 0)}
+              onClear={() => { setYearsBucket("any"); setIndustry(""); setScoreFilter("all"); setClearance("any"); setCitizenship("any"); setHideLongOpen(false); }}
               width={210}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--dim)", padding: "2px 9px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>🔒 Security clearance</div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--dim)", padding: "2px 9px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>Job age</div>
+              <MenuOption label="Any" selected={!hideLongOpen} onClick={() => setHideLongOpen(false)} />
+              <MenuOption
+                label={guest ? "🔒 Hide jobs open over 90 days" : "Hide jobs open over 90 days"}
+                selected={hideLongOpen}
+                onClick={() => (guest ? openSignIn({ ask: "ghost_check" }) : setHideLongOpen(true))}
+              />
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--dim)", padding: "8px 9px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>🔒 Security clearance</div>
               <MenuOption label="Any" selected={clearance === "any"} onClick={() => setClearance("any")} />
               <MenuOption label="Required only" selected={clearance === "required"} onClick={() => setClearance("required")} />
               <MenuOption label="Exclude (no clearance)" selected={clearance === "exclude"} onClick={() => setClearance("exclude")} />
@@ -2110,9 +2190,9 @@ export default function JobsFeed({
         {showEmptyCard && (
           <Card>
             <CardContent style={{ padding: "40px 28px", textAlign: "center" }}>
-              <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", margin: 0 }}>No openings in this window</h2>
+              <h2 style={{ fontSize: 16, fontWeight: 600, color: "var(--text)", margin: 0 }}>{emptyCopy.title}</h2>
               <p style={{ fontSize: 14, color: "var(--muted)", margin: "10px auto 0", maxWidth: 440 }}>
-                Try a wider posting-age filter above; the feed is restocked by daily scans of company career boards.
+                {emptyCopy.body}
               </p>
             </CardContent>
           </Card>
@@ -2183,9 +2263,7 @@ export default function JobsFeed({
                 Outside your filters
               </h3>
               <span style={{ fontSize: 13, color: "var(--muted)" }}>
-                {debouncedSearch
-                  ? `Matches for “${debouncedSearch}” beyond your current date / location / filters`
-                  : "Roles beyond your current date / location / filters"}
+                {outsideFiltersNote(debouncedSearch, filterNames)}
               </span>
             </div>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -2345,7 +2423,9 @@ const JobCard = memo(function JobCard({
             {job.location && <span>· {job.location}</span>}
             {posted && <span>· {posted}</span>}
           </div>
+          <GhostFactsLine ghost={job.ghost} />
           <div style={{ display: "flex", gap: 6, marginTop: 7, flexWrap: "wrap" }}>
+            <GhostChip ghost={job.ghost} />
             {reasonChip && (
               <Badge style={{ fontSize: 11, background: "var(--surface2)", color: "var(--muted)", border: "1px solid var(--surface2)" }}>
                 {reasonChip}
@@ -2426,7 +2506,7 @@ const JobCard = memo(function JobCard({
               href={job.url}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={(e) => { e.stopPropagation(); onApply(job.id); }}
+              onClick={(e) => { e.stopPropagation(); trackApply("apply_click", "feed", job); onApply(job.id); }}
               style={{
                 fontSize: 13, fontWeight: 600, padding: "7px 14px", borderRadius: 8, textAlign: "center",
                 flex: isMobile ? "1 1 100%" : undefined,

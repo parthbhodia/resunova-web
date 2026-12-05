@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gapFixEmptyError, withOneRetryOnFailure } from "@/lib/gapFixEmptyReason";
+import { gapFixEmptyError, gapFixFailureIsFinal, withOneRetryOnFailure } from "@/lib/gapFixEmptyReason";
 
 /**
  * Which empty gap-fix responses are OUR failures, and which are honest ends.
@@ -80,5 +80,44 @@ describe("withOneRetryOnFailure", () => {
     const out = await withOneRetryOnFailure(fn);
     expect(calls()).toBe(2);
     expect(out.failure).toBe("our miss again");
+  });
+});
+
+describe("a requirement that is a credential", () => {
+  // The API refuses a degree, license, certification or clearance in every
+  // mode, before any rewrite is tried. The empty state's "tell us what you
+  // did" form would send the same request to the same refusal.
+  it("gets its own words, in the protector's voice", () => {
+    const msg = gapFixEmptyError("credential");
+    expect(msg).toMatch(/credential/i);
+    expect(msg).toMatch(/Education or Certifications/);
+    expect(msg).not.toMatch(/try again/i);
+    expect(msg).not.toMatch(/\s—\s/);
+  });
+
+  it("is final, and nothing else is", () => {
+    expect(gapFixFailureIsFinal("credential")).toBe(true);
+    for (const r of ["no_llm_output", "all_filtered", "none_proposed", "not_evidenced", undefined]) {
+      expect(gapFixFailureIsFinal(r)).toBe(false);
+    }
+  });
+
+  it("is not asked again", async () => {
+    let calls = 0;
+    const out = await withOneRetryOnFailure(async () => {
+      calls += 1;
+      return { failure: "a credential", final: true };
+    });
+    expect(calls).toBe(1);
+    expect(out.failure).toBe("a credential");
+  });
+
+  it("a retryable failure is still asked once more", async () => {
+    let calls = 0;
+    await withOneRetryOnFailure(async () => {
+      calls += 1;
+      return { failure: "outage", final: false };
+    });
+    expect(calls).toBe(2);
   });
 });

@@ -76,6 +76,7 @@ describe("every post has a conversion path", () => {
       "/skills-for-resume/",
       "/blog/",
       "/refer/",
+      "/interview-prep/",
     ]);
     const views = new Set(["home", "analyze", "builder", "jobs", "library", "cover-letter", "profile", "account"]);
 

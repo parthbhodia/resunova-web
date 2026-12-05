@@ -12,6 +12,8 @@ export const LAST_SEEN_SENT_REFERRAL_KEY = "rn_last_seen_sent_referral_at_v1";
 export const TOASTED_REFERRAL_KEY = "rn_toasted_referral_ids_v1";
 export const TOASTED_SENT_REFERRAL_KEY = "rn_toasted_sent_referral_ids_v1";
 export const TOASTED_REWARD_KEY = "rn_toasted_reward_ids_v1";
+/** Notices whose toast already fired. NOT the same as dismissed: see readToastedNoticeIds. */
+export const TOASTED_NOTICE_KEY = "rn_toasted_notices_v1";
 export const REFERRAL_INBOX_POLL_MS = 60_000;
 
 /**
@@ -30,6 +32,13 @@ export type ProductNotice = {
   body: string;
   href: string;
   cta: string;
+  /**
+   * When it went live, ISO. Present for an announcement written in the admin
+   * dashboard (its `starts_at`); ABSENT for one written in code below, because
+   * "since the release that shipped this array" is not a time anyone means.
+   * Optional on purpose: the bell renders a timestamp only where one exists.
+   */
+  at?: string;
 };
 
 export const PRODUCT_NOTICES: ProductNotice[] = [
@@ -65,16 +74,95 @@ let inboxOpen = false;
 const inboxRefreshers = new Set<() => void>();
 const sentRefreshers = new Set<() => void>();
 
-export function pendingProductNotice(dismissedIds: readonly string[]): ProductNotice | null {
-  return PRODUCT_NOTICES.find((notice) => !dismissedIds.includes(notice.id)) ?? null;
+/**
+ * The notice the BELL should carry: the first one this person has not
+ * dismissed. Announcements from the admin dashboard come first (newest first,
+ * as read), then the notices written in code above.
+ *
+ * ⚠️ Dismissal only. A notice whose toast has already fired still belongs in
+ * the inbox; see pendingToastNotice for the other half.
+ */
+export function pendingProductNotice(
+  dismissedIds: readonly string[],
+  announcements: readonly ProductNotice[] = [],
+): ProductNotice | null {
+  return [...announcements, ...PRODUCT_NOTICES].find((notice) => !dismissedIds.includes(notice.id)) ?? null;
 }
+
+/**
+ * The notice the TOAST should interrupt with: the bell's notice, unless it has
+ * already interrupted this browser once.
+ *
+ * Deriving it from the bell's notice rather than scanning the list again keeps
+ * one ordering rule. A toast can never show something the bell is not also
+ * carrying, which is what makes "I saw a toast but the bell is empty"
+ * unexpressible.
+ */
+export function pendingToastNotice(
+  bellNotice: ProductNotice | null,
+  toastedIds: readonly string[],
+): ProductNotice | null {
+  if (!bellNotice) return null;
+  return toastedIds.includes(bellNotice.id) ? null : bellNotice;
+}
+
+/**
+ * What SORT of thing a bell row is, which is the one question its words answer
+ * only after you have read them.
+ *
+ * Deliberately coarse. "Someone asked you for a referral" and "you were
+ * referred" are different directions, and their TITLES already say so — the
+ * icon's job is the altitude above that: is this product news, or is this about
+ * a referral. Splitting it finer would add a channel the words already carry.
+ */
+export type NotificationKind = "announcement" | "referral";
 
 export type AppNotification = {
   id: string;
   title: string;
   body: string;
   href: string;
+  kind: NotificationKind;
+  /**
+   * ISO, and absent wherever the source genuinely has no single time: a notice
+   * written in code, or the rewards row, which aggregates N awards. Never
+   * invented — a made-up timestamp on a notification is worse than none.
+   */
+  at?: string;
 };
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * "2h ago" for a bell row, or null when there is nothing honest to say.
+ *
+ * ⚠️ A ROW A FEW MINUTES IN THE FUTURE IS CLOCK SKEW, NOT A SCHEDULED ITEM.
+ * RLS only ever returns announcements that are live right now, so `starts_at`
+ * ahead of the browser's clock means the two clocks disagree; reading it as
+ * "in 3 minutes" would be the only wrong thing on the row. Further ahead than
+ * the tolerance and we say nothing rather than guess.
+ */
+export function relativeTime(iso: string | null | undefined, now: number = Date.now()): string | null {
+  if (typeof iso !== "string") return null;
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return null;
+  const delta = now - then;
+  if (delta < -5 * MINUTE_MS) return null;
+  if (delta < MINUTE_MS) return "Just now";
+  if (delta < HOUR_MS) return `${Math.floor(delta / MINUTE_MS)}m ago`;
+  if (delta < DAY_MS) return `${Math.floor(delta / HOUR_MS)}h ago`;
+  if (delta < 2 * DAY_MS) return "Yesterday";
+  if (delta < 7 * DAY_MS) return `${Math.floor(delta / DAY_MS)}d ago`;
+  return new Date(then).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** The moment an inbox row is news: when it was nudged, else when it arrived. */
+function referralRowAt(row: CompanyReferralRequest, isNudge: boolean): string | undefined {
+  const at = isNudge ? row.lastNudgedAt || row.createdAt : row.createdAt;
+  return typeof at === "string" && at ? at : undefined;
+}
 
 export type NotificationFeed = {
   count: number;
@@ -115,6 +203,11 @@ export function notificationFeed(input: {
   /** Live (non-revoked) ledger rows, for the rewards row on the bell. */
   rewardUnread?: number | undefined;
   rewardDays?: number | undefined;
+  /**
+   * Referral desks that opened recently (lib/deskAlerts.ts). Built there and
+   * passed through, so the follow rule and the 14-day window live in one place.
+   */
+  deskItems?: readonly AppNotification[];
 }): NotificationFeed {
   const items: AppNotification[] = [];
   if (input.notice) {
@@ -123,13 +216,22 @@ export function notificationFeed(input: {
       title: input.notice.title,
       body: input.notice.body,
       href: input.notice.href,
+      kind: "announcement",
+      at: input.notice.at,
     });
   }
 
   const inboxRows = input.inboxRows ?? [];
   for (const row of inboxRows) {
-    const copy = inboxNotificationCopy(row, input.inboxCompany ?? "", isFreshReferralNudge(row, input.inboxLastSeenAt ?? null));
-    items.push({ id: `${REFERRAL_ITEM_PREFIX}inbox:${row.id}`, href: REFERRAL_HREF, ...copy });
+    const isNudge = isFreshReferralNudge(row, input.inboxLastSeenAt ?? null);
+    const copy = inboxNotificationCopy(row, input.inboxCompany ?? "", isNudge);
+    items.push({
+      id: `${REFERRAL_ITEM_PREFIX}inbox:${row.id}`,
+      href: REFERRAL_HREF,
+      kind: "referral",
+      at: referralRowAt(row, isNudge),
+      ...copy,
+    });
   }
 
   const outcomeRows = input.outcomeRows ?? [];
@@ -137,9 +239,14 @@ export function notificationFeed(input: {
     items.push({
       id: `${REFERRAL_ITEM_PREFIX}outcome:${row.id}:${row.status}`,
       href: REFERRAL_HREF,
+      kind: "referral",
+      at: row.updatedAt || row.createdAt || undefined,
       ...outcomeNotificationCopy(row),
     });
   }
+
+  const deskItems = input.deskItems ?? [];
+  items.push(...deskItems);
 
   const rewardUnread = finiteCount(input.rewardUnread);
   if (rewardUnread > 0) {
@@ -154,11 +261,15 @@ export function notificationFeed(input: {
         ? `${rewardDaysLabel(days)} from referrals so far.`
         : "You earned Pro days by referring candidates.",
       href: REFERRAL_HREF,
+      kind: "referral",
+      // No `at` on purpose: this row stands for N awards, so there is no one
+      // moment it happened. Stamping it with the newest would date the row by
+      // its most recent member and read as the time of all of them.
     });
   }
 
   return {
-    count: (input.notice ? 1 : 0) + inboxRows.length + outcomeRows.length + rewardUnread,
+    count: (input.notice ? 1 : 0) + inboxRows.length + outcomeRows.length + deskItems.length + rewardUnread,
     items,
   };
 }
@@ -577,6 +688,38 @@ export function rememberDismissedNotice(id: string): string[] {
   const next = Array.from(new Set([...readDismissedNoticeIds(), id]));
   try {
     window.localStorage.setItem(DISMISSED_NOTICES_KEY, JSON.stringify(next));
+  } catch {
+    /* private mode */
+  }
+  return next;
+}
+
+/**
+ * Notices whose TOAST has already interrupted this reader.
+ *
+ * ⚠️ THIS IS NOT DISMISSAL, AND THE DIFFERENCE IS THE BUG IT FIXES. Closing a
+ * toast used to call persistDismissedNotice, the identical function the bell
+ * calls when you dismiss from the inbox, so shutting an interruption silently
+ * emptied the inbox of that item. A founder posted an announcement, closed its
+ * toast, and the bell was blank from then on: "the notification is not
+ * working."
+ *
+ * Referrals already had this split (TOASTED_REFERRAL_KEY and friends) and
+ * announcements never got it. Toasted = stop interrupting me. Dismissed =
+ * remove it from my inbox. Only the second is a decision about the item.
+ *
+ * Local only, like the other TOASTED_* keys: being interrupted is a property
+ * of this browser, not of the account.
+ */
+export function readToastedNoticeIds(): string[] {
+  if (typeof window === "undefined") return [];
+  return readStringList(window.localStorage, TOASTED_NOTICE_KEY);
+}
+
+export function rememberToastedNotice(id: string): string[] {
+  const next = Array.from(new Set([...readToastedNoticeIds(), id]));
+  try {
+    window.localStorage.setItem(TOASTED_NOTICE_KEY, JSON.stringify(next));
   } catch {
     /* private mode */
   }

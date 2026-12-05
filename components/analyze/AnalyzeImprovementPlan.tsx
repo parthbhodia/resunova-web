@@ -7,6 +7,7 @@
 
 import React from "react";
 import JobSearchActivationWidget from "@/components/JobSearchActivationWidget";
+import { rolesFromResume } from "@/lib/jobsTaxonomy";
 import { Badge } from "@/components/ui/badge";
 import { countBulletsInCategory, type CategoryAssignmentOptions } from "@/lib/analysisCategoryMatch";
 import type { AnalyzeRecord } from "@/lib/supabase";
@@ -35,6 +36,8 @@ interface AnalyzeImprovementPlanProps {
   resolvedBulletIndices: Set<number>;
   azHistory: AnalyzeRecord[];
   azHistoryRows: React.ReactNode;
+  /** The "Fix all N lines" card, shown first: it is the one primary action here. */
+  fixEverything?: React.ReactNode;
 }
 
 export default function AnalyzeImprovementPlan({
@@ -57,12 +60,19 @@ export default function AnalyzeImprovementPlan({
   resolvedBulletIndices,
   azHistory,
   azHistoryRows,
+  fixEverything = null,
 }: AnalyzeImprovementPlanProps) {
   return (
     <>
+          {/* The way to a higher score comes first: it is what the person came
+              for, and the job prompt below is tall enough to push anything
+              under it off the first screen. */}
+          {fixEverything}
+
           {/* Job search activation — shown once after first scan if roles not set */}
           {showJobActivation && (
             <JobSearchActivationWidget
+              resumeRoles={rolesFromResume(result?.structuredResume)}
               onActivated={(_roles, _locs) => {
                 setShowJobActivation(false);
                 setFeedbackToast("Job preferences saved — check the Jobs tab for matching openings.");
@@ -81,7 +91,7 @@ export default function AnalyzeImprovementPlan({
                 Save a version
               </div>
               <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.45, marginBottom: 10 }}>
-                Saves your applied edits as a new version in this résumé&rsquo;s history, with the updated estimated score. Restore any earlier version from history anytime.
+                Saves your applied edits as a new version in this résumé&rsquo;s history, with its updated score. Restore any earlier version from history anytime.
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <button

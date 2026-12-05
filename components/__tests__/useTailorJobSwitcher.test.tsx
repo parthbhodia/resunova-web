@@ -166,4 +166,45 @@ describe("useTailorJobSwitcher", () => {
     expect(restored.work.result?.folder).toBe("tailor_match_stripe");
     expect(useTailorWorkspaceStore.getState().activeJob()?.work.result?.folder).toBe("tailor_match_stripe");
   });
+
+  it("keeps a scan's loader across a nav round trip and shows the match when it lands", () => {
+    // Page one starts a scan, then the user goes to another nav item.
+    const loaders: boolean[] = [];
+    const page = () => {
+      const apply = vi.fn();
+      const onLeave = vi.fn(() => {
+        const { activeId, inflight } = useTailorWorkspaceStore.getState();
+        loaders.push(inflight.scan.includes(activeId));
+      });
+      const hook = renderHook(() =>
+        useTailorJobSwitcher({
+          getWork: () => fields({ company: "Stripe", jd: "Design systems" }),
+          apply,
+          onLeave,
+        }),
+      );
+      act(() => hook.result.current.bootTailorJobs());
+      return { apply, ...hook };
+    };
+    const first = page();
+    const id = useTailorWorkspaceStore.getState().activeId;
+    act(() => useTailorWorkspaceStore.getState().setInflight(id, "scan", true));
+    first.unmount();
+
+    // Coming back: a new page mounts while the request is still out.
+    loaders.length = 0;
+    const second = page();
+    expect(loaders.at(-1)).toBe(true);
+
+    // The request, still owned by the old page's closure, lands in the store.
+    act(() => {
+      useTailorWorkspaceStore.getState().patch(id, { result: match });
+      useTailorWorkspaceStore.getState().setInflight(id, "scan", false);
+    });
+
+    expect(loaders.at(-1)).toBe(false);
+    const shown = second.apply.mock.calls.at(-1)?.[0] as TailorJobTarget;
+    expect(shown.id).toBe(id);
+    expect(shown.work.result?.folder).toBe("tailor_match_stripe");
+  });
 });

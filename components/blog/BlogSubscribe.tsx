@@ -91,7 +91,7 @@ export default function BlogSubscribe({
         Get the next one
       </h2>
       <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.6, margin: "0 0 16px", maxWidth: 520 }}>
-        We publish what about 270,000 live job postings actually say: salary disclosure, ghost listings, what
+        We publish what 1M+ live job postings actually say: salary disclosure, ghost listings, what
         employers really require. No newsletter filler, and we don&apos;t send often.
       </p>
 

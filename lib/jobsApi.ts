@@ -5,6 +5,7 @@
  */
 import { readCache, writeCache, invalidateCache } from "@/lib/clientCache";
 import { apiFetch, accessToken } from "@/lib/apiClient";
+import type { GhostSignals } from "@/lib/ghostJob";
 
 export type RequirementItem = {
   canonical: string;
@@ -40,6 +41,8 @@ export type JobFeedItem = {
   /** How many applied. null = unknown; UI shows "Less than 25" when <25. */
   applicantCount: number | null;
   postedAt: string | null;
+  /** Ghost-job facts and label (absent when the API could not work them out). */
+  ghost?: GhostSignals | null;
   matchScore: number;
   matchedCount: number;
   totalRequirements: number;
@@ -88,6 +91,8 @@ export type JobDetail = {
   h1bMedianWage: number | null;
   applicantCount: number | null;
   postedAt: string | null;
+  /** Signed-in readers only; null or absent means nothing to say. */
+  ghost?: GhostSignals | null;
   isActive: boolean;
   jdText: string;
   resumeAnalysisId: string | null;

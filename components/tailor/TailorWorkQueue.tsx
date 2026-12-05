@@ -58,6 +58,53 @@ export type QueueItemAction =
   | "no_action"
   | "no_fabrication";
 
+/**
+ * An open employer-context row the posting's own requirement list types as
+ * domain knowledge. Such a row can be ticked for "Improve selected", which
+ * the server answers with a sentence for the summary when the résumé does
+ * not show that field (tailor/domain_line.py).
+ *
+ * Untyped context rows ("advertisers", "object-oriented programming") stay
+ * unselectable: the rater files any employer word there, and a sentence of
+ * aim built from "advertisers" says nothing. The server accepts both; the
+ * page is stricter on purpose, because ticking is what makes the pass write.
+ */
+/**
+ * Undo on an applied row, two steps like the change list's, so a stray click
+ * does not take back work. Founder, 2026-12-05: "there is no way to undo it ?"
+ * Undo existed only in the change list below the queue.
+ */
+function RowUndo({ onUndo }: { onUndo: () => void }) {
+  const [asking, setAsking] = React.useState(false);
+  const link: React.CSSProperties = {
+    border: 0, background: "none", padding: 0, cursor: "pointer", fontSize: FS.small,
+    textDecoration: "underline", textUnderlineOffset: 3,
+  };
+  return (
+    <span style={{ display: "flex", gap: 12, alignItems: "baseline", marginTop: 6 }}>
+      {asking ? (
+        <>
+          <button type="button" style={{ ...link, color: "var(--red-ink, #b42318)", fontWeight: FW.semibold }} onClick={onUndo}>
+            Undo it
+          </button>
+          <button type="button" style={{ ...link, color: "var(--muted)" }} onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+        </>
+      ) : (
+        <button type="button" style={{ ...link, color: "var(--accent-ink, var(--accent))" }} onClick={() => setAsking(true)}>
+          Undo this change
+        </button>
+      )}
+    </span>
+  );
+}
+
+export function isFieldRow(it: QueueItem): boolean {
+  if (it.kind !== "contextual" || it.status !== "queued") return false;
+  return (it.reqType ?? "").trim().toLowerCase() === "domain_knowledge";
+}
+
 export function itemAction(
   it: QueueItem,
   /** Present on scorer rows. Absent ⇒ unchanged behaviour for legacy callers. */
@@ -474,6 +521,7 @@ export function TailorWorkQueue({
   expandedIds,
   renderExpansion,
   appliedChangeFor,
+  undoFor,
   onSeeInResume,
   canSeeInResume,
 }: {
@@ -509,6 +557,8 @@ export function TailorWorkQueue({
    * as before.
    */
   appliedChangeFor?: (name: string) => { before: string; after: string } | null;
+  /** Undo for an applied row, where the row is; null when it has no change to undo. */
+  undoFor?: (name: string) => (() => void) | null;
   /**
    * "See it in your résumé →" on rows whose TERM is already in the document
    * (the Teal pattern, founder-approved via the tailor-v8 mockup). Scrolls
@@ -558,7 +608,12 @@ export function TailorWorkQueue({
   const selectable = filtered.filter(isSelectable);
   // Open rows a bulk pass deliberately skips. Named here so the header can say
   // so rather than leaving the user to notice the count not adding up.
-  const selected = selectable.filter((it) => selectedIds.has(it.id));
+  // A field row (the employer's field) is never swept up by the default pass
+  // or by a band's "All", but it can be ticked: the pass then answers it with
+  // a sentence for the summary (founder, 2026-12-05).
+  const selected = filtered.filter(
+    (it) => (isSelectable(it) || isFieldRow(it)) && selectedIds.has(it.id),
+  );
 
   /**
    * The ranking, which used to live up in the score card.
@@ -871,7 +926,7 @@ export function TailorWorkQueue({
           // make and renders without one.
           const working = it.id === workingId || Boolean(workingIds?.has(it.id));
           const detailOpen = detailIds.has(it.id);
-          const canSelect = it.status === "queued" && it.kind !== "contextual";
+          const canSelect = it.status === "queued" && (it.kind !== "contextual" || isFieldRow(it));
           return (
             <li
               key={it.id}
@@ -1084,14 +1139,17 @@ export function TailorWorkQueue({
                   (() => {
                     const change = appliedChangeFor(it.name);
                     if (!change) {
+                      const undo = undoFor?.(it.name) ?? null;
                       return (
                         <span style={{ display: "block", fontSize: FS.small, color: "var(--muted)", marginTop: 4, maxWidth: "52ch", lineHeight: 1.45 }}>
                           A later fix rewrote the same line, so this one&rsquo;s exact text
                           is no longer separately visible. The requirement stays counted;
                           run Fix again if you want its wording back.
+                          {undo ? <RowUndo onUndo={undo} /> : null}
                         </span>
                       );
                     }
+                    const undo = undoFor?.(it.name) ?? null;
                     return (
                       <span style={{ display: "block", fontSize: FS.small, marginTop: 5, maxWidth: "56ch", lineHeight: 1.5 }}>
                         {change.before ? (
@@ -1102,6 +1160,7 @@ export function TailorWorkQueue({
                         <span style={{ display: "block", color: "var(--text)", marginTop: 3 }}>
                           <b style={{ fontWeight: FW.bold }}>Now:</b> <AppliedChangeText change={change} />
                         </span>
+                        {undo ? <RowUndo onUndo={undo} /> : null}
                       </span>
                     );
                   })()

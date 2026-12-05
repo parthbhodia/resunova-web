@@ -45,6 +45,12 @@ export type PublicJob = {
   industry: string | null;
   /** ISO-2 code for a posting outside the US; null for US or unknown. */
   country?: string | null;
+  /** "entry" | "mid" | "senior" | … as the API classified it; null when unknown. */
+  seniority?: string | null;
+  /** "listing" when the ATS stated the pay, "jd" when it was read from the text. */
+  salarySource?: string | null;
+  /** Requirements extracted from the posting; 0 when none were. */
+  totalRequirements?: number;
 };
 
 /** The API could not be reached or answered something this module does not understand. */
@@ -55,15 +61,19 @@ export class PublicJobsUnavailableError extends Error {
   }
 }
 
-/** A posting page is rebuilt at most this often. */
-export const JOB_REVALIDATE_SECONDS = 3600;
+/**
+ * A posting page is rebuilt at most this often: once a day.
+ *
+ * Crawlers walk the ~20,000 job URLs in the sitemap around the clock, and each
+ * rebuild is a Vercel function call plus API requests. A posting rarely
+ * changes within a day. The cost: a posting that closes can stay up for up to
+ * a day before its page turns into a 404.
+ */
+export const JOB_REVALIDATE_SECONDS = 86400;
 /** The listing and the sitemap move faster than any one posting. */
 export const INDEX_REVALIDATE_SECONDS = 900;
 /** Give up on a hung API well inside the platform's function limit. */
 export const FETCH_TIMEOUT_MS = 8000;
-
-/** Same window and cap the build-time snapshot used, so the listing is the same size. */
-const INDEX_QUERY = "max_age_days=30&max_postings=1000";
 
 export function jobHref(id: string): string {
   return `/jobs/${encodeURIComponent(id)}`;
@@ -80,13 +90,13 @@ function apiBase(): string {
   return "http://localhost:8765";
 }
 
-async function getFromApi(path: string, revalidate: number): Promise<Response> {
+async function getFromApi(path: string, revalidate: number, timeoutMs = FETCH_TIMEOUT_MS): Promise<Response> {
   const url = `${apiBase()}${path}`;
   try {
     return await fetch(url, {
       headers: { accept: "application/json" },
       next: { revalidate },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -126,6 +136,9 @@ function fromDetail(raw: Record<string, unknown>, requestedId: string): PublicJo
     employmentType: strOrNull(raw.employmentType),
     industry: strOrNull(raw.industry),
     country: strOrNull(raw.country),
+    seniority: strOrNull(raw.seniority),
+    salarySource: strOrNull(raw.salarySource),
+    totalRequirements: numOrNull(raw.totalRequirements) ?? 0,
   };
 }
 
@@ -175,49 +188,132 @@ export function isIndexablePosting(job: PublicJob): boolean {
   );
 }
 
-function fromIndexRow(raw: unknown): PublicJob | null {
-  if (!raw || typeof raw !== "object") return null;
-  const r = raw as Record<string, unknown>;
-  const id = str(r.id);
-  if (!isPostingId(id)) return null;
-  return {
-    id,
-    title: str(r.title),
-    company: str(r.company),
-    companySlug: str(r.companySlug),
-    companyDomain: str(r.companyDomain),
-    url: str(r.url),
-    location: str(r.location),
-    postedAt: strOrNull(r.postedAt),
-    description: str(r.description),
-    salaryMin: numOrNull(r.salaryMin),
-    salaryMax: numOrNull(r.salaryMax),
-    salaryCurrency: strOrNull(r.salaryCurrency),
-    salaryPeriod: strOrNull(r.salaryPeriod),
-    workModel: strOrNull(r.workModel),
-    employmentType: strOrNull(r.employmentType),
-    industry: strOrNull(r.industry),
-    country: null,
-  };
-}
-
-export type PublicJobIndex = { jobs: PublicJob[]; generatedAt: string | null };
+export type SitemapJobs = { jobs: { id: string; postedAt: string | null }[]; generatedAt: string | null };
 
 /**
- * The freshest public postings, for the `/jobs/` listing and the sitemap.
- * Throws when the API cannot be reached: an empty list caused by an outage
- * must not be cached as if the board were empty.
+ * The API reads this list from the database 1,000 rows at a time: 10.7 s for
+ * 20,000 when timed from a developer machine. Only the sitemap waits for it.
  */
-export const fetchPublicJobIndex = cache(async (): Promise<PublicJobIndex> => {
-  const path = `/api/seo/jobs?${INDEX_QUERY}`;
-  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
+export const SITEMAP_TIMEOUT_MS = 30_000;
+
+/**
+ * Postings for the sitemap: ids and dates only, up to 20,000.
+ *
+ * There is no fallback. The full list with descriptions (`GET /api/seo/jobs`,
+ * about 5 MB) was retired after reading it once per render cost a week of
+ * Railway egress; a 404 here is an outage like any other and throws.
+ */
+export async function fetchSitemapJobs(): Promise<SitemapJobs> {
+  const path = "/api/seo/job-urls?max_age_days=90&max_urls=20000";
+  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS, SITEMAP_TIMEOUT_MS);
   if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
 
   const body = await readJson(res, path);
   const rows = body && typeof body === "object" ? (body as Record<string, unknown>).jobs : undefined;
   if (!Array.isArray(rows)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
 
-  const jobs = rows.map(fromIndexRow).filter((j): j is PublicJob => j !== null && isIndexablePosting(j));
-  const generatedAt = strOrNull((body as Record<string, unknown>).generatedAt);
-  return { jobs, generatedAt };
-});
+  const jobs = rows.flatMap((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const id = str(r.id);
+    return isPostingId(id) ? [{ id, postedAt: strOrNull(r.postedAt) }] : [];
+  });
+  return { jobs, generatedAt: strOrNull((body as Record<string, unknown>).generatedAt) };
+}
+
+
+/** What one row of the "Similar roles" card needs. */
+export type SimilarJob = Pick<
+  PublicJob,
+  "id" | "title" | "company" | "companySlug" | "companyDomain" | "location" | "workModel" | "employmentType"
+>;
+
+/** The card is a side panel: it may not hold the page as long as the posting itself may. */
+export const SIMILAR_TIMEOUT_MS = 2500;
+
+/**
+ * A side card's rows: a short list of postings in the lean shape both
+ * `/similar` and `/more-at-company` answer with.
+ *
+ * Unlike the rest of this module it NEVER THROWS: a side card must not fail the
+ * page, so null here means "show no card", whatever went wrong.
+ */
+async function fetchSideCardRows(path: string): Promise<SimilarJob[] | null> {
+  try {
+    const res = await getFromApi(path, JOB_REVALIDATE_SECONDS, SIMILAR_TIMEOUT_MS);
+    if (!res.ok) return null;
+    const body = (await readJson(res, path)) as { jobs?: unknown };
+    if (!Array.isArray(body?.jobs)) return null;
+    return body.jobs
+      .map((raw): SimilarJob => {
+        const row = (raw ?? {}) as Record<string, unknown>;
+        return {
+          id: str(row.id),
+          title: str(row.title),
+          company: str(row.company),
+          companySlug: str(row.companySlug),
+          companyDomain: str(row.companyDomain),
+          location: str(row.location),
+          workModel: strOrNull(row.workModel),
+          employmentType: strOrNull(row.employmentType),
+        };
+      })
+      .filter((row) => isPostingId(row.id) && row.title !== "" && row.company !== "");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `GET /api/seo/jobs/{id}/similar`: other employers' postings nearest to this one
+ * by their stored embeddings, closest first. Never throws.
+ */
+export async function fetchSimilarJobs(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/similar`);
+}
+
+/**
+ * `GET /api/seo/jobs/{id}/more-at-company`: up to five other open roles at this
+ * posting's employer, newest first, a few hundred bytes each. Never throws; an
+ * API that has not deployed the route answers 404, which means no card.
+ */
+export async function fetchMoreAtCompany(id: string): Promise<SimilarJob[] | null> {
+  if (!isPostingId(id)) return null;
+  return fetchSideCardRows(`/api/seo/jobs/${encodeURIComponent(id)}/more-at-company`);
+}
+
+/** How many postings one /jobs/ page asks for. */
+export const JOBS_PER_PAGE = 50;
+
+export type ListedJob = Pick<PublicJob, "id" | "title" | "company" | "location" | "workModel">;
+export type JobListPage = { jobs: ListedJob[]; hasMore: boolean; generatedAt: string | null };
+
+/**
+ * One page of the public /jobs/ list.
+ *
+ * The rows carry no description, so the API decides which postings belong:
+ * `isIndexablePosting` would reject every one of them here.
+ */
+export async function fetchJobListPage(page: number): Promise<JobListPage> {
+  const path = `/api/seo/jobs-page?max_age_days=90&per_page=${JOBS_PER_PAGE}&page=${page}`;
+  const res = await getFromApi(path, INDEX_REVALIDATE_SECONDS);
+  // No fallback to the retired full list: a 404 throws like any other failure.
+  if (!res.ok) throw new PublicJobsUnavailableError(`${path}: HTTP ${res.status}`);
+
+  const body = await readJson(res, path);
+  const raw = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  if (!Array.isArray(raw.jobs)) throw new PublicJobsUnavailableError(`${path}: response has no jobs array`);
+
+  const jobs = raw.jobs.flatMap((row) => {
+    const r = (row ?? {}) as Record<string, unknown>;
+    const job = {
+      id: str(r.id),
+      title: str(r.title),
+      company: str(r.company),
+      location: str(r.location),
+      workModel: strOrNull(r.workModel),
+    };
+    return isPostingId(job.id) && job.title && job.company ? [job] : [];
+  });
+  return { jobs, hasMore: raw.hasMore === true, generatedAt: strOrNull(raw.generatedAt) };
+}

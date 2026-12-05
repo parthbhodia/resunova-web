@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nav rail — finish pass</title>
+<style>
+  @font-face{
+    font-family:'GeistMock';
+    src:url('./geist.woff2') format('woff2-variations');
+    font-weight:100 900; font-display:swap;
+  }
+
+  .t-light{
+    --bg:#f7f9fc;--surface:#ffffff;--surface2:#eef3f8;--surface3:#dbe4ee;
+    --border:rgba(15,23,42,0.14);
+    --text:#0f172a;--muted:#475569;--dim:#475569;
+    --accent:#0969da;--accent-bg:rgba(9,105,218,0.11);--accent-ink:#0559c7;
+    --on-fill:#ffffff;
+    --green-bg:rgba(5,150,105,0.12);--green-ink:#047857;
+    --amber-bg:rgba(180,83,9,0.12);--amber-ink:#92400e;
+    --elev2:0 1px 2px 0 rgb(0 0 0 / .30), 0 2px 6px 2px rgb(0 0 0 / .15);
+  }
+  .t-dark{
+    --bg:#0d1117;--surface:#161b22;--surface2:#1e2329;--surface3:#252c37;
+    --border:rgba(230,237,243,0.12);
+    --text:#f0f6fc;--muted:rgba(240,246,252,0.74);--dim:rgba(240,246,252,0.54);
+    --accent:#58a6ff;--accent-bg:rgba(88,166,255,0.15);--accent-ink:#58a6ff;
+    --on-fill:#0d1117;
+    --green-bg:rgba(52,211,153,0.16);--green-ink:#6ee7b7;
+    --amber-bg:rgba(251,191,36,0.16);--amber-ink:#fcd34d;
+    --elev2:0 1px 2px 0 rgb(0 0 0 / .30), 0 2px 6px 2px rgb(0 0 0 / .15);
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;padding:40px 28px 80px;background:#e8ecf2;color:#0f172a;
+       font-family:'GeistMock',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+       -webkit-font-smoothing:antialiased}
+  h1{font-size:24px;margin:0 0 6px;letter-spacing:-.015em}
+  .sub{color:#475569;margin:0 0 8px;max-width:82ch;font-size:13px;line-height:1.6}
+  .read{max-width:82ch;margin:0 0 24px;font-size:13px;line-height:1.6;color:#0f172a}
+  .read b{font-weight:600}
+
+  .box{max-width:82ch;margin:0 0 16px;padding:16px 18px;background:#fff;
+       border:1px solid rgba(15,23,42,.1);border-radius:12px}
+  .box h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#475569;margin:0 0 9px}
+  .box ol,.box ul{margin:0;padding-left:20px;font-size:13px;line-height:1.65;color:#334155}
+  .box li{margin-bottom:7px}
+  .box b{color:#0f172a}
+  .box code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#0f172a}
+  .ok{color:#047857;font-weight:600}
+  .warn{color:#92400e;font-weight:600}
+  .stop{color:#991b1b;font-weight:700}
+
+  table.m{border-collapse:collapse;font-size:12px;margin:6px 0 20px;max-width:82ch;width:100%}
+  table.m th{text-align:left;font-weight:600;color:#475569;font-size:11px;
+             text-transform:uppercase;letter-spacing:.07em;padding:0 14px 5px 0;
+             border-bottom:1px solid rgba(15,23,42,.1)}
+  table.m td{padding:5px 14px 5px 0;border-bottom:1px solid rgba(15,23,42,.06);color:#334155}
+  table.m td code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:#0f172a}
+  table.m td:first-child{font-weight:600;color:#0f172a}
+
+  .caption{font-size:13px;font-weight:700;margin:34px 0 3px}
+  .why{font-size:12px;color:#475569;margin:0 0 14px;max-width:82ch;line-height:1.55}
+  .row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .stage{background:var(--bg);border-radius:14px;padding:18px 18px 20px;
+         border:1px solid rgba(15,23,42,.12)}
+  .col{display:flex;flex-direction:column}
+  .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:#475569;
+       margin:0 0 8px;font-weight:700;text-align:center}
+  .lbl .pick{color:#92400e}
+  .note{font-size:12px;color:#475569;max-width:82ch;margin:16px 0 0;line-height:1.6}
+  .note b{color:#0f172a}
+
+  /* ── rail shell ───────────────────────────────────────── */
+  /* 760px is a 15" laptop with browser chrome taken off. The rail is h-dvh in
+     the app, so this is a realistic figure, not a convenient one. */
+  .rail{background:var(--surface);border-right:1px solid var(--border);
+        color:var(--text);height:760px;display:flex;flex-direction:column;
+        overflow:hidden}
+  .rail .brand{display:flex;justify-content:center;flex:none}
+  /* matches SidebarContent: the items scroll, the footer stays pinned */
+  .rail .items{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+  .rail .foot{flex:none;display:flex;flex-direction:column;align-items:center}
+  .spacer{min-height:8px;flex:1}
+
+  .mark{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;
+        background:linear-gradient(145deg,#f0a868,#c4793a);color:#fff;
+        font-weight:700;font-size:16px;letter-spacing:-.02em}
+  .mark-btn{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
+
+  .it{width:100%;min-height:44px;display:flex;flex-direction:column;align-items:center;
+      justify-content:center;border:0;background:transparent;color:var(--muted);
+      cursor:pointer;font-family:inherit;border-radius:12px}
+  .it .nm{font-weight:600;line-height:1.2}
+  .ic{display:block;fill:none;stroke:currentColor}
+  .rule{height:1px;background:var(--border);margin:6px auto}
+  .grp{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
+       color:var(--dim);text-align:center;line-height:1}
+  .quota{width:100%;border-radius:999px;padding:4px 6px;text-align:center;
+         background:var(--amber-bg);color:var(--amber-ink);
+         font-size:11px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+  .up{width:100%;min-height:44px;display:flex;flex-direction:column;align-items:center;
+      justify-content:center;border:0;border-radius:12px;cursor:pointer;font-family:inherit;
+      background:var(--green-bg);color:var(--green-ink)}
+  .up .nm{font-weight:700;line-height:1.2}
+  .av{width:36px;height:36px;border-radius:999px;background:var(--surface3);color:var(--text);
+      display:grid;place-items:center;font-weight:700;font-size:13px;border:1px solid var(--border)}
+
+  /* ── TODAY: every rem resolved against the 14px root ─── */
+  .c .rail{width:84px}
+  .c .brand{padding:8px 8px 3.5px}
+  .c .items{padding:0 5.25px;gap:1.75px}
+  .c .stack{display:flex;flex-direction:column;gap:1.75px}
+  .c .it,.c .up{padding:5.25px 3.5px;gap:1.75px}
+  .c .ic{width:17.5px;height:17.5px}
+  .c .nm{font-size:11px}
+  .c .rule{width:28px;margin:5.25px auto}
+  .c .it.on{background:var(--text);color:var(--bg);box-shadow:var(--elev2)}
+  .c .foot{padding:8px;gap:5.25px}
+
+  /* ── A: identical geometry. Only the active treatment moves. ─── */
+  .a .rail{width:84px}
+  .a .brand{padding:8px 8px 3.5px}
+  .a .items{padding:0 5.25px;gap:1.75px}
+  .a .stack{display:flex;flex-direction:column;gap:1.75px}
+  .a .it,.a .up{padding:5.25px 3.5px;gap:1.75px}
+  .a .ic{width:17.5px;height:17.5px}
+  .a .nm{font-size:11px}
+  .a .rule{width:28px;margin:5.25px auto}
+  .a .it.on{background:var(--accent-bg);color:var(--accent-ink)}
+  .a .foot{padding:8px;gap:5.25px}
+
+  /* ── B: A, plus named groups and room to breathe ─────── */
+  .b .rail{width:84px}
+  .b .brand{padding:10px 8px 8px}
+  .b .items{padding:0 6px;gap:14px}
+  .b .stack{display:flex;flex-direction:column;gap:3px}
+  .b .grp{margin:0 0 5px}
+  .b .it,.b .up{padding:5px 2px;gap:3px}
+  .b .ic{width:18px;height:18px}
+  .b .nm{font-size:11px}
+  .b .it.on{background:var(--accent-bg);color:var(--accent-ink)}
+  .b .foot{padding:8px;gap:6px}
+
+  /* ── C: Material 3 — the indicator wraps the icon only ─ */
+  .c3 .rail{width:84px}
+  .c3 .brand{padding:10px 8px 8px}
+  .c3 .items{padding:0 6px;gap:14px}
+  .c3 .stack{display:flex;flex-direction:column;gap:4px}
+  .c3 .grp{margin:0 0 5px}
+  .c3 .it{padding:4px 2px 6px;gap:3px;border-radius:0}
+  .c3 .up{padding:5px 2px;gap:3px}
+  .c3 .cap{width:52px;height:30px;border-radius:999px;display:grid;place-items:center;flex:none}
+  .c3 .ic{width:20px;height:20px}
+  .c3 .ic *{stroke-width:1.1}
+  .c3 .nm{font-size:11px}
+  .c3 .it .nm{color:var(--muted)}
+  .c3 .it .cap{color:var(--muted)}
+  .c3 .it.on .cap{background:var(--accent-bg);color:var(--accent-ink)}
+  .c3 .it.on .nm{color:var(--text);font-weight:700}
+  .c3 .foot{padding:8px;gap:6px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden>
+  <symbol id="i-home" viewBox="0 0 16 16">
+    <path d="M2.5 6.8 8 2.5l5.5 4.3V13a.9.9 0 0 1-.9.9H10V9.5H6v4.4H3.4a.9.9 0 0 1-.9-.9V6.8Z" stroke-width="1.4" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-analyze" viewBox="0 0 16 16">
+    <circle cx="7" cy="7" r="4.5" stroke-width="1.4"/>
+    <path d="M10.5 10.5L14 14" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M5 7h4M7 5v4" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-tailor" viewBox="0 0 16 16">
+    <path d="M14.6 1.4 7.4 8.6M14.6 1.4 10 14.6 7.4 8.6 1.4 6z" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-templates" viewBox="0 0 16 16">
+    <rect x="2.2" y="2.2" width="5" height="6.4" rx="1" stroke-width="1.4"/>
+    <rect x="8.8" y="2.2" width="5" height="3.6" rx="1" stroke-width="1.4"/>
+    <rect x="8.8" y="7.4" width="5" height="6.4" rx="1" stroke-width="1.4"/>
+    <rect x="2.2" y="10.2" width="5" height="3.6" rx="1" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="i-resumes" viewBox="0 0 16 16">
+    <rect x="2.5" y="2.5" width="3.5" height="11" rx="1" stroke-width="1.4"/>
+    <rect x="6.5" y="2.5" width="3.5" height="11" rx="1" stroke-width="1.4"/>
+    <rect x="10.5" y="2.5" width="3" height="11" rx="1" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="i-jobs" viewBox="0 0 16 16">
+    <rect x="2" y="4.5" width="12" height="9" rx="1.5" stroke-width="1.4"/>
+    <path d="M5.5 4.5V3.5a1 1 0 011-1h3a1 1 0 011 1v1" stroke-width="1.4"/>
+    <path d="M2 8h12" stroke-width="1.3"/>
+  </symbol>
+  <symbol id="i-refer" viewBox="0 0 16 16">
+    <circle cx="5.25" cy="5" r="2.1" stroke-width="1.4"/>
+    <path d="M1.5 12.75c0-2 1.7-3.6 3.75-3.6s3.75 1.6 3.75 3.6" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="11" cy="5.25" r="1.75" stroke-width="1.4"/>
+    <path d="M14.5 12.5c0-1.55-1.2-2.85-2.85-3.2" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-prep" viewBox="0 0 16 16">
+    <path d="M8 2.5 14.5 5.5 8 8.5 1.5 5.5 8 2.5z" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M4 7v3.5c0 .9 1.8 2 4 2s4-1.1 4-2V7" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M14.5 5.5v3.5" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-bug" viewBox="0 0 16 16">
+    <path d="M6 2.5a2 2 0 014 0" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M5.5 4.5h5a3 3 0 013 3v2a3 3 0 01-3 3h-5a3 3 0 01-3-3v-2a3 3 0 013-3z" stroke-width="1.4"/>
+    <path d="M8 7.5v3M6.5 9h3" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.5 6.5L4.5 8M13.5 6.5L11.5 8" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M2.5 10.5L4.5 9.5M13.5 10.5L11.5 9.5" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-upgrade" viewBox="0 0 16 16">
+    <path d="M2 11.5 6 7.5l2.5 2.5L13.5 4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9.5 4H13.5V8" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+
+<h1>Nav rail, finish pass</h1>
+<p class="sub">Comp only. Nothing here is built. Three directions beside the rail as it ships today, at real pixel size, on the real tokens and the real Geist, with every element the live rail has.</p>
+<p class="read"><b>My reading of the ask:</b> you liked what the account menu at the foot of this rail turned into, and you want the rail above it to get the same pass. So this is finish, not restructure. The order, the eight destinations and the funnel grouping are <b>v1's</b> decisions and all three directions keep them.</p>
+
+<div class="box">
+  <h2>What I found, measured against the shipped source</h2>
+  <ol>
+    <li><b>Every rem in this rail is 12.5&percnt; short of its name.</b> Same cause as the bell: <code>html, body &#123; font-size: 14px &#125;</code>. The rail's own constant reads <code>RAIL_WIDTH = "6rem"</code> with a comment about fitting "Templates" &mdash; it renders <b>84px</b>, not 96. Nobody picked these numbers; they were inherited.</li>
+    <li><b>The active item is the loudest thing on the screen.</b> <code>bg-[var(--text)]</code> is a near-white slab carrying an elevation-2 shadow, measured <b>17.4:1</b> against the rail, to state a fact the reader already knows. It out-shouts the brand mark above it and everything to its right.</li>
+    <li><b>Eight items 1.75px apart, split by one anonymous 28px hairline.</b> The file's docstring is proud of the funnel order (make the document, then use it) and nothing on screen says there are two groups.</li>
+    <li><b>The glyph is the smaller half of the button</b> and sits <b>1.75px</b> from its own label, so each item reads as one grey lump rather than a mark with a caption.</li>
+    <li class="ok">Not a contrast problem. Resting labels measure 9.1:1 dark and 7.6:1 light. This pass is finish, and calling it accessibility would be inventing a defect.</li>
+    <li class="stop"><b>And the one that decides the whole thing: the rail is at capacity.</b> Nine buttons plus a quota, an Upgrade and an avatar need <b>629px</b> in today's tight spacing. Every direction that adds air pushes past a 15" laptop. Today's rail is tight by necessity, not by neglect &mdash; which I did not know until I measured it, and it is why the proposal below is three sizes rather than one idea.</li>
+  </ol>
+</div>
+
+<table class="m">
+  <tr><th>what</th><th>written</th><th>actually renders</th></tr>
+  <tr><td>rail width</td><td><code>RAIL_WIDTH = "6rem"</code></td><td>84px</td></tr>
+  <tr><td>icon box</td><td><code>[&amp;_svg]:size-5</code></td><td>17.5px</td></tr>
+  <tr><td>item padding</td><td><code>px-1 py-1.5</code></td><td>3.5px / 5.25px</td></tr>
+  <tr><td>glyph &rarr; label</td><td><code>gap-0.5</code></td><td>1.75px</td></tr>
+  <tr><td>item &rarr; item</td><td><code>gap-0.5</code></td><td>1.75px</td></tr>
+  <tr><td>divider</td><td><code>w-8</code></td><td>28px</td></tr>
+  <tr><td>label</td><td><code>FS.caption</code></td><td>11px &mdash; a px literal, so correct</td></tr>
+  <tr><td>logo button</td><td><code>size-[44px]</code></td><td>44px &mdash; a px literal, so correct</td></tr>
+</table>
+
+<p class="note"><span class="warn">One constraint that rules out the obvious move.</span> The glyphs are authored on a 16 viewBox at <code>stroke-width 1.4</code>, i.e. drawn for ~18px. Scaling them to Material's 24px rail icon takes the stroke to 2.1px and they read chunky. C bumps the size to 20 <em>and</em> drops the stroke to 1.1 in the same change; that pairing is not optional.</p>
+
+<p class="caption">Dark</p>
+<p class="why">Where the rail lives for most of the session. Each stage is 760px tall, a 15" laptop with browser chrome taken off.</p>
+<div class="row">
+  <div class="col">
+    <p class="lbl">Today</p>
+    <div class="stage t-dark">
+    <div class="c">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="rule"></div>
+          <div class="stack">
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">A &middot; Quiet it</p>
+    <div class="stage t-dark">
+    <div class="a">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="rule"></div>
+          <div class="stack">
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">B &middot; Group it</p>
+    <div class="stage t-dark">
+    <div class="b">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <p class="grp">Make</p>
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="stack">
+            <p class="grp">Apply</p>
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">C &middot; Material rail <span class="pick">&bull; needs room</span></p>
+    <div class="stage t-dark">
+    <div class="c3">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <p class="grp">Make</p>
+            <button class="it on"><span class="cap"><svg class="ic"><use href="#i-home"/></svg></span><span class="nm">Home</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-analyze"/></svg></span><span class="nm">Analyze</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-tailor"/></svg></span><span class="nm">Tailor</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-templates"/></svg></span><span class="nm">Templates</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-resumes"/></svg></span><span class="nm">Resumes</span></button>
+          </div>
+          <div class="stack">
+            <p class="grp">Apply</p>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-jobs"/></svg></span><span class="nm">Jobs</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-refer"/></svg></span><span class="nm">Refer</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-prep"/></svg></span><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<p class="caption">Light</p>
+<p class="why">Same four, same order.</p>
+<div class="row">
+  <div class="col">
+    <p class="lbl">Today</p>
+    <div class="stage t-light">
+    <div class="c">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="rule"></div>
+          <div class="stack">
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">A &middot; Quiet it</p>
+    <div class="stage t-light">
+    <div class="a">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="rule"></div>
+          <div class="stack">
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">B &middot; Group it</p>
+    <div class="stage t-light">
+    <div class="b">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <p class="grp">Make</p>
+            <button class="it on"><svg class="ic"><use href="#i-home"/></svg><span class="nm">Home</span></button>
+            <button class="it"><svg class="ic"><use href="#i-analyze"/></svg><span class="nm">Analyze</span></button>
+            <button class="it"><svg class="ic"><use href="#i-tailor"/></svg><span class="nm">Tailor</span></button>
+            <button class="it"><svg class="ic"><use href="#i-templates"/></svg><span class="nm">Templates</span></button>
+            <button class="it"><svg class="ic"><use href="#i-resumes"/></svg><span class="nm">Resumes</span></button>
+          </div>
+          <div class="stack">
+            <p class="grp">Apply</p>
+            <button class="it"><svg class="ic"><use href="#i-jobs"/></svg><span class="nm">Jobs</span></button>
+            <button class="it"><svg class="ic"><use href="#i-refer"/></svg><span class="nm">Refer</span></button>
+            <button class="it"><svg class="ic"><use href="#i-prep"/></svg><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+            <button class="it"><svg class="ic"><use href="#i-bug"/></svg><span class="nm">Feedback</span></button>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <button class="up"><svg class="ic"><use href="#i-upgrade"/></svg><span class="nm">Upgrade</span></button>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+  <div class="col">
+    <p class="lbl">C &middot; Material rail <span class="pick">&bull; needs room</span></p>
+    <div class="stage t-light">
+    <div class="c3">
+      <div class="rail">
+        <div class="brand"><div class="mark-btn"><div class="mark">R</div></div></div>
+        <div class="items">
+          <div class="stack">
+            <p class="grp">Make</p>
+            <button class="it on"><span class="cap"><svg class="ic"><use href="#i-home"/></svg></span><span class="nm">Home</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-analyze"/></svg></span><span class="nm">Analyze</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-tailor"/></svg></span><span class="nm">Tailor</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-templates"/></svg></span><span class="nm">Templates</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-resumes"/></svg></span><span class="nm">Resumes</span></button>
+          </div>
+          <div class="stack">
+            <p class="grp">Apply</p>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-jobs"/></svg></span><span class="nm">Jobs</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-refer"/></svg></span><span class="nm">Refer</span></button>
+            <button class="it"><span class="cap"><svg class="ic"><use href="#i-prep"/></svg></span><span class="nm">Prep</span></button>
+          </div>
+          <div class="spacer"></div>
+        </div>
+        <div class="foot">
+          <div class="quota">3 scans left</div>
+          <div class="av">P</div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<div class="box" style="margin-top:34px">
+  <h2>What each one changes, and what it costs</h2>
+  <ol>
+    <li><b>A &middot; Quiet it.</b> <em>Nothing moves.</em> Identical geometry to today, down to the 1.75px gaps (measured: both need 629px); the only change is that the active item becomes an <code>--accent-bg</code> tint with <code>--accent-ink</code> instead of a white slab with a shadow. Fixes the worst finding at <b>zero vertical cost</b>, so it fits every screen today's rail fits.</li>
+    <li><b>B &middot; Group it.</b> A, plus the hairline <em>replaced</em> by two group names, 18px glyphs, and item spacing 1.75&rarr;3px with 14px between groups. The funnel the rail is organised around becomes visible. Costs height.</li>
+    <li><b>C &middot; Material rail</b>, <span class="warn">and it only fits because it sheds two buttons</span> &mdash; see below. The active indicator wraps <em>the icon only</em> (a 52&times;30 capsule) with the label beneath it in <code>--text</code>. This is the actual Material 3 navigation-rail pattern, which is the house standard. It also answers finding 4 by geometry rather than colour: the capsule reserves the glyph its own field, so there is 8px of air between mark and word instead of 1.75px (measured).</li>
+  </ol>
+</div>
+
+<table class="m">
+  <tr><th>&nbsp;</th><th>rail needs</th><th>1366&times;768 (~650px)</th><th>14" (~700px)</th><th>15" (~760px)</th></tr>
+  <tr><td>Today</td><td>629px</td><td>fits</td><td>fits</td><td>fits</td></tr>
+  <tr><td>A &middot; Quiet</td><td>629px</td><td class="ok">fits</td><td class="ok">fits</td><td class="ok">fits</td></tr>
+  <tr><td>B &middot; Group</td><td>709px</td><td class="warn">scrolls</td><td class="warn">scrolls</td><td>fits</td></tr>
+  <tr><td>C &middot; Material</td><td>704px</td><td class="warn">scrolls</td><td class="warn">scrolls</td><td>fits</td></tr>
+</table>
+
+<div class="box">
+  <h2 style="color:#92400e">Read the C row with this next to it</h2>
+  <p style="margin:0 0 9px;font-size:13px;line-height:1.65;color:#334155"><b>C is drawn without Feedback and without Upgrade in the rail</b>, which is the only reason a taller item fits in less height than B. Drawing it any other way would have rigged the comparison, so the two moves are part of the proposal rather than a footnote:</p>
+  <ul>
+    <li><b>Feedback leaves, and should anyway.</b> It is not a destination &mdash; it opens a dialog &mdash; and it is sitting in a list of places you can go. The account menu has a Contact row already and no Feedback row; this is where it belongs. <b>My call, and I would make it even if height were free.</b></li>
+    <li><b>Upgrade leaves, and that one is yours.</b> The account menu's plan strip already carries an Upgrade action, so the rail button is a second entry point for one thing &mdash; but it is a conversion surface, so I am not quietly deleting it. Putting it back costs about 52px (a 44px button and its gap), taking C to roughly 756px &mdash; inside a 15" laptop by four pixels, which is not a margin I would design to.</li>
+  </ul>
+</div>
+
+<p class="note"><b>My pick is A, then B or C when you decide about those two buttons.</b> A is the one I would ship today: it costs nothing, nothing moves, and it fixes the finding that actually hurts &mdash; the white slab shouting a fact the reader already knows. B and C are both better rails than A, and both are only honest once something leaves. If you want the Material one, say so about Upgrade and I will build C; if you would rather not touch the rail's contents, B on a 15" screen and a scroll below that is a real cost and I would not take it for grouping alone.</p>
+
+
+<div class="box">
+  <h2>Two things I would not do, for the record</h2>
+  <ul>
+    <li><b>No hover or press animation</b> beyond the state layer the rail already has. One rule covers every colour and a bespoke one stacks with it.</li>
+    <li><b>No per-destination icon colour.</b> Eight hues down the left edge is decoration competing with the one thing the rail has to say, which is where you are.</li>
+  </ul>
+</div>
+
+</body>
+</html>

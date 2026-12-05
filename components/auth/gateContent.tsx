@@ -28,7 +28,11 @@ export type GateContent = {
 const GENERIC: GateContent = {
   eyebrow: "Resunova",
   headline: "Your work, saved and waiting when you come back.",
-  lede: "An account keeps your scans, your tailored versions and your history in one place. Free, and it takes one click.",
+  // The tail used to read "Free, and it takes one click." — the same two
+  // claims the trust-badge row underneath was making, one line up. The row
+  // went; so does the restatement. Every other lede here names what is behind
+  // the gate rather than what signing in costs, and this one now matches.
+  lede: "An account keeps your scans, your tailored versions and your history in one place.",
 };
 
 const BY_PREFIX: Array<[string, GateContent]> = [
@@ -108,6 +112,40 @@ const BY_PREFIX: Array<[string, GateContent]> = [
       headline: "Your plan, usage and referral activity in one place.",
       lede:
         "Sign in to see your plan and what you have left today, your referral requests and rewards, and the career details your tailored résumés start from.",
+      previewLabel: "What's behind this",
+      /*
+        ⚠️ THESE ILLUSTRATE THE PAGE, THEY DO NOT DESCRIBE THE VISITOR. The
+        approved auth-gate comp once drew a hint reading "Your résumé has the
+        Pub/Sub work" and it was cut for exactly this reason: a personalised
+        insight on the one surface where we provably know nothing about who is
+        reading. These sit under the same "What's behind this" label that
+        /my-resumes uses for its "Scored 84" card, which is what frames them
+        as a sample of the surface rather than a claim about you.
+
+        /profile had no cards at all, so it fell to the one-column branch. Its
+        own entry says it was added so the gate would NAME the destination;
+        the cards were simply never written.
+      */
+      previewCards: [
+        {
+          tag: "Plan",
+          tone: "accent",
+          text: "Free · 2 of 3 scans left today",
+          hint: "Your allowance and when it resets, without opening billing.",
+        },
+        {
+          tag: "Reviewing",
+          tone: "amber",
+          text: "Referral request · Stripe",
+          hint: "Every request you send and the step it reached.",
+        },
+        {
+          tag: "Saved",
+          tone: "green",
+          text: "Target roles · Data Analyst, Remote",
+          hint: "The career details your tailored résumés start from.",
+        },
+      ],
     },
   ],
   [

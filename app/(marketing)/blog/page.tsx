@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import BlogSubscribe from "@/components/blog/BlogSubscribe";
+import { PostMetaLine, TagPill } from "@/components/blog/postChrome";
 import {
   BLOG_POSTS,
   BLOG_RSS_URL,
   blogPostHref,
-  formatPublishedAt,
   hasFinding,
   type BlogPostMeta,
 } from "@/lib/atsBlogPosts";
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   // No "· Resunova" suffix here: the root layout applies template "%s · Resunova".
   title: "Job Market Research and Résumé Guides",
   description:
-    "Original research from a live corpus of about 270,000 job postings pulled straight from company hiring systems, plus practical guides to the software reading your résumé.",
+    "Original research from a live corpus of 1M+ job postings pulled straight from company hiring systems, plus practical guides to the software reading your résumé.",
   robots: { index: true, follow: true },
   alternates: {
     canonical: "/blog/",
@@ -53,7 +53,7 @@ export default function BlogIndexPage() {
     >
         <h1 style={{ fontSize: 34, fontWeight: 800, letterSpacing: -1, margin: "0 0 12px" }}>Job market research and résumé guides</h1>
         <p style={{ fontSize: 15, color: "var(--muted)", lineHeight: 1.65, margin: "0 0 14px", maxWidth: 640 }}>
-          We pull about 270,000 live job postings straight from company hiring systems, then publish what the numbers
+          We pull 1M+ live job postings straight from company hiring systems, then publish what the numbers
           actually say. Plus practical guides to the software reading your résumé.
         </p>
         <p style={{ fontSize: 12, color: "var(--dim)", margin: "0 0 40px" }}>
@@ -135,37 +135,6 @@ function SectionHeading({ children, style }: { children: React.ReactNode; style?
   );
 }
 
-function TagPill({ tag }: { tag: string }) {
-  return (
-    <span
-      style={{
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: "0.07em",
-        textTransform: "uppercase",
-        color: "var(--accent)",
-        background: "var(--accent-bg)",
-        borderRadius: 999,
-        padding: "3px 8px",
-        whiteSpace: "nowrap",
-      }}
-    >
-      {tag}
-    </span>
-  );
-}
-
-function MetaLine({ post }: { post: BlogPostMeta }) {
-  const date = formatPublishedAt(post.publishedAt);
-  return (
-    <div style={{ fontSize: 12, color: "var(--dim)", display: "flex", alignItems: "center", gap: 8 }}>
-      {date ? <time dateTime={post.publishedAt}>{date}</time> : null}
-      {date ? <span aria-hidden>·</span> : null}
-      <span>{post.readMinutes} min read</span>
-    </div>
-  );
-}
-
 /**
  * The stat block mirrors the composition of the post's own OG card
  * (lib/ogImage.tsx): headline number in accent, set large, sitting directly
@@ -218,7 +187,7 @@ function LedeCard({ post }: { post: BlogPostMeta }) {
     <Link href={blogPostHref(post.slug)} className="bx-card" style={{ ...cardBase, padding: "30px 30px 26px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
         <TagPill tag={post.tag} />
-        <MetaLine post={post} />
+        <PostMetaLine post={post} />
       </div>
       {/* clamp() rather than a media query: the stat shrinks on a phone by itself. */}
       <Stat post={post} size="clamp(44px, 7vw, 68px)" />
@@ -254,7 +223,7 @@ function ResearchCard({ post }: { post: BlogPostMeta }) {
       {/* marginTop:auto pins the meta line to the bottom so every card in a row
           aligns regardless of how long its title and description run. */}
       <div style={{ marginTop: "auto" }}>
-        <MetaLine post={post} />
+        <PostMetaLine post={post} />
       </div>
     </Link>
   );
@@ -282,7 +251,7 @@ function GuideRow({ post }: { post: BlogPostMeta }) {
       <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.55, margin: "0 0 8px", maxWidth: 720 }}>
         {post.description}
       </p>
-      <MetaLine post={post} />
+      <PostMetaLine post={post} />
     </Link>
   );
 }

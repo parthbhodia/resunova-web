@@ -31,7 +31,7 @@ export interface ResumeChange {
   key: string;
   /** `added` = a line the user wrote themselves under a role; it has no
    *  original and lives in the structured doc, not the override map. */
-  kind: "fix" | "edit" | "skill" | "added" | "title";
+  kind: "fix" | "edit" | "skill" | "added" | "title" | "summary";
   /** The bullet this change lives on. -1 for a Skills-section add or an
    *  added line (the preview's bullet list predates it). */
   bulletIndex: number;
@@ -43,6 +43,73 @@ export interface ResumeChange {
   requirements: string[];
   /** For `added`: the structured entry the line sits under, for undo. */
   entryPath?: string;
+  /**
+   * Words on this line that the résumé does not back, so the reader can judge
+   * what rests on their word without reopening the fix.
+   *
+   * ⚠️ FILTERED TO WHAT IS ACTUALLY STILL THERE. The server marks the
+   * suggestion it wrote, and the user can edit a suggestion before applying
+   * it — including deleting the very word that was flagged. Carrying the
+   * server's list verbatim would then warn about a word that is not in the
+   * document, which is the same class of false claim the mark exists to
+   * prevent, pointing the other way.
+   *
+   * ⚠️ UNION ACROSS THE BULLET, because the unit here is the bullet and two
+   * fixes merge onto one line. If either addition rests on the user's word,
+   * the line does.
+   */
+  unverifiedTerms: string[];
+}
+
+/** Union a second fix's surviving terms onto a row two fixes merged into. */
+function mergeUnverified(
+  row: ResumeChange,
+  terms: readonly string[] | undefined,
+  appliedText: string,
+): void {
+  const seen = new Set(row.unverifiedTerms.map((t) => t.toLowerCase()));
+  for (const term of survivingUnverifiedTerms(terms, appliedText)) {
+    if (seen.has(term.toLowerCase())) continue;
+    seen.add(term.toLowerCase());
+    row.unverifiedTerms.push(term);
+  }
+}
+
+/**
+ * Case- and whitespace-insensitive "is this word still in the line?".
+ *
+ * Punctuation is deliberately NOT folded: `C++` and `Node.js` are terms, and
+ * stripping their punctuation would make them match text that does not say
+ * them.
+ */
+function stillPresent(term: string, text: string): boolean {
+  const fold = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const t = fold(term);
+  if (!t) return false;
+  return fold(text).includes(t);
+}
+
+/**
+ * The unverified words from one action that survive into the applied line.
+ *
+ * Exported for the test that pins the edit case: the whole point is that a
+ * user who deletes the flagged word is not then warned about it.
+ */
+export function survivingUnverifiedTerms(
+  terms: readonly string[] | undefined,
+  appliedText: string,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of terms ?? []) {
+    const term = String(raw).trim();
+    if (!term || !stillPresent(term, appliedText)) continue;
+    const key = term.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(term);
+  }
+  return out;
 }
 
 interface AppliedAction {
@@ -54,6 +121,19 @@ interface AppliedAction {
   via?: string;
   entryPath?: string;
   originalText?: string;
+  /**
+   * Words the résumé does not back, from the server's `unverified_terms` /
+   * `unverified_numerals` on the suggestion that was applied.
+   *
+   * ⚠️ AGGRESSIVE IS THE DEFAULT (`DEFAULT_TAILORING_MODE`, founder-directed
+   * 2026-10-26), so the product WRITES additions that rest on the
+   * candidate's word rather than dropping them. That only stays honest while
+   * the mark is visible, and the version picker's badge disappears the moment
+   * the fix is applied. After a bulk pass the change log was the only record
+   * left, and it showed a grounded rewrite and one riding on an unevidenced
+   * tool identically — so "keep it or not" meant reopening every row.
+   */
+  unverifiedTerms?: string[];
 }
 
 /**
@@ -79,6 +159,7 @@ export function deriveResumeChanges(
   const addedRows = new Map<string, ResumeChange>();
   const titleRows: ResumeChange[] = [];
   const titleSeen = new Set<string>();
+  const summaryRows = new Map<string, ResumeChange>();
 
   // Requirement -> bullet, for every row that reports as applied.
   for (const item of items) {
@@ -100,7 +181,35 @@ export function deriveResumeChanges(
           applied: (action.appliedText ?? item.name).trim(),
           requirements: [item.name],
           entryPath: action.entryPath,
+          unverifiedTerms: survivingUnverifiedTerms(
+            action.unverifiedTerms,
+            (action.appliedText ?? item.name).trim(),
+          ),
         });
+      }
+      continue;
+    }
+
+    // A sentence added to the summary: no bullet moved. Keyed on the sentence,
+    // so two rows answered by one sentence share the receipt.
+    if (action?.via === "summary") {
+      const sentence = (action.appliedText ?? "").trim();
+      const key = `summary:${sentence.toLowerCase()}`;
+      if (sentence) {
+        const existing = summaryRows.get(key);
+        if (existing) {
+          if (!existing.requirements.includes(item.name)) existing.requirements.push(item.name);
+        } else {
+          summaryRows.set(key, {
+            key,
+            kind: "summary",
+            bulletIndex: -1,
+            original: (action.originalText ?? "").trim(),
+            applied: sentence,
+            requirements: [item.name],
+            unverifiedTerms: [],
+          });
+        }
       }
       continue;
     }
@@ -117,6 +226,7 @@ export function deriveResumeChanges(
           original: "",
           applied: term,
           requirements: [item.name],
+          unverifiedTerms: survivingUnverifiedTerms(action.unverifiedTerms, term),
         });
       }
       continue;
@@ -131,6 +241,7 @@ export function deriveResumeChanges(
       const existing = addedRows.get(key);
       if (existing) {
         if (!existing.requirements.includes(item.name)) existing.requirements.push(item.name);
+        mergeUnverified(existing, action.unverifiedTerms, text);
       } else {
         addedRows.set(key, {
           key,
@@ -140,6 +251,7 @@ export function deriveResumeChanges(
           applied: text,
           requirements: [item.name],
           entryPath: action.entryPath,
+          unverifiedTerms: survivingUnverifiedTerms(action.unverifiedTerms, text),
         });
       }
       continue;
@@ -152,6 +264,7 @@ export function deriveResumeChanges(
     const existing = byBullet.get(idx);
     if (existing) {
       if (!existing.requirements.includes(item.name)) existing.requirements.push(item.name);
+      mergeUnverified(existing, action?.unverifiedTerms, applied.trim());
       continue;
     }
     byBullet.set(idx, {
@@ -161,6 +274,7 @@ export function deriveResumeChanges(
       original: (bullets[idx]?.originalBullet ?? "").trim(),
       applied: applied.trim(),
       requirements: [item.name],
+      unverifiedTerms: survivingUnverifiedTerms(action?.unverifiedTerms, applied.trim()),
     });
   }
 
@@ -180,6 +294,10 @@ export function deriveResumeChanges(
       original,
       applied: applied.trim(),
       requirements: [],
+      // An override with no queue row has no suggestion behind it, so there
+      // is no server mark to carry. A hand edit is the user's own words by
+      // definition; claiming otherwise would invent a warning.
+      unverifiedTerms: [],
     });
   }
 
@@ -202,6 +320,7 @@ export function deriveResumeChanges(
         applied,
         requirements: [action.label],
         entryPath: path,
+        unverifiedTerms: survivingUnverifiedTerms(action.unverifiedTerms, applied),
       });
       continue;
     }
@@ -214,6 +333,7 @@ export function deriveResumeChanges(
       key: `skill:${seenKey}`,
       kind: "skill",
       bulletIndex: -1,
+      unverifiedTerms: survivingUnverifiedTerms(action.unverifiedTerms, term),
       original: "",
       applied: term,
       requirements: [action.label],
@@ -224,6 +344,7 @@ export function deriveResumeChanges(
   return [
     ...bulletRows.filter((c) => c.kind === "fix"),
     ...addedRows.values(),
+    ...summaryRows.values(),
     ...skillRows,
     ...titleRows,
     ...bulletRows.filter((c) => c.kind === "edit"),

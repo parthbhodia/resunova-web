@@ -14,8 +14,12 @@ import {
   countBulletsInCategory,
   type CategoryAssignmentOptions,
 } from "@/lib/analysisCategoryMatch";
+import { useFixedPdfDownloadRequest } from "@/lib/fixedPdfDownload";
 import { useHtmlPdfExport } from "@/hooks/useHtmlPdfExport";
 import { PageBoundaryRule, usePageOverflow } from "@/components/canvas/PageBoundaryRule";
+
+/** US Letter width at 96dpi: the width the exported PDF page actually has. */
+const LETTER_WIDTH_PX = 816;
 import type { ScoreEstimate } from "@/lib/analyzeScoreEstimate";
 import type { StructuredBulletOp } from "@/lib/structuredBulletOps";
 import { useResumeAnalyzeStore, type StructuredResume } from "@/store/resumeAnalyzeStore";
@@ -131,12 +135,53 @@ interface Props {
   /** Bullet-level structural ops (drag-reorder / add / delete) — pass-through
    *  to AnalyzeLiveResumeBody; parent owns the structured doc mutation. */
   onBulletOp?: (op: StructuredBulletOp) => void;
-  /** Re-run the analysis with applied fixes baked in; persists a new analysis row. */
-  onRescore?: () => void;
-  /** True while the rescore round-trip is in flight. */
-  rescoring?: boolean;
-  /** Deterministic projected score from applied fixes (null = nothing to show). */
+  /** The score before and after the applied fixes (null = nothing to show).
+   *  `exact` when both were counted from the text; otherwise an estimate. */
   scoreEstimate?: ScoreEstimate | null;
+}
+
+/**
+ * The score before and after the applied fixes.
+ *
+ * `exact`: both numbers were counted from the résumé text by the API, so the
+ * second one is what a save stores. There is no "update" step to run: the
+ * count is the score. Without `exact` the pair is the web's own projection,
+ * shown only when the count could not be reached, and labelled as one.
+ */
+export function ScoreChangeChip({ estimate }: { estimate: ScoreEstimate }) {
+  const exact = estimate.exact === true;
+  const moved = estimate.projected - estimate.current;
+  const title = exact
+    ? "Counted from your résumé with these edits in it. This is the score saved with your edits; it uses no scan."
+    : "An estimate from your applied fixes. The exact score could not be counted just now.";
+  return (
+    <span
+      data-testid="score-change-chip"
+      data-exact={exact ? "true" : "false"}
+      aria-live="polite"
+      title={title}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        fontSize: 11,
+        fontWeight: 700,
+        padding: "6px 10px",
+        borderRadius: 8,
+        border: exact ? "1px solid var(--border-h)" : "1px dashed var(--border-h)",
+        background: exact ? "var(--surface3)" : "transparent",
+        color: moved > 0 ? "var(--green-ink, #047857)" : moved < 0 ? "var(--amber-ink, #b45309)" : "var(--text)",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        opacity: estimate.pending ? 0.6 : 1,
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {exact
+        ? `Score ${estimate.current} → ${estimate.projected}`
+        : `Est. ${estimate.current} → ~${estimate.projected}`}
+    </span>
+  );
 }
 
 function scoreColor(score: number): string {
@@ -501,8 +546,6 @@ export default function AnnotatedResumePanel({
   hiddenPaths,
   onToggleBulletHidden,
   onBulletOp,
-  onRescore,
-  rescoring = false,
   scoreEstimate = null,
 }: Props) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -536,6 +579,29 @@ export default function AnnotatedResumePanel({
   // content, so "will this still fit on one page" is the question being asked
   // on every edit — and the answer was only discoverable by downloading.
   const pageFit = usePageOverflow(paperRef);
+
+  // The paper is laid out at true Letter width (816px) and shrunk to fit this
+  // column, so the preview shows the page the PDF will be. It used to reflow
+  // at whatever width the column had: the same text on a 590px "page" looked
+  // full, then filled half of the real 816px one in the download, and the
+  // "page 1 ends" rule sat at a height that meant nothing at that width.
+  const [fitScale, setFitScale] = useState(1);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const cs = getComputedStyle(el);
+      const avail = el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      if (!(avail > 0)) return;
+      // Three decimals: a subpixel wobble must not restart layout on every frame.
+      const next = Math.min(1, Math.round((avail / LETTER_WIDTH_PX) * 1000) / 1000);
+      setFitScale((prev) => (prev === next ? prev : next));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
 
   // Callback to handle section selection from preview
   const onSectionSelected = useCallback((blockIdx: number) => {
@@ -584,6 +650,21 @@ export default function AnnotatedResumePanel({
     void exportHtmlPdf(paperRef.current, htmlPdfFilename, { highlightsEnabled });
   }, [exportHtmlPdf, htmlPdfFilename, highlightsEnabled]);
 
+  // A one-time "Download fixed PDF" request from the Library (via Analyze).
+  // Exported on the next frame so the restored edits are painted, and always
+  // WITHOUT score highlights: a downloaded résumé must not carry review tints.
+  const fixedDownloadPending = useFixedPdfDownloadRequest((s) => s.pending);
+  useEffect(() => {
+    if (!fixedDownloadPending) return;
+    const raf = requestAnimationFrame(() => {
+      const el = paperRef.current;
+      if (!el) return;
+      useFixedPdfDownloadRequest.getState().clear();
+      void exportHtmlPdf(el, htmlPdfFilename, { highlightsEnabled: false });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [fixedDownloadPending, exportHtmlPdf, htmlPdfFilename]);
+
   // ── Live page-count estimate + overflow notice ──────────────────────────────
   // The paper renders at US-Letter proportions (8.5 × 11), so estimated pages =
   // rendered height / (width × 11/8.5). A ResizeObserver keeps it current as
@@ -597,7 +678,10 @@ export default function AnnotatedResumePanel({
     if (!el || typeof ResizeObserver === "undefined") return;
     const compute = () => {
       const w = el.offsetWidth;
-      const h = el.scrollHeight;
+      // The paper's own height, not scrollHeight: the "page 1 ends" rule is
+      // absolutely positioned at 11in inside the paper, so scrollHeight always
+      // reached past page one and a half-page résumé was labelled "~2 pages".
+      const h = el.offsetHeight;
       if (!w || !h) return;
       const pageH = w * (11 / 8.5);
       // Small tolerance so a 1-2px rounding overflow doesn't claim a new page.
@@ -788,10 +872,14 @@ export default function AnnotatedResumePanel({
     const paperRect = paper.getBoundingClientRect();
     const elRect = el.getBoundingClientRect();
     const pad = 6;
+    // The frame is positioned in the paper's own pixels, and the paper is
+    // shown zoomed to fit. Both rects come back in the same units, so their
+    // ratio to the paper's laid-out width converts either kind to paper pixels.
+    const shown = paper.offsetWidth > 0 && paperRect.width > 0 ? paperRect.width / paper.offsetWidth : 1;
     // Whole pixels. A subpixel read that flips between 100.2 and 100.4 would
     // otherwise write a new box on every measurement and restart the layout effect.
-    const top = Math.round(elRect.top - paperRect.top - pad * 0.35);
-    const height = Math.round(elRect.height + pad);
+    const top = Math.round((elRect.top - paperRect.top) / shown - pad * 0.35);
+    const height = Math.round(elRect.height / shown + pad);
     if (!Number.isFinite(top) || !Number.isFinite(height)) {
       setMirrorBox(withMirrorHidden);
       return;
@@ -1303,50 +1391,7 @@ export default function AnnotatedResumePanel({
                   {exportingResume ? "Exporting…" : "Export DOCX"}
                 </button>
               ) : null}
-              {scoreEstimate ? (
-                <span
-                  title="Deterministic estimate from your applied fixes. Real scoring needs the full analysis: click Update score to run it and save."
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 5,
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: "6px 10px",
-                    borderRadius: 8,
-                    border: "1px dashed rgba(52,211,153,0.45)",
-                    background: "transparent",
-                    color: "var(--green-ink, #047857)",
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                  }}
-                >
-                  Est. {scoreEstimate.current} → ~{scoreEstimate.projected}
-                </span>
-              ) : null}
-              {onRescore && (resolvedBulletIndices.size > 0 || (summaryOverride ?? "").trim()) ? (
-                <button
-                  type="button"
-                  disabled={rescoring}
-                  onClick={onRescore}
-                  title="Re-run the analysis with your applied fixes baked in. Updates your score, saves a new report to your history, and future job matching uses the fixed résumé. Counts as one scan."
-                  style={{
-                    fontSize: 10.5,
-                    fontWeight: 700,
-                    padding: "6px 12px",
-                    borderRadius: 8,
-                    border: "1px solid rgba(52,211,153,0.5)",
-                    background: "rgba(52,211,153,0.12)",
-                    color: "var(--green-ink, #047857)",
-                    cursor: rescoring ? "wait" : "pointer",
-                    fontFamily: "inherit",
-                    flexShrink: 0,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {rescoring ? "Rescoring…" : "Update score"}
-                </button>
-              ) : null}
+              {scoreEstimate ? <ScoreChangeChip estimate={scoreEstimate} /> : null}
             </div>
           ) : null}
           </div>
@@ -1497,7 +1542,7 @@ export default function AnnotatedResumePanel({
           flexShrink: 0,
           background: "var(--green-bg)",
         }}>
-          No sample bullets flagged for {categoryLabel} — the category score reflects overall résumé quality.
+          No sample bullets flagged for {categoryLabel}. The category score covers the whole résumé.
         </div>
       )}
 
@@ -1515,6 +1560,16 @@ export default function AnnotatedResumePanel({
         }}
       >
         <div
+          className="az-resume-fit"
+          style={{
+            zoom: fitScale,
+            width: LETTER_WIDTH_PX,
+            margin: "0 auto",
+            flexShrink: 0,
+            ["--az-fit-scale" as string]: String(fitScale),
+          }}
+        >
+        <div
           ref={paperRef}
           className={`az-resume-paper${highlightsEnabled ? "" : " az-highlights-off"}`}
           style={{
@@ -1524,8 +1579,8 @@ export default function AnnotatedResumePanel({
             borderRadius: 3,
             boxShadow: "0 1px 2px rgba(15,23,42,0.06), 0 14px 42px rgba(15,23,42,0.14)",
             border: "1px solid var(--resume-paper-border)",
-            maxWidth: "100%",
-            margin: "0 auto",
+            width: LETTER_WIDTH_PX,
+            boxSizing: "border-box",
           }}
         >
           <PageBoundaryRule overflowPx={pageFit.overflowPx} />
@@ -1777,6 +1832,7 @@ export default function AnnotatedResumePanel({
         )}
         </>
           )}
+        </div>
         </div>
       </div>
     </div>

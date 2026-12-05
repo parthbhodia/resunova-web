@@ -25,6 +25,7 @@ import {
   type ScoreProgressEntry,
 } from "./scoreProgress";
 import ScoreStandingLine from "./ScoreStandingLine";
+import { scoreNotCountedNote } from "@/lib/countedScore";
 
 /** Pinned (non-scrolling) sidebar header. Before an analysis: a "Recent
  * Analyses" label. After: the overall score ring + label + tenure chip, plus
@@ -32,11 +33,15 @@ import ScoreStandingLine from "./ScoreStandingLine";
  * where the score is judged. */
 export function AnalyzeSidebarPinned({
   result,
+  scoreBeforeEdits = null,
   onEditResume,
   hasEditedVersion = false,
   history = [],
 }: {
   result: AnalysisResult | null;
+  /** The overall score before the applied fixes, when `result` carries the
+   * score with them in it and the two differ. Null when nothing is applied. */
+  scoreBeforeEdits?: number | null;
   onEditResume?: () => void;
   hasEditedVersion?: boolean;
   /** Past runs, for the progress line under the ring. Safe to omit. */
@@ -55,6 +60,7 @@ export function AnalyzeSidebarPinned({
       </>
     );
   }
+  const notCountedNote = scoreNotCountedNote(result);
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", paddingBottom: 2 }}>
       <div style={{ fontSize: 10, fontWeight: 800, color: "#78909c", textTransform: "uppercase", letterSpacing: 1.15, marginBottom: 10, fontFamily: "system-ui, -apple-system, sans-serif" }}>
@@ -72,7 +78,42 @@ export function AnalyzeSidebarPinned({
           scans once and never returns, so the percentile takes the slot.
           Deliberately quiet either way: a second bold figure here would compete
           with the ring for the same glance, and the ring is the reading. */}
-      {progress ? (
+      {notCountedNote ? (
+        // A score the checks could not count is the model's reading. Saying so
+        // outranks both lines below: neither a trend nor a ranking means much
+        // for a number that moves on its own.
+        <div
+          data-testid="score-not-counted-note"
+          style={{
+            marginTop: 6,
+            fontSize: FS.caption,
+            fontWeight: FW.medium,
+            color: "var(--muted)",
+            textAlign: "center",
+            lineHeight: 1.45,
+            textWrap: "pretty",
+          }}
+        >
+          {notCountedNote}
+        </div>
+      ) : scoreBeforeEdits !== null ? (
+        // The ring shows the score with the applied fixes in it. This line
+        // says what it was, and takes the slot from the two lines below: both
+        // are about saved scans, and this number is not saved yet.
+        <div
+          data-testid="score-before-edits"
+          style={{
+            marginTop: 4,
+            fontSize: FS.caption,
+            fontWeight: FW.medium,
+            color: "var(--muted)",
+            textAlign: "center",
+            lineHeight: 1.45,
+          }}
+        >
+          Was {scoreBeforeEdits} before your edits
+        </div>
+      ) : progress ? (
         <div
           style={{
             marginTop: 4,
@@ -86,7 +127,7 @@ export function AnalyzeSidebarPinned({
           {formatScoreProgress(progress)}
         </div>
       ) : (
-        <ScoreStandingLine score={result.overallScore} />
+        <ScoreStandingLine score={result.overallScore} method={result.scoreMethod} />
       )}
       {onEditResume && (
         <button

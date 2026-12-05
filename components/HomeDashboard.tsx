@@ -31,6 +31,7 @@ import { apiFetch, type ScanLimitStatus } from "@/lib/apiClient";
 import { loadScanLimitStatus } from "@/components/app-shell/useScansRemaining";
 import { useJobTopMatches, type JobTopMatch } from "@/lib/useJobTopMatches";
 import { trackJobEvent } from "@/lib/jobsApi";
+import { trackApply } from "@/lib/analytics";
 import { safeHttpUrl } from "@/lib/companyReferrers";
 import {
   computeScoreProgress,
@@ -243,7 +244,10 @@ function MatchedJobs({
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => void trackJobEvent(job.id, "apply_click")}
+                    onClick={() => {
+                      trackApply("apply_click", "home", job);
+                      void trackJobEvent(job.id, "apply_click");
+                    }}
                     className={rowClass}
                   >
                     {body}
@@ -500,8 +504,13 @@ export default function HomeDashboard() {
     // "best" built on a projection is unfalsifiable.
     const measured = analyzed
       .filter((i) => i.kind === "analyzed" && i.analysis.scoreSource !== "estimate")
-      .map((i) => ({ score: i.score, createdAt: i.createdAt }))
-      .filter((e): e is { score: number; createdAt: string } => typeof e.score === "number");
+      .map((i) => ({
+        score: i.score,
+        createdAt: i.createdAt,
+        // Carried so the progress line compares only scores produced the same way.
+        scoreMethod: i.kind === "analyzed" ? i.analysis.scoreMethod ?? null : null,
+      }))
+      .filter((e): e is { score: number; createdAt: string; scoreMethod: string | null } => typeof e.score === "number");
     const bestScore = measured.length ? Math.max(...measured.map((e) => e.score)) : null;
 
     return {

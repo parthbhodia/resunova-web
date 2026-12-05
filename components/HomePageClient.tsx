@@ -17,23 +17,40 @@
 
 import { JOBS_ENABLED } from "@/lib/featureFlags";
 import { Suspense, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { getSupabaseClient } from "@/lib/supabase";
 import { useSearchParams, useRouter } from "next/navigation";
 import AppShell, { useAppView } from "@/components/AppShell";
-import ResumeBuilder from "@/components/ResumeBuilder";
-import ContentSourcePicker from "@/components/ContentSourcePicker";
-import ManualResumeForm from "@/components/ManualResumeForm";
-import ResumeLibrary from "@/components/ResumeLibrary";
-import AnalyzeResume from "@/components/AnalyzeResume";
-import AccountSettingsPage from "@/components/AccountSettingsPage";
-import AdvisorDashboard from "@/components/AdvisorDashboard";
-import JobsFeed from "@/components/JobsFeed";
-import JobDetail from "@/components/JobDetail";
-import MoreMatchesPanel from "@/components/MoreMatchesPanel";
 import { useIsDesktop } from "@/hooks/use-mobile";
-import ApplicationTracker from "@/components/ApplicationTracker";
-import CoverLetterBuilder from "@/components/CoverLetterBuilder";
-import HomeDashboard from "@/components/HomeDashboard";
+
+/**
+ * Each top-level view is its own chunk, fetched only once its branch below
+ * actually renders. Before this, all thirteen were static imports, so every
+ * visit to "/" — including a signed-out one that AuthGate turns into
+ * LandingPage before any of this ever mounts — paid for the full signed-in
+ * app's JS (ResumeBuilder alone is ~7,500 lines) in its initial bundle.
+ *
+ * `ssr: false` is deliberately NOT used anywhere here: this file already
+ * nests everything under one <Suspense> (required by `useSearchParams()`),
+ * and `next/dynamic(..., { ssr: false })` under a Suspense boundary is a
+ * known hang on a hard reload under Turbopack dev (hit before on
+ * /template-builder/, see lib/__tests__ around that incident). Leaving `ssr`
+ * at its default (true) still gives one chunk per view — the thing this
+ * split is for — without that failure shape.
+ */
+const ResumeBuilder = dynamic(() => import("@/components/ResumeBuilder"));
+const ContentSourcePicker = dynamic(() => import("@/components/ContentSourcePicker"));
+const ManualResumeForm = dynamic(() => import("@/components/ManualResumeForm"));
+const ResumeLibrary = dynamic(() => import("@/components/ResumeLibrary"));
+const AnalyzeResume = dynamic(() => import("@/components/AnalyzeResume"));
+const AccountSettingsPage = dynamic(() => import("@/components/AccountSettingsPage"));
+const AdvisorDashboard = dynamic(() => import("@/components/AdvisorDashboard"));
+const JobsFeed = dynamic(() => import("@/components/JobsFeed"));
+const JobDetail = dynamic(() => import("@/components/JobDetail"));
+const MoreMatchesPanel = dynamic(() => import("@/components/MoreMatchesPanel"));
+const ApplicationTracker = dynamic(() => import("@/components/ApplicationTracker"));
+const CoverLetterBuilder = dynamic(() => import("@/components/CoverLetterBuilder"));
+const HomeDashboard = dynamic(() => import("@/components/HomeDashboard"));
 import AppShellSkeleton from "@/components/app-shell/AppShellSkeleton";
 
 export default function HomePageClient() {

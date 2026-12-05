@@ -200,17 +200,21 @@ describe("the bands say what kind of problem each row is", () => {
     expect(screen.getByText("About the employer")).toBeInTheDocument();
   });
 
-  it("does not offer a fix button for an employer-domain row", async () => {
+  it("lets a domain-knowledge row be ticked, and leaves it out of the default pass", async () => {
     // `dimensional modeling` comes back as domain_knowledge. Writing an
-    // employer's context word into a bullet is the move the contextual class
-    // exists to discourage, so the row explains itself instead.
+    // employer's field into a bullet is the move the contextual class exists
+    // to discourage; ticking it now asks the server for a sentence for the
+    // summary instead (founder, 2026-12-05), so it can be chosen, but only
+    // by hand: nothing selects it for you.
     renderPanel();
     await vi.advanceTimersByTimeAsync(600);
     await waitFor(() => expect(screen.getByText("Terraform")).toBeInTheDocument());
 
     const row = screen.getByText("dimensional modeling").closest("li");
     expect(row).not.toBeNull();
-    expect(row!.querySelector('input[type="checkbox"]')).toBeNull();
+    const box = row!.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
+    expect(box).not.toBeNull();
+    expect(box!.checked).toBe(false);
   });
 });
 

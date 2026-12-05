@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useCachedResource } from "@/lib/clientCache";
+import { COUNTED_SCORE_METHOD } from "@/lib/countedScore";
 import { fetchScoreStanding, formatScoreStanding, scoreStandingDetail } from "@/lib/scoreStanding";
 import { FS, FW } from "@/lib/typography";
 
@@ -19,11 +20,15 @@ import { FS, FW } from "@/lib/typography";
  * one thing this line must not become. The score ring above it is already the
  * judgement; this is the reference class that makes the ring mean something.
  */
-export default function ScoreStandingLine({ score }: { score: number }) {
+export default function ScoreStandingLine({ score, method }: { score: number; method?: string | null }) {
   const rounded = Number.isFinite(score) ? Math.round(score) : null;
+  // The comparison is against scores counted from the text. A scan from before
+  // that carries a model's number and gets no line: there is no population it
+  // can honestly be ranked in.
+  const counted = method === COUNTED_SCORE_METHOD;
   const { data } = useCachedResource(
-    rounded == null ? null : `score-standing:${rounded}`,
-    (signal) => fetchScoreStanding(rounded as number, signal),
+    rounded == null || !counted ? null : `score-standing:${method}:${rounded}`,
+    (signal) => fetchScoreStanding(rounded as number, method as string, signal),
     { ttlMs: 5 * 60_000 },
   );
 

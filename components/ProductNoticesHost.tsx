@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FeedbackToastCard } from "@/components/FeedbackToastCard";
+import { fetchLiveAnnouncements } from "@/lib/announcements";
+import { deskAlertItems, fetchMyDeskFollows, fetchNewOpenDesks } from "@/lib/deskAlerts";
 import { fetchMyReferralRequests, fetchMyReferrerProfile, fetchMySentReferralRequests,
   type CompanyReferralRequest } from "@/lib/companyReferrers";
 import {
@@ -14,7 +16,10 @@ import {
   onRewardsSeen,
   outcomeToastForUnseen,
   pendingProductNotice,
+  pendingToastNotice,
   persistDismissedNotice,
+  readToastedNoticeIds,
+  rememberToastedNotice,
   persistLastSeenReferral,
   persistLastSeenSentReferral,
   publishNotificationFeed,
@@ -36,10 +41,12 @@ import {
   subscribeSentReferralSeen,
   unreadReferralRequests,
   unseenReferralOutcomes,
+  type AppNotification,
   type ProductNotice,
 } from "@/lib/productNotices";
 import { fetchMyReferralRewards, rewardToastCopy } from "@/lib/referralRewards";
 import { getSupabaseClient } from "@/lib/supabase";
+import { NOTICE_SHOWN_SESSION_KEY } from "@/lib/releaseNotes";
 
 type ToastCopy = { title: string; description: string };
 
@@ -50,6 +57,10 @@ type ToastCopy = { title: string; description: string };
 export function ProductNoticesHost() {
   const router = useRouter();
   const [notice, setNotice] = useState<ProductNotice | null>(null);
+  // ⚠️ TWO STATES, DELIBERATELY. `notice` is what the BELL carries; `toastNotice`
+  // is what may interrupt. They were one value, so closing the toast emptied the
+  // inbox. See lib/productNotices.ts::readToastedNoticeIds.
+  const [toastNotice, setToastNotice] = useState<ProductNotice | null>(null);
   const [toast, setToast] = useState<ToastCopy | null>(null);
   const [outcome, setOutcome] = useState<ToastCopy | null>(null);
   // Rows, not counts: the bell names the step each referral reached, and a
@@ -60,6 +71,9 @@ export function ProductNoticesHost() {
   const [outcomeRows, setOutcomeRows] = useState<ReferralOutcome[]>([]);
   const [reward, setReward] = useState<ToastCopy | null>(null);
   const [rewardSummary, setRewardSummary] = useState({ count: 0, days: 0 });
+  // Referral desks that opened recently. Read once per sign-in, not polled:
+  // desks open a few times a month, and the email covers a followed company.
+  const [deskItems, setDeskItems] = useState<AppNotification[]>([]);
 
   useEffect(() => {
     if (!toast) return;
@@ -96,17 +110,33 @@ export function ProductNoticesHost() {
       notice, inboxRows, inboxCompany, inboxLastSeenAt: inboxLastSeen, outcomeRows,
       rewardUnread: rewardSummary.count,
       rewardDays: rewardSummary.days,
+      deskItems,
     }));
-  }, [notice, inboxRows, inboxCompany, inboxLastSeen, outcomeRows, rewardSummary]);
+  }, [notice, inboxRows, inboxCompany, inboxLastSeen, outcomeRows, rewardSummary, deskItems]);
 
   useEffect(() => () => {
     publishNotificationFeed(notificationFeed({ notice: null }));
   }, []);
 
+  // One popup at a time: the What's new upgrade prompt stays away for the
+  // rest of a session that showed an announcement card (lib/releaseNotes.ts).
+  useEffect(() => {
+    if (!notice) return;
+    try {
+      window.sessionStorage.setItem(NOTICE_SHOWN_SESSION_KEY, "1");
+    } catch {
+      /* storage blocked: the prompt only checks for open dialogs then */
+    }
+  }, [notice]);
+
   useEffect(() => {
     const onDismiss = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
+      // Dismissing from the BELL removes it everywhere; that is a decision
+      // about the item, not about being interrupted.
       setNotice((current) => (current?.id === id ? null : current));
+      setToastNotice((current) => (current?.id === id ? null : current));
+      setDeskItems((current) => current.filter((item) => item.id !== id));
     };
     window.addEventListener("rn:dismiss-notice", onDismiss);
     return () => window.removeEventListener("rn:dismiss-notice", onDismiss);
@@ -138,7 +168,19 @@ export function ProductNoticesHost() {
       if (!userId || cancelled || gen !== generation) return;
       const state = await loadNoticeState();
       if (cancelled || gen !== generation) return;
-      setNotice(pendingProductNotice(state.dismissedIds));
+      // Announcements written in the admin dashboard. Any failure is an empty
+      // list (see lib/announcements.ts), so the rest of this effect is unaffected.
+      const announcements = await fetchLiveAnnouncements();
+      if (cancelled || gen !== generation) return;
+      const bell = pendingProductNotice(state.dismissedIds, announcements);
+      setNotice(bell);
+      setToastNotice(pendingToastNotice(bell, readToastedNoticeIds()));
+
+      // Both reads fail quiet, so a missing table (before migration 075) or an
+      // outage leaves the bell as it was.
+      const [desks, follows] = await Promise.all([fetchNewOpenDesks(userId), fetchMyDeskFollows()]);
+      if (cancelled || gen !== generation) return;
+      setDeskItems(deskAlertItems({ desks, follows, dismissedIds: state.dismissedIds }));
 
       const profile = await fetchMyReferrerProfile();
       if (cancelled || gen !== generation) return;
@@ -316,6 +358,7 @@ export function ProductNoticesHost() {
         setInboxCompany("");
         setReward(null);
         setRewardSummary({ count: 0, days: 0 });
+        setDeskItems([]);
         publishReferralAlerts({ unread: 0, company: "" });
         return;
       }
@@ -329,13 +372,28 @@ export function ProductNoticesHost() {
     };
   }, []);
 
-  if (!notice && !toast && !outcome && !reward) return null;
+  if (!toastNotice && !toast && !outcome && !reward) return null;
+
+  /**
+   * Acting on a notice IS a dismissal: the reader clicked through, so the item
+   * has done its job and should leave the inbox. Only CLOSING it is the
+   * weaker "stop interrupting me" signal that dismissNotice records.
+   */
+  const actOnNotice = () => {
+    if (!toastNotice) return;
+    const id = toastNotice.id;
+    setToastNotice(null);
+    setNotice((current) => (current?.id === id ? null : current));
+    void persistDismissedNotice(id);
+  };
 
   const dismissNotice = () => {
-    if (!notice) return;
-    const id = notice.id;
-    setNotice(null);
-    void persistDismissedNotice(id);
+    if (!toastNotice) return;
+    // ⚠️ Closing the toast records that it INTERRUPTED, never that the notice
+    // was dismissed. It stays in the bell until the reader dismisses it there.
+    // This previously called persistDismissedNotice and emptied the inbox.
+    rememberToastedNotice(toastNotice.id);
+    setToastNotice(null);
   };
 
   return (
@@ -388,19 +446,21 @@ export function ProductNoticesHost() {
           }}
         />
       ) : null}
-      {notice ? (
+      {toastNotice ? (
         <FeedbackToastCard
           embedded
-          variant="info"
-          title={notice.title}
-          description={notice.body}
+          // Not "info": that draws an ⓘ, which says "system message" and is
+          // the glyph a reader has learned to dismiss. See FeedbackToastVariant.
+          variant="announcement"
+          title={toastNotice.title}
+          description={toastNotice.body}
           onDismiss={dismissNotice}
           secondaryAction={{ label: "Dismiss", onClick: dismissNotice }}
           primaryAction={{
-            label: notice.cta,
+            label: toastNotice.cta,
             onClick: () => {
-              const href = notice.href;
-              dismissNotice();
+              const href = toastNotice.href;
+              actOnNotice();
               router.push(href);
             },
           }}

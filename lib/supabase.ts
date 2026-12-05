@@ -4,6 +4,7 @@ import type { ResumeRecord, Criterion, RatingsData } from "./types";
 import { type ProfileFormState, EMPTY_PROFILE } from "./profileStorage";
 import { type ExtractedProfileState, INITIAL_EXTRACTED_PROFILE } from "./resumeExtractorService";
 import { dispatchResumeLibraryChanged } from "./resumeLibraryEvents";
+import { analysisSubtitle, analysisTitle, groupTailoredRuns, tailoredCardText, topIssueLabels } from "./libraryCardText";
 import { coerceTemplateBuilderData } from "./coerceTemplateBuilderData";
 import { apiFetch } from "@/lib/apiClient";
 
@@ -23,8 +24,16 @@ export interface AnalyzeRecord {
   version?:  number;
   rootId?:   string | null;
   /** Score provenance: 'llm' = verified re-score, 'estimate' = deterministic
-   *  save-edits estimate, null = original analysis. */
+   *  save-edits estimate, 'checks' = an edit saved with its counted score,
+   *  null = original analysis. */
   scoreSource?: string | null;
+  /** How the score was produced: 'checks_v1' when it was counted from the
+   *  text, absent for a scan from before that (a model's reading). Two scores
+   *  are only ever compared when this matches. */
+  scoreMethod?: string | null;
+  /** Up to three issue lines, projected from `result->topIssues` by the list
+   *  query so a Library card can show them without loading `result`. */
+  topIssues?: string[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   result:    any;
 }
@@ -40,6 +49,9 @@ export type LibraryItem =
       createdAt: string;
       isDefault: boolean;
       record: ResumeRecord;
+      /** Every saved run of this job (same job description), newest first;
+       *  `record` is runs[0]. Absent or length 1 when the job was run once. */
+      runs?: ResumeRecord[];
     }
   | {
       kind: "analyzed";
@@ -435,7 +447,7 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
 
   const { data, error } = await db
     .from("resume_analyses")
-    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source")
+    .select("id, label, score, created_at, source_pdf_url, source_filename, parent_id, version, root_id, score_source, score_method:result->>scoreMethod, top_issues:result->topIssues")
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -453,6 +465,8 @@ export async function fetchAnalyses(limit = 10): Promise<AnalyzeRecord[]> {
     version:   (row.version as number | null) ?? 1,
     rootId:    (row.root_id as string | null) ?? (row.id as string),
     scoreSource: (row.score_source as string | null) ?? null,
+    scoreMethod: ((row as { score_method?: string | null }).score_method as string | null) ?? null,
+    topIssues: topIssueLabels((row as { top_issues?: unknown }).top_issues),
     result:    null,
   }));
 }
@@ -483,6 +497,7 @@ export async function fetchAnalysisById(id: string): Promise<AnalyzeRecord | nul
     version:   (data.version as number | null) ?? 1,
     rootId:    (data.root_id as string | null) ?? (data.id as string),
     scoreSource: (data.score_source as string | null) ?? null,
+    scoreMethod: typeof data.result?.scoreMethod === "string" ? (data.result.scoreMethod as string) : null,
     result:    data.result,
   };
 }
@@ -530,7 +545,12 @@ export async function createAnalysisVersion(
   parent: { id: string; version?: number; rootId?: string | null; label: string },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   result: any,
-  opts?: { label?: string },
+  opts?: {
+    label?: string;
+    /** 'checks' when the score saved with the edit was counted from the saved
+     *  text; 'estimate' (the default) when it is the web's own projection. */
+    scoreSource?: "estimate" | "checks";
+  },
 ): Promise<AnalyzeRecord | null> {
   const db = getSupabaseClient();
   const { data: { session } } = await db.auth.getSession();
@@ -538,6 +558,7 @@ export async function createAnalysisVersion(
 
   const rootId  = parent.rootId ?? parent.id;
   const label   = opts?.label ?? parent.label;
+  const scoreSource = opts?.scoreSource ?? "estimate";
 
   // Next ordinal across the WHOLE root group (not parent.version + 1), so saving
   // from a RESTORED older version still yields a strictly increasing head rather
@@ -567,7 +588,7 @@ export async function createAnalysisVersion(
       parent_id:  parent.id,
       version,
       root_id:    rootId,
-      score_source: "estimate",
+      score_source: scoreSource,
     })
     .select("id, created_at")
     .single();
@@ -584,7 +605,8 @@ export async function createAnalysisVersion(
     parentId:  parent.id,
     version,
     rootId,
-    scoreSource: "estimate",
+    scoreSource,
+    scoreMethod: typeof result?.scoreMethod === "string" ? (result.scoreMethod as string) : null,
     result,
   };
 }
@@ -791,6 +813,23 @@ export async function deleteCoverLetter(id: string): Promise<void> {
   dispatchResumeLibraryChanged();
 }
 
+/** A tailored Library item for one run, carrying every run of its job. */
+export function tailoredItem(record: ResumeRecord, runs: ResumeRecord[] = [record]): LibraryItem {
+  const text = tailoredCardText(record.company, record.role);
+  return {
+    kind: "tailored",
+    key: `tailored:${runs[0]?.folder ?? record.folder}`,
+    id: record.id,
+    title: text.title,
+    subtitle: runs.length > 1 ? `${text.subtitle} · ${runs.length} scans` : text.subtitle,
+    score: record.score,
+    createdAt: record.created_at,
+    isDefault: !!record.is_default,
+    record,
+    runs,
+  };
+}
+
 /** Unified Library feed: generated/tailored artifacts plus saved Analyze runs. */
 export async function fetchLibraryItems(): Promise<LibraryItem[]> {
   const [resumes, analyses, builders] = await Promise.all([
@@ -799,24 +838,18 @@ export async function fetchLibraryItems(): Promise<LibraryItem[]> {
     fetchBuilderResumes(50),
   ]);
 
-  const tailored: LibraryItem[] = resumes.map((record) => ({
-    kind: "tailored",
-    key: `tailored:${record.folder}`,
-    id: record.id,
-    title: record.company || "Tailored résumé",
-    subtitle: record.role || "Generated for a job",
-    score: record.score,
-    createdAt: record.created_at,
-    isDefault: !!record.is_default,
-    record,
-  }));
+  // A default résumé is never folded under another run: it is pinned first.
+  const tailored: LibraryItem[] = [
+    ...resumes.filter(r => r.is_default).map(record => ({ latest: record, runs: [record] })),
+    ...groupTailoredRuns(resumes.filter(r => !r.is_default)),
+  ].map(({ latest: record, runs }) => tailoredItem(record, runs));
 
   const analyzed: LibraryItem[] = analyses.map((analysis) => ({
     kind: "analyzed",
     key: `analyzed:${analysis.id}`,
     id: analysis.id,
-    title: analysis.label || "Analyzed résumé",
-    subtitle: "Resume analysis",
+    title: analysisTitle(analysis.label),
+    subtitle: analysisSubtitle(analysis.sourceFilename),
     score: analysis.score,
     createdAt: analysis.createdAt,
     isDefault: false,

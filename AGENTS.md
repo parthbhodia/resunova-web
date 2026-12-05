@@ -8,6 +8,17 @@ This is the **resunova-web** repository (Next.js UI only). The backend API is a 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
 
+## Before every merge (founder, 2026-12-01: "make sure you do it for every merge moving forward this so we don lose our changes")
+
+Several sessions merge into `main` the same day, so a branch is often behind when it is merged. Do all of this for EVERY merge, in both repos, whoever opened the PR:
+
+1. `git fetch origin main`. If `main` has commits the branch lacks, merge `main` INTO the branch (never rebase or force-push), resolving conflicts by keeping both sides.
+2. `git diff --stat origin/main HEAD` must list only this PR's own files. If it lists a file the PR never touched, the branch would undo someone else's work: stop and fix the branch.
+3. Read every removed line in `git diff origin/main HEAD`. Each one must be a line this PR meant to change, never something another PR added (a changelog entry, a test, a route).
+4. Run the test suite on the merged tree, push, and wait for CI (and Vercel, for the web) to be green on that exact head.
+5. Squash-merge with the expected head SHA, so a push that lands while you merge is refused rather than merged unseen.
+6. After the merge, confirm `main` contains the change and the deploy (Railway / Vercel) reads ready on the merge commit.
+
 ## Frontend-specific tips
 
 - **State**: Zustand stores in `store/` (`resumeAnalyzeStore`, `suggestionsStore`). Hooks in `hooks/`. UI in `components/`.

@@ -44,11 +44,23 @@ export interface AddressedGapAction {
    *  "title" when an Experience job title changed. The change log renders
    *  and undoes each differently. The api's parse_addressed_gaps picks known
    *  keys, so the extra fields are inert on the wire. */
-  via?: "skills" | "bullet" | "title";
+  via?: "skills" | "bullet" | "title" | "summary";
   /** For via "bullet"/"title": the structured entry (`exp.0`). */
   entryPath?: string;
   /** For via "title": the role as it read before the change. */
   originalText?: string;
+  /**
+   * Words the server flagged as not backed by the résumé on the suggestion
+   * that was applied (`unverified_terms` + `unverified_numerals`).
+   *
+   * ⚠️ Carried so the change log can mark them AFTER the fix lands. Aggressive
+   * is the default tailoring mode, so these additions ship by design rather
+   * than being dropped — which only stays honest while the mark is visible,
+   * and the version picker's badge goes away on apply. Like the other extra
+   * keys here it is inert on the wire: the api's `parse_addressed_gaps` picks
+   * known keys.
+   */
+  unverifiedTerms?: string[];
 }
 
 export interface JobTitleRating {
@@ -360,6 +372,10 @@ export interface AdminAnalyticsJobsBlock {
     pending_extraction: number;
     old_pending_skipped?: number;
     extract_window_days?: number;
+    /** Counts inside the claim window; waiting excludes rows the worker cannot claim. */
+    window_extracted?: number;
+    window_waiting?: number;
+    window_unextractable?: number;
     posted_24h?: number;
     posted_7d?: number;
     us_active?: number;

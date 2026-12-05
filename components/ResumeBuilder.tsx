@@ -27,10 +27,18 @@ import {
 } from "@/lib/experienceTitle";
 import { buildResumeFileStem } from "@/lib/resumeFileName";
 import { saveTailorMatchToLibrary, tailorMatchFolder } from "@/lib/tailorAnalyzeLibrary";
-import { loadBuilderDraft as loadDraft, patchBuilderDraft as saveDraft } from "@/lib/builderDraft";
+import { loadBuilderDraftForTab as loadDraft, patchBuilderDraft as saveDraft } from "@/lib/builderDraft";
 import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
 import { emptySuggestionsSnapshot } from "@/lib/suggestionsSnapshot";
-import { emptyGenerationResult, type TailorJobFields, type TailorJobTarget } from "@/lib/tailorJobTarget";
+import {
+  emptyGenerationResult,
+  tailorResumeFromGenerated,
+  tailorResumeForJob,
+  tailorResumeLayer,
+  type TailorJobFields,
+  type TailorJobTarget,
+  type TailorResumeDoc,
+} from "@/lib/tailorJobTarget";
 import { tailorJobIsCurrent, useTailorWorkspaceStore } from "@/store/tailorWorkspaceStore";
 import { useTailorJobSwitcher } from "@/hooks/useTailorJobSwitcher";
 import { Field, InfoTip, StepCard } from "@/components/builder/BuilderFields";
@@ -91,14 +99,16 @@ import {
 } from "@/lib/tailorGapFix";
 import { addSkillsToStructured, skillCategoryOptions } from "@/lib/addSkillsToStructured";
 import { mergeGapFixSuggestions } from "@/lib/gapFixAppendDelta";
+import { addedSummarySentence, appendSummarySentence, splitSummarySuggestion, withoutSummarySentence } from "@/lib/summarySentence";
 import { collectUnaddressedGaps, countGaps, batchGapName, batchGapNotes, planQueueRuns, keepFirstRewritePerBullet, suggestionIsUsable, inventedBulletPermission, appendBulletLine } from "@/lib/fixEverything";
 import { tailorResultHeadline } from "@/lib/tailorResultHeadline";
-import { gapFixEmptyError, withOneRetryOnFailure } from "@/lib/gapFixEmptyReason";
+import { gapFixEmptyError, withOneRetryOnFailure, gapFixFailureIsFinal } from "@/lib/gapFixEmptyReason";
 import { getFixAllAutoApply, setFixAllAutoApply } from "@/lib/fixEverythingPrefs";
 import { prefillPrepFromTailor } from "@/lib/interviewPrepLaunch";
 import type { AddressedGapAction } from "@/lib/types";
 import { mergeAnalyzeApiJson } from "@/lib/mergeAnalyzeApiJson";
 import { RN_BUILDER_LAYOUT_ONLY_KEY } from "@/lib/resumeTemplateStudioPrefs";
+import { handOffForTemplateChange } from "@/lib/tailorTemplateHandoff";
 import { useSuggestionsStore } from "@/store/suggestionsStore";
 import type { StructuredResume } from "@/store/resumeAnalyzeStore";
 import { normalizeStructuredResume } from "@/store/resumeAnalyzeStore";
@@ -431,6 +441,7 @@ function saveBuilderSessionToDraft(session: BuilderSessionV1) {
 
 type TailorAbortKind = "scan" | "suggest" | "generate" | "rescore";
 type TailorAbortSlot = Partial<Record<TailorAbortKind, AbortController>>;
+const TAILOR_JOB_ABORTS = new Map<string, TailorAbortSlot>();
 
 function takeJobAbort(map: Map<string, TailorAbortSlot>, jobId: string, kind: TailorAbortKind): AbortController {
   const slot = map.get(jobId) ?? {};
@@ -439,6 +450,16 @@ function takeJobAbort(map: Map<string, TailorAbortSlot>, jobId: string, kind: Ta
   slot[kind] = ac;
   map.set(jobId, slot);
   return ac;
+}
+
+const NO_RESUME: TailorResumeDoc = { candidateProfile: null, structuredUpload: null };
+
+/** An education entry is about the person, so every copy of the résumé gets it. */
+function withEducation(doc: TailorResumeDoc, entry: StructuredResumeEducation): TailorResumeDoc {
+  if (!doc.structuredUpload) return doc;
+  const structured = appendEducation(doc.structuredUpload.structured, entry);
+  const profile = structuredToPlainText(structured) || doc.structuredUpload.profile;
+  return { candidateProfile: profile, structuredUpload: { profile, structured } };
 }
 
 function clearTailorJobResult(jobId: string) {
@@ -700,7 +721,10 @@ export default function ResumeBuilder({
     setSuggestResearchQueries([]);
     setSuggestResearchSources([]);
   }, [resetSuggestions, selectSuggestion, setSuggestError]);
-  const jobAbortRef = useRef<Map<string, TailorAbortSlot>>(new Map());
+  // Module-level, like the store's in-flight lists: a request started before
+  // the user left for another nav item stays cancellable (close tab, start
+  // over, a re-run) by the page they come back to.
+  const jobAbortRef = useRef<Map<string, TailorAbortSlot>>(TAILOR_JOB_ABORTS);
   const resetActiveTailorWork = useCallback(() => {
     const id = useTailorWorkspaceStore.getState().activeId;
     abortTailorJob(jobAbortRef.current, id);
@@ -722,6 +746,21 @@ export default function ResumeBuilder({
     count: number;
     bulletExcerpt: string;
   } | null>(null);
+
+  /** The résumé as the person wrote it, shared by every open job. The page's
+   *  `candidateProfile` / `structuredUpload` show the active job's copy, which
+   *  is this base until that job tailors it (see `lib/tailorJobTarget.ts`). */
+  const [baseResume, setBaseResume] = useState<TailorResumeDoc>(() => ({
+    candidateProfile: builderSession0?.candidateProfile ?? null,
+    structuredUpload: builderSession0?.structuredUpload ?? null,
+  }));
+  /** A different résumé: every job's tailored copy belonged to the old one. */
+  const adoptBaseResume = useCallback((doc: TailorResumeDoc) => {
+    setBaseResume(doc);
+    setCandidateProfile(doc.candidateProfile);
+    setStructuredUpload(doc.structuredUpload);
+    useTailorWorkspaceStore.getState().mapTailoredResumes(() => null);
+  }, []);
 
   /** Clear the loaded résumé and result while preserving the current job.
    *  This lets a user compare another résumé against the same JD without
@@ -746,19 +785,16 @@ export default function ResumeBuilder({
     }
     setSourcePdfBlobUrl(null);
     setUploadedPdfDataUrl(null);
-    setCandidateProfile(null);
+    adoptBaseResume(NO_RESUME);
     setUploadedFileName(null);
-    setStructuredUpload(null);
     lastResumeExtractRef.current = "";
     setProfileSyncUpsell(null);
-  }, [clearSuggestionsState, resetActiveTailorWork, saveStatus]);
+  }, [clearSuggestionsState, resetActiveTailorWork, saveStatus, adoptBaseResume]);
 
-  useEffect(() => {
-    const map = jobAbortRef.current;
-    return () => {
-      for (const id of [...map.keys()]) abortTailorJob(map, id);
-    };
-  }, []);
+  // No abort on unmount. Leaving for another nav item mid-scan used to cancel
+  // the scan, so coming back showed the intake form and the work was lost.
+  // Every request writes its outcome to the job in the store by id, and the
+  // switcher shows it on the page that is mounted when it lands.
 
   const builderMainScrollRef = useRef<HTMLElement | null>(null);
   /** The sticky results header + the results workspace, so the pinned preview
@@ -809,10 +845,15 @@ export default function ResumeBuilder({
   // Gap-fix micro-suggestion panel state (Phase 1)
   const [gapFixLoading, setGapFixLoading] = useState<string | null>(null); // gap name being fetched
   type GapFixSuggestion = {
+    /** "summary" when the change is a sentence for the summary. */
+    target?: string;
+    added?: string;
     id: string; section: string; original: string; suggested: string; reason: string; priority: string;
     employer?: string;
     /** Server-flagged tech the résumé does not otherwise evidence. */
     unverified_terms?: string[];
+    /** Same, for a figure with no source in the résumé. */
+    unverified_numerals?: string[];
     suggested_role?: string;
     original_role?: string;
   };
@@ -844,7 +885,7 @@ export default function ResumeBuilder({
         suggested_role?: string; original_role?: string;
       }>,
       gapNameOverride?: string,
-      opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"] },
+      opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"]; allowRetitle?: boolean },
     ) => Promise<void>
   >(async () => {});
 
@@ -894,6 +935,7 @@ export default function ResumeBuilder({
     suggestResearchSources,
     resultsActiveTab,
     bulletEdits: [...bulletEdits.entries()],
+    tailoredResume: tailorResumeLayer({ candidateProfile, structuredUpload }, baseResume),
   });
 
   const applyTailorJob = (job: TailorJobTarget) => {
@@ -923,6 +965,9 @@ export default function ResumeBuilder({
     setSuggestResearchSources(work.suggestResearchSources);
     setResultsActiveTab(work.resultsActiveTab as import("@/components/DetailedRatingsView").Tab);
     setBulletEdits(new Map(work.bulletEdits));
+    const resume = tailorResumeForJob(work, baseResume);
+    setCandidateProfile(resume.candidateProfile);
+    setStructuredUpload(resume.structuredUpload);
     setGapFixPanel(null);
     setFixCollisionNotice(null);
     setGapFixError(null);
@@ -988,15 +1033,16 @@ export default function ResumeBuilder({
     const doc = record.resume_doc;
     const profile = typeof doc?.profile === "string" ? doc.profile : "";
     if (!candidateProfile && profile.trim()) {
-      setCandidateProfile(profile);
       setUploadedFileName("From library");
       const structured = doc?.structured ?? doc?.structuredResume;
+      let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
       if (structured && typeof structured === "object") {
         const parsed = normalizeStructuredResume(structured as StructuredResume);
         if (parsed && isStructuredUsable(parsed)) {
-          setStructuredUpload({ profile, structured: parsed });
+          structuredUploadNext = { profile, structured: parsed };
         }
       }
+      adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
     }
     if (!openPastedJob({
       company: record.company,
@@ -1035,17 +1081,21 @@ export default function ResumeBuilder({
    *  preview shows, and mark the score stale. Going through structuredUpload
    *  is what makes the entry reach the preview, the download and the rescore
    *  at once -- appending to the flat text alone would show in none of them. */
+  //
+  // Shared, not per job: a degree is a fact about the person, it carries no
+  // gap receipt to undo, and every posting should see it. So it goes into the
+  // base and into each job's own copy.
   const handleAddEducation = useCallback((entry: StructuredResumeEducation) => {
-    let nextProfile: string | null = null;
-    setStructuredUpload((prev) => {
-      if (!prev) return prev;
-      const next = appendEducation(prev.structured, entry);
-      nextProfile = structuredToPlainText(next) || prev.profile;
-      return { profile: nextProfile, structured: next };
-    });
-    if (nextProfile !== null) setCandidateProfile(nextProfile);
+    const live = { candidateProfile, structuredUpload };
+    if (!live.structuredUpload) return;
+    const nextBase = withEducation(baseResume, entry);
+    const nextLive = tailorResumeLayer(live, baseResume) === null ? nextBase : withEducation(live, entry);
+    setBaseResume(nextBase);
+    setCandidateProfile(nextLive.candidateProfile);
+    setStructuredUpload(nextLive.structuredUpload);
+    useTailorWorkspaceStore.getState().mapTailoredResumes((doc) => withEducation(doc, entry));
     setScoreStale(true);
-  }, [setStructuredUpload, setCandidateProfile, setScoreStale]);
+  }, [candidateProfile, structuredUpload, baseResume, setScoreStale]);
 
   /** What the last fix did to the Skills section, or the offer to create one. */
   const [skillsFollowUp, setSkillsFollowUp] = useState<SkillsFollowUp | null>(null);
@@ -1254,7 +1304,10 @@ export default function ResumeBuilder({
     if (typeof window === "undefined") return;
     saveBuilderSessionToDraft({
       v: 1,
-      candidateProfile,
+      // The shared résumé, not the open job's copy: each job's copy is saved
+      // with the job (`tailorJobs[].tailoredResume`). Saving the live copy
+      // here would make one job's tailoring everyone's résumé after a refresh.
+      candidateProfile: baseResume.candidateProfile,
       uploadedFileName,
       uploadedPdfDataUrl,
       baseFolder,
@@ -1272,10 +1325,10 @@ export default function ResumeBuilder({
       // Ref, not state — persisted opportunistically whenever another field
       // changes. On upload, candidateProfile changes in the same tick the ref is
       // set, so this captures it; restored into the ref on next mount.
-      structuredUpload,
+      structuredUpload: baseResume.structuredUpload,
     });
   }, [
-    candidateProfile,
+    baseResume,
     uploadedFileName,
     uploadedPdfDataUrl,
     baseFolder,
@@ -1290,7 +1343,6 @@ export default function ResumeBuilder({
     suggestResearchDigest,
     suggestResearchQueries,
     suggestResearchSources,
-    structuredUpload,
   ]);
 
   // Restore suggestions store from localStorage on mount (survives page refresh)
@@ -1409,16 +1461,17 @@ export default function ResumeBuilder({
           });
         }
         if (profile) {
-          setCandidateProfile(profile);
           setUploadedFileName("From library");
-        }
-        if (profile && structRaw) {
-          try {
-            const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
-            if (parsed && isStructuredUsable(parsed)) {
-              setStructuredUpload({ profile, structured: parsed });
-            }
-          } catch { /* ignore */ }
+          let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
+          if (structRaw) {
+            try {
+              const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
+              if (parsed && isStructuredUsable(parsed)) {
+                structuredUploadNext = { profile, structured: parsed };
+              }
+            } catch { /* ignore */ }
+          }
+          adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
         }
         sessionStorage.removeItem(TAILOR_PREFILL_JD);
         sessionStorage.removeItem(TAILOR_PREFILL_COMPANY);
@@ -1434,21 +1487,22 @@ export default function ResumeBuilder({
       const companyPre = sessionStorage.getItem(TAILOR_PREFILL_COMPANY);
       const rolePre = sessionStorage.getItem(TAILOR_PREFILL_ROLE);
       if ((fromAnalyze || fromTemplateStudio) && profile) {
-        setCandidateProfile(profile);
         setUploadedFileName(fromTemplateStudio ? "From template studio" : "From Analyze");
         clearTailorJobResult(useTailorWorkspaceStore.getState().activeId);
         setResult(null);
         setPreview("");
+        let structuredUploadNext: TailorResumeDoc["structuredUpload"] = baseResume.structuredUpload;
         try {
           const structRaw = sessionStorage.getItem("rn_builder_structured_prefill");
           if (structRaw) {
             const parsed = normalizeStructuredResume(JSON.parse(structRaw) as StructuredResume);
             if (parsed && isStructuredUsable(parsed)) {
-              setStructuredUpload({ profile, structured: parsed });
+              structuredUploadNext = { profile, structured: parsed };
             }
             sessionStorage.removeItem("rn_builder_structured_prefill");
           }
         } catch { /* ignore */ }
+        adoptBaseResume({ candidateProfile: profile, structuredUpload: structuredUploadNext });
       }
       if (jdPre) {
         setJdRaw(jdPre);
@@ -1717,11 +1771,14 @@ export default function ResumeBuilder({
   ) => {
     const entry = tailorStructuredResume?.experience?.[index];
     if (!entry) return false;
-    const trimmed = newRole.trim();
-    if (!trimmed) return false;
+    const typed = newRole.trim();
+    if (!typed) return false;
     const current = effectiveExperienceRole(entry, index, tailorFieldOverrides);
+    // The app's own proposals land in the form the title rules allow (no
+    // posting level or team); a title the person typed lands as typed.
+    const trimmed = opts?.requireDefensible ? defensibleRoleTitle(current, typed) : typed;
+    if (!trimmed) return false;
     if (titlesEqual(current, trimmed)) return false;
-    if (opts?.requireDefensible && !defensibleRoleTitle(current, trimmed)) return false;
     const head = experienceHeaderLine({ ...entry, role: trimmed });
     setTailorFieldOverride(`exp.${index}.role`, trimmed);
     setTailorFieldOverride(`exp.${index}.head`, head);
@@ -1807,14 +1864,19 @@ export default function ResumeBuilder({
     persistTailorMatch,
   ]);
 
-  const applyStructuredFromAnalyze = useCallback((raw: Record<string, unknown>, profile?: string) => {
+  /** A parse of the résumé text the scan was sent. When that text is the
+   *  shared résumé, the parse is the base's too; only the job on screen
+   *  shows it straight away. */
+  const applyStructuredFromAnalyze = useCallback((raw: Record<string, unknown>, profile?: string, onScreen = true) => {
     const sr = normalizeStructuredResume(
       (raw.structuredResume ?? raw.structured_resume) as StructuredResume | null | undefined,
     );
     if (!sr || !isStructuredUsable(sr)) return;
     const prof = (profile ?? candidateProfile ?? "").trim();
     if (!prof) return;
-    setStructuredUpload({ profile: prof, structured: sr });
+    const doc = { profile: prof, structured: sr };
+    setBaseResume((b) => ((b.candidateProfile ?? "").trim() === prof ? { ...b, structuredUpload: doc } : b));
+    if (onScreen) setStructuredUpload(doc);
   }, [candidateProfile]);
 
   const handleAnalyze = useCallback(async () => {
@@ -1883,7 +1945,7 @@ export default function ResumeBuilder({
       const analyzedStructured = normalizeStructuredResume(
         (raw.structuredResume ?? raw.structured_resume) as StructuredResume | null,
       );
-      applyStructuredFromAnalyze(raw, candidateProfile ?? undefined);
+      applyStructuredFromAnalyze(raw, candidateProfile ?? undefined, tailorJobIsCurrent(requestJobId));
       const linkageStructured = analyzedStructured ?? initialStructured;
       const linkageBullets: LiveBulletItem[] = linkageStructured
         ? [
@@ -2567,16 +2629,17 @@ export default function ResumeBuilder({
     try {
       const { text, extractedText, resumeHeader, structuredResume } = await uploadResume(file);
       const previewText = (extractedText || text).trim();
-      setCandidateProfile(previewText);
       setResumeHeaderLines(resumeHeader);
       setUploadedFileName(file.name);
       lastResumeExtractRef.current = previewText;
       const normalized = normalizeStructuredResume(structuredResume);
-      setStructuredUpload(
-        normalized && isStructuredUsable(normalized)
-          ? { profile: previewText, structured: normalized }
-          : null,
-      );
+      adoptBaseResume({
+        candidateProfile: previewText,
+        structuredUpload:
+          normalized && isStructuredUsable(normalized)
+            ? { profile: previewText, structured: normalized }
+            : null,
+      });
 
       if (sourcePdfBlobUrlRef.current) {
         URL.revokeObjectURL(sourcePdfBlobUrlRef.current);
@@ -2621,7 +2684,7 @@ export default function ResumeBuilder({
     } finally {
       void 0; // loading managed by useUploadResume
     }
-  }, []);
+  }, [adoptBaseResume]);
 
   const generate = useCallback(async (): Promise<GeneratePdfOutcome | null> => {
     const requestJobId = useTailorWorkspaceStore.getState().activeId;
@@ -2827,14 +2890,22 @@ export default function ResumeBuilder({
               if (tailorJobIsCurrent(requestJobId)) setPreview(p => p + ev.text);
               break;
             case "structured_doc": {
-              if (!tailorJobIsCurrent(requestJobId)) break;
+              // Already tailored to this job's posting: it becomes this job's
+              // copy of the résumé, never the shared one. A job left mid-stream
+              // still gets it, in the store.
               if (ev.data && typeof ev.data === "object") {
                 const normalized = normalizeStructuredResume(ev.data as unknown as StructuredResume);
                 if (normalized && isStructuredUsable(normalized)) {
-                  setStructuredUpload({
-                    profile: (candidateProfile ?? "").trim(),
-                    structured: normalized,
-                  });
+                  if (tailorJobIsCurrent(requestJobId)) {
+                    setStructuredUpload({
+                      profile: (candidateProfile ?? "").trim(),
+                      structured: normalized,
+                    });
+                  } else {
+                    useTailorWorkspaceStore.getState().patch(requestJobId, {
+                      tailoredResume: tailorResumeFromGenerated(candidateProfile, normalized),
+                    });
+                  }
                 }
               }
               break;
@@ -3158,13 +3229,17 @@ export default function ResumeBuilder({
     else lastGuidanceToolsRef.current.delete(item.id);
     const fact = factsForRequest(guidance);
     const confirmed = fact ? normalizeConfirmedFacts([fact])[0] : undefined;
-    const attemptFetch = async (): Promise<{ usable: FixSuggestion[]; failure: string | null }> => {
+    const attemptFetch = async (): Promise<{ usable: FixSuggestion[]; failure: string | null; final?: boolean }> => {
       const resp = await apiFetch("/api/suggest-gap-fix", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tailoring_mode: resolveTailoringMode(tailoringMode),
           gap_name: item.name,
+          // What kind of row this is: the server answers the employer's field
+          // on a résumé from another field with a summary sentence first.
+          gap_kind: item.kind,
+          ...(item.reqType ? { gap_type: item.reqType } : {}),
           gap_notes: `${notes}\n\n${inventedBulletPermission(tailoringMode)}`.trim(),
           job_description: jd.trim(),
           // Provenance, not permission: the API uses confirmed facts to decide
@@ -3199,7 +3274,11 @@ export default function ResumeBuilder({
       // An empty list has four causes and NONE of them earns a verdict about
       // the résumé — the routing and the reasoning live in
       // lib/gapFixEmptyReason.ts, where they are pinned by tests.
-      return { usable, failure: usable.length ? null : gapFixEmptyError(data.emptyReason) };
+      return {
+        usable,
+        failure: usable.length ? null : gapFixEmptyError(data.emptyReason),
+        final: gapFixFailureIsFinal(data.emptyReason),
+      };
     };
 
     // The server already retries internally with its validators' own reasons;
@@ -3247,15 +3326,43 @@ export default function ResumeBuilder({
       const m = /^exp\.(\d+)$/.exec(path);
       if (m) {
         const index = Number(m[1]);
+        // The title the change replaced. When the résumé itself already holds
+        // a different title (the old page could save a change into it),
+        // dropping the overrides would leave that one, so the original is put
+        // back as an override instead.
+        const original = (change.original ?? "").trim();
+        const stored = String(structuredNowRef.current?.experience?.[index]?.role ?? "").trim();
         setTailorFieldOverrides((prev) => {
           const next = { ...prev };
           delete next[`exp.${index}.role`];
           delete next[`exp.${index}.head`];
+          if (original && !titlesEqual(original, stored)) next[`exp.${index}.role`] = original;
           return next;
         });
       }
       setAddressedGapActions((prev) =>
         prev.filter((a) => !(a.via === "title" && (a.entryPath ?? "") === path)),
+      );
+      setScoreStale(true);
+      return;
+    }
+    if (change.kind === "summary") {
+      const structured = structuredNowRef.current;
+      if (structured) {
+        const nextStructured = {
+          ...structured,
+          summary: withoutSummarySentence(String(structured.summary ?? ""), change.applied),
+        };
+        const nextProfile = structuredToPlainText(nextStructured) || candidateProfile || "";
+        setStructuredUpload({ profile: nextProfile, structured: nextStructured });
+        setCandidateProfile(nextProfile);
+      }
+      const labels = new Set(change.requirements.map((r) => r.trim().toLowerCase()));
+      setAddressedGapActions((prev) =>
+        prev.filter((a) => !(a.via === "summary" && labels.has(a.label.trim().toLowerCase()))),
+      );
+      setAddressedGaps((prev) =>
+        new Set([...prev].filter((g) => !labels.has(g.trim().toLowerCase()))),
       );
       setScoreStale(true);
       return;
@@ -3346,6 +3453,44 @@ export default function ResumeBuilder({
   }, [setStructuredUpload, setCandidateProfile, setAddressedGaps, setAddressedGapActions, setScoreStale]);
 
   /** Apply exactly one picked (possibly user-edited) suggestion from the queue. */
+  /**
+   * Write a summary suggestion: the whole summary is replaced by the
+   * suggested text, and the receipt holds only the sentence that was added so
+   * Undo can take exactly that back.
+   */
+  const applySummarySentence = useCallback((
+    item: { name: string },
+    suggestion: { original?: string; added?: string },
+    text: string,
+  ): boolean => {
+    const structured = structuredNowRef.current;
+    const nextSummary = text.trim();
+    if (!structured || !nextSummary) return false;
+    const sentence = addedSummarySentence(suggestion.original ?? "", nextSummary, suggestion.added);
+    const nextStructured = { ...structured, summary: nextSummary };
+    const nextProfile = structuredToPlainText(nextStructured) || candidateProfile || "";
+    // Kept current here too: the bulk pass writes a second sentence before
+    // the next render has refreshed the ref.
+    structuredNowRef.current = nextStructured;
+    setStructuredUpload({ profile: nextProfile, structured: nextStructured });
+    setCandidateProfile(nextProfile);
+    // A summary edit typed on the preview sits in front of the stored text;
+    // the suggestion was written from it, so it is folded in and dropped.
+    setTailorFieldOverride("summary", "");
+    setAddressedGaps((prev) => new Set([...prev, item.name]));
+    setAddressedGapActions((prev) => {
+      const id = makeStableGapId(item.name, "keyword");
+      const rest = prev.filter((a) => a.id !== id);
+      return [...rest, {
+        id, label: item.name, type: "keyword", appliedText: sentence,
+        via: "summary", originalText: (suggestion.original ?? "").trim(),
+      }];
+    });
+    setScoreStale(true);
+    return true;
+  }, [candidateProfile, setStructuredUpload, setCandidateProfile, setTailorFieldOverride,
+      setAddressedGaps, setAddressedGapActions, setScoreStale]);
+
   const applyFixSuggestion = useCallback(async (
     item: QueueItem,
     suggestion: FixSuggestion,
@@ -3354,9 +3499,14 @@ export default function ResumeBuilder({
     const chosen = editedText !== null && editedText.trim()
       ? { ...suggestion, suggested: editedText.trim() }
       : suggestion;
+    if ((suggestion.target ?? "").trim().toLowerCase() === "summary") {
+      applySummarySentence(item, suggestion, chosen.suggested);
+      return;
+    }
     await applyGapFixesRef.current([chosen], item.name, {
       closePanel: false,
       gapType: item.kind === "contextual" ? "keyword" : item.kind,
+      allowRetitle: true,
     });
     // Tools this rewrite brings in: the ones the server flagged as not yet
     // evidenced (aggressive mode ships them at high risk) and the ones the
@@ -3370,7 +3520,7 @@ export default function ResumeBuilder({
       vouched: lastGuidanceToolsRef.current.get(item.id) ?? [],
       extra,
     }));
-  }, [fileToolsInSkills]);
+  }, [fileToolsInSkills, applySummarySentence]);
 
   /**
    * Apply one or more gap-fix suggestions to the HTML preview (Chromium export path — no LaTeX).
@@ -3381,9 +3531,12 @@ export default function ResumeBuilder({
       id: string; section: string; original: string; suggested: string;
       reason: string; priority: string; employer?: string;
       suggested_role?: string; original_role?: string;
+      /** Carried onto the receipt so the change log can mark what rests on
+       *  the user's word once the version picker's badge is gone. */
+      unverified_terms?: string[]; unverified_numerals?: string[];
     }>,
     gapNameOverride?: string,
-    opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"] },
+    opts?: { closePanel?: boolean; gapType?: AddressedGapAction["type"]; allowRetitle?: boolean },
   ) => {
     if (items.length === 0) return;
     setFixCollisionNotice(null);
@@ -3392,6 +3545,18 @@ export default function ResumeBuilder({
     const gapType: AddressedGapAction["type"] = opts?.gapType ?? gapFixPanel?.gapType ?? "qualification";
     const draftedItems = suggestionsWithDrafts(items, gapFixDrafts);
     const appliedText = draftedItems.map((s) => s.suggested).filter(Boolean).join("\n");
+    // Collected from the suggestions actually applied, so the change log can
+    // mark what rests on the user's word once the version picker's badge is
+    // gone. `survivingUnverifiedTerms` drops any the user edited out, so this
+    // can over-collect but never over-claim.
+    const appliedUnverified = Array.from(
+      new Set(
+        draftedItems
+          .flatMap((s) => [...(s.unverified_terms ?? []), ...(s.unverified_numerals ?? [])])
+          .map((t) => String(t).trim())
+          .filter(Boolean),
+      ),
+    );
     const closePanel = opts?.closePanel !== false;
     const appliedIds = new Set(draftedItems.map((s) => s.id));
 
@@ -3400,7 +3565,7 @@ export default function ResumeBuilder({
       setAddressedGapActions((prev) => {
         const id = makeStableGapId(gapName, gapType);
         if (prev.some((a) => a.id === id)) return prev;
-        return [...prev, { id, label: gapName, type: gapType, appliedText }];
+        return [...prev, { id, label: gapName, type: gapType, appliedText, unverifiedTerms: appliedUnverified }];
       });
     }
 
@@ -3582,11 +3747,13 @@ export default function ResumeBuilder({
       }
       if (appliedIndices.size > 0 || gapName) setScoreStale(true);
 
-      // Aggressive (or a model-supplied suggested_role): retitle the existing
-      // role this rewrite sat under, once per role, when the title is defensible.
+      // Retitle the role this rewrite sat under ONLY when the caller says the
+      // person chose it (`allowRetitle`, set by the one-fix picker whose
+      // checkbox they ticked). Bulk and automatic passes never pass it, so
+      // "Improve selected" cannot change a job title.
       const experience = tailorStructuredResume?.experience ?? [];
       const retitled = new Set<number>();
-      for (const s of draftedItems) {
+      for (const s of opts?.allowRetitle ? draftedItems : []) {
         const role = (s.suggested_role ?? "").trim();
         if (!role || !experience.length) continue;
         const idx = pickExperienceIndex(experience, {
@@ -3769,7 +3936,14 @@ export default function ResumeBuilder({
    * sequential: the active row is unambiguous and each rewrite lands before
    * the next request starts. Overall match % stays frozen until Re-check.
    */
-  const fixEverything = useCallback(async (selectedNames?: ReadonlySet<string>) => {
+  const fixEverything = useCallback(async (
+    selectedNames?: ReadonlySet<string>,
+    /** The selected rows, so each request can say what kind of row it is. */
+    selectedRows?: readonly QueueItem[],
+  ) => {
+    const rowByName = new Map(
+      (selectedRows ?? []).map((row) => [normalizeQueueName(row.name), row] as const),
+    );
     // Plan one run per SELECTED name, not per rater-known name.
     //
     // This used to filter the selection down to `openGapBatches`, which is
@@ -3826,10 +4000,15 @@ export default function ResumeBuilder({
       // replacing. That is how a bullet ended up carrying three copies of its
       // own tail. One rewrite per line, per pass.
       let usedBullets: ReadonlySet<string> = new Set<string>();
+      // The summary as this pass has left it: two rows that each earn a
+      // summary sentence must not write over one another.
+      let summaryNow = String(structured?.summary ?? "");
 
       for (const [i, batch] of targetRuns.entries()) {
         setFixAllPendingGaps(batch.gaps);
         let named: GapFixSuggestion[] = [];
+        let summaryLine: GapFixSuggestion | null = null;
+        const row = rowByName.get(normalizeQueueName(batch.gaps[0] ?? ""));
         try {
           const resp = await apiFetch("/api/suggest-gap-fix", {
             method: "POST",
@@ -3837,6 +4016,8 @@ export default function ResumeBuilder({
             body: JSON.stringify({
               tailoring_mode: resolveTailoringMode(tailoringMode),
               gap_name: batchGapName(batch),
+              ...(row ? { gap_kind: row.kind } : {}),
+              ...(row?.reqType ? { gap_type: row.reqType } : {}),
               gap_notes: batchGapNotes(batch, tailoringMode),
               job_description: jd.trim(),
               ...(structured ? { structured_resume: structured } : {}),
@@ -3845,8 +4026,14 @@ export default function ResumeBuilder({
           });
           if (resp.ok) {
             const data = await resp.json() as { suggestions?: unknown[] };
+            const all = (Array.isArray(data.suggestions) ? data.suggestions : []) as GapFixSuggestion[];
+            // The employer's field on a résumé from another one: the server
+            // leads with a sentence for the summary. An automatic pass takes
+            // that and leaves the bullets alone; the bullet versions stay a
+            // choice for the row's own card.
+            summaryLine = splitSummarySuggestion(all).summary;
             const list = attachAggressiveRoleTitle(
-              (Array.isArray(data.suggestions) ? data.suggestions : []) as GapFixSuggestion[],
+              summaryLine && autoApply ? [] : splitSummarySuggestion(all).bullets,
               structured?.experience ?? tailorStructuredResume?.experience ?? [],
               result?.ratings?.job_title?.jd_title ?? "",
               tailoringMode,
@@ -3861,7 +4048,16 @@ export default function ResumeBuilder({
           }
         } catch { /* a failed batch behaves like an empty one */ }
 
-        if (autoApply) {
+        if (autoApply && summaryLine) {
+          const sentence = (summaryLine.added ?? "").trim()
+            || addedSummarySentence(summaryLine.original, summaryLine.suggested);
+          const next = appendSummarySentence(summaryNow, sentence);
+          if (applySummarySentence({ name: batchGapName(batch) }, { original: summaryNow, added: sentence }, next)) {
+            summaryNow = next;
+            appliedTotal += 1;
+          }
+          setFixAllPendingGaps((prev) => prev.filter((g) => !batch.gaps.includes(g)));
+        } else if (autoApply) {
           if (named.length > 0) {
             appliedTotal += named.length;
             for (const s of named) {
@@ -3917,7 +4113,7 @@ export default function ResumeBuilder({
       setFixAllBusy(false);
       setFixAllPendingGaps([]);
     }
-  }, [jd, openGapBatches, fixAllBusy, fixAllAutoApply, queueUi, effectiveCandidateProfile,
+  }, [applySummarySentence, jd, openGapBatches, fixAllBusy, fixAllAutoApply, queueUi, effectiveCandidateProfile,
       tailorStructuredResume, tailorBulletAnalysis, tailorLineOverrides, tailorFieldOverrides, tailoringMode,
       fileToolsInSkills, result?.ratings?.job_title?.jd_title]);
 
@@ -4578,7 +4774,7 @@ export default function ResumeBuilder({
                       }
                       setSourcePdfBlobUrl(null);
                       setUploadedPdfDataUrl(null);
-                      setCandidateProfile(null);
+                      adoptBaseResume({ candidateProfile: null, structuredUpload: baseResume.structuredUpload });
                       setUploadedFileName(null);
                       lastResumeExtractRef.current = "";
                       setProfileSyncUpsell(null);
@@ -4786,15 +4982,15 @@ export default function ResumeBuilder({
               <TailorResumeHistoryPicker
                 onPick={(pick) => {
                   const text = (pick.extractedText || "").trim();
-                  setCandidateProfile(text || null);
                   setUploadedFileName(pick.fileName);
                   setResumeHeaderLines(pick.resumeHeader);
                   // lastResumeExtractRef syncs from candidateProfile via effect
-                  setStructuredUpload(
-                    pick.structured
+                  adoptBaseResume({
+                    candidateProfile: text || null,
+                    structuredUpload: pick.structured
                       ? { profile: text, structured: pick.structured }
                       : null,
-                  );
+                  });
                   setSourcePdfBlobUrl(null);
                   setUploadedPdfDataUrl(null);
                   setProfileSyncUpsell(null);
@@ -5235,6 +5431,39 @@ export default function ResumeBuilder({
                   >
                     Try another résumé
                   </Button>
+                  {/* Tailor exports through one fixed LaTeX layout, so the
+                      visual templates live in the Template Builder. This
+                      carries the résumé as it stands NOW (upload + accepted
+                      rewrites + field edits) there and opens the gallery —
+                      see lib/tailorTemplateHandoff.ts. */}
+                  <Button
+                    variant="outline"
+                    size="default"
+                    data-tailor-change-template
+                    disabled={!tailorStructuredResume}
+                    onClick={() => {
+                      if (!tailorStructuredResume) return;
+                      const url = handOffForTemplateChange(
+                        applyFieldOverridesToStructured(
+                          patchStructuredWithOverrides(tailorStructuredResume, tailorBulletAnalysis, tailorLineOverrides),
+                          tailorFieldOverrides,
+                        ),
+                      );
+                      if (url) router.push(url);
+                      else setAnalyzeError("Couldn't carry this résumé to the templates. Try again, or download it first.");
+                    }}
+                    title={tailorStructuredResume
+                      ? "Open this résumé in another template — your content comes with it"
+                      : "Available once your résumé has been read"}
+                    style={{
+                      color: "var(--text)",
+                      fontWeight: 600,
+                      borderColor: "var(--border-strong, var(--border))",
+                      background: "var(--surface)",
+                    }}
+                  >
+                    Change template
+                  </Button>
                 </div>
               </header>
 
@@ -5481,7 +5710,7 @@ export default function ResumeBuilder({
                           // requirement texts the prompt is built from, and a
                           // lowercased, whitespace-collapsed copy is not the
                           // requirement.
-                          void fixEverything(new Set(items.map((item) => item.name)));
+                          void fixEverything(new Set(items.map((item) => item.name)), items);
                         }}
                         fetchFixSuggestions={fetchFixSuggestions}
                         applyFixSuggestion={applyFixSuggestion}

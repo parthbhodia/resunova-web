@@ -59,10 +59,17 @@ export const MOBILE_TAB_LABELS: Partial<Record<AppView, string>> = {
 
 /**
  * Desktop rail width. Labels stay visible, so this is wider than an icon-only
- * strip and far narrower than the old expanded sidebar. 6rem holds "Templates"
+ * strip and far narrower than the old expanded sidebar. 84px holds "Templates"
  * at the caption step without truncating.
+ *
+ * ⚠️ IN PX, AND IT HAS TO BE. This read "6rem" and `html, body` set
+ * `font-size: 14px`, so it rendered 84px while its own comment reasoned about
+ * 96 — the same trap that made `size-11` a 38.5px hit target. What the rail
+ * has to fit is an 11px label, a px literal off the type ladder, so the width
+ * that holds it is a px measurement and not a multiple of a root size nobody
+ * here controls. The value is unchanged; only the unit is now honest.
  */
-export const RAIL_WIDTH = "6rem";
+export const RAIL_WIDTH = "84px";
 
 /**
  * One destination lights at a time. Route pages win over `?view=`, because a

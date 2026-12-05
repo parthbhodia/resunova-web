@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 // the /extension/ entry, so the job list is empty rather than a network call.
 vi.mock("@/lib/publicJobs", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/publicJobs")>()),
-  fetchPublicJobIndex: async () => ({ jobs: [], generatedAt: null }),
+  fetchSitemapJobs: async () => ({ jobs: [], generatedAt: null }),
 }));
 
 // IS_STORE_LIVE is read at module load, so each case re-imports with its env.

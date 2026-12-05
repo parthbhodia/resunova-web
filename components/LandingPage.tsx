@@ -1,5 +1,5 @@
 "use client";
-import { JOBS_ENABLED } from "@/lib/featureFlags";
+import { JOBS_ENABLED, JOBS_ENTRY_HREF } from "@/lib/featureFlags";
 import { IS_STORE_LIVE } from "@/lib/extensionContent";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { TAILOR_ROUTE, tailorHref } from "@/lib/tailorRoute";
@@ -495,27 +495,49 @@ export default function LandingPage() {
 
         {/* Left */}
         <div className="lp-hero-left" style={{ animation: "lpFadeUp 0.7s ease both" }}>
+          {/*
+            No full/short span pair here, unlike the paragraph below: that
+            split exists for a responsive swap, and this phrase is already as
+            short as "An ATS résumé that gets you the job." gets — a second
+            identical copy was dead weight in the DOM, read twice by a screen
+            reader for no visual reason.
+          */}
           <h1 className="lp-hero-h1" style={{
             fontSize: "clamp(40px, 4.6vw, 64px)",
             fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.04em",
             color: C.ink, margin: "0 0 20px",
           }}>
-            <span className="lp-hero-sub-full">
-              An ATS résumé<br />
-              <span className="lp-hero-punch">that gets you the job.</span>
-            </span>
-            <span className="lp-hero-sub-short">
-              An ATS résumé<br />
-              <span className="lp-hero-punch">that gets you the job.</span>
-            </span>
+            An ATS résumé<br />
+            <span className="lp-hero-punch">that gets you the job.</span>
           </h1>
 
           <p style={{ fontSize: 19, color: C.ink, fontWeight: 500, lineHeight: 1.45, maxWidth: 460, margin: "0 0 26px" }}>
+            {/*
+              ⚠️ The limit is INTERPOLATED, never typed out. A hardcoded "3 scans
+              a day" becomes a lie in front of a paying user the day the cap moves.
+
+              The numbers here are ones the scan itself delivers: eight checks,
+              and the free daily cap.
+
+              ⚠️ CORRECTION, and the reason it is written down: this comment
+              first said the 280,000-posting corpus was held back because
+              JOBS_ENABLED was false. That was WRONG. The flag has been true
+              since 2026-11-23 and the in-app feed is live, so the corpus is a
+              legitimate claim to make here. The false premise came from the
+              api repo's CLAUDE.md, which still records the flag as off.
+              Measured 2026-11-28: 279,704 active US postings, 7,709 employers,
+              21,366 of them first seen in the last seven days. If the hero
+              grows a corpus figure, take it from a query, not from this
+              comment, because that number moves every day.
+
+              The short variant is genuinely shorter. Both spans previously held
+              byte-identical text, so the responsive swap did nothing at all.
+            */}
             <span className="lp-hero-sub-full">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on the résumé you have. See the lines costing you callbacks, then get a rewrite you could defend in the interview. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
             <span className="lp-hero-sub-short">
-              Score the résumé you have, eight ways. If a line is only a duty, you get a rewrite, then a PDF for the job you want. {FREE_SCAN_DAILY_LIMIT} scans a day are free.
+              Eight checks on your résumé. See what&rsquo;s costing you callbacks, then get a rewrite you could defend. {FREE_SCAN_DAILY_LIMIT} scans a day, free.
             </span>
           </p>
 
@@ -1064,14 +1086,21 @@ export default function LandingPage() {
                 <span style={{ fontSize: "var(--font-size-lg)", fontWeight: 700, color: C.ink, letterSpacing: -0.3 }}>Resunova</span>
               </Link>
               <p style={{ fontSize: "var(--font-size-sm)", color: C.muted, margin: 0, lineHeight: 1.55 }}>
-                Résumé scoring and tailoring — free for students and job seekers.
+                {/*
+                  ⚠️ This said "free for students and job seekers" and that was
+                  FALSE: Pro is a paid plan. What is actually free is the daily
+                  scan allowance, which is a better offer to state than a vague
+                  one that is untrue. The cap is interpolated so it cannot go
+                  stale the day the limit moves.
+                */}
+                Résumé scoring and tailoring. {FREE_SCAN_DAILY_LIMIT} free scans a day, no credit card.
               </p>
             </div>
 
             <nav className="lp-footer-nav" aria-label="Footer" style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
               {[
                 ["Blog", "/blog"],
-                ...(JOBS_ENABLED ? [["Jobs", "/jobs/"] as [string, string]] : []),
+                ...(JOBS_ENABLED ? [["Jobs", JOBS_ENTRY_HREF] as [string, string]] : []),
                 ["Resume Examples", "/resume-examples"],
                 ["Skills for Resume", "/skills-for-resume"],
                 ["Cover Letter", "/cover-letter"],

@@ -53,11 +53,13 @@ export type SignInAskKey =
   | "jobs_optimize"
   | "interview_prep"
   | "contacts"
+  | "ghost_check"
   | "apply"
   | "library"
   | "tracker"
   | "advisor"
   | "referral_ask"
+  | "referral_follow"
   | "extension_connect";
 
 /** Lift the gate's wording for a destination both surfaces can reach. */
@@ -122,6 +124,11 @@ const ASKS: Record<SignInAskKey, () => SignInAsk> = {
     headline: "The recruiter or HR address attached to this posting.",
     why: "Where we have one. Available on Pro.",
   }),
+  ghost_check: () => ({
+    eyebrow: "Ghost-job check",
+    headline: "How long this job has been open, and how often it has been reposted.",
+    why: "From our own records of the listing.",
+  }),
   apply: () => ({
     eyebrow: "Apply",
     headline: "Keep track of what you applied to, and when.",
@@ -137,6 +144,11 @@ const ASKS: Record<SignInAskKey, () => SignInAsk> = {
     eyebrow: "Referral",
     headline: "Track the ask, and hear back in one place.",
     why: "Your request is saved to your account so you can see where it stands.",
+  }),
+  referral_follow: () => ({
+    eyebrow: "Referral",
+    headline: "Hear the moment someone there can refer you.",
+    why: "When a referral desk opens at that company, we email you once and it shows in your notifications.",
   }),
   advisor: () => ({
     eyebrow: "Advisor",

@@ -16,6 +16,7 @@
 import { useEffect, useState } from "react";
 import CompanyLogo from "@/components/CompanyLogo";
 import { fetchFeaturedCompanies, type FeaturedCompany } from "@/lib/jobsApi";
+import { JOBS_ENTRY_HREF } from "@/lib/featureFlags";
 
 export default function LandingTopCompanies({
   C,
@@ -44,7 +45,7 @@ export default function LandingTopCompanies({
 
   const loading = companies === null;
   const goToJobs = () => {
-    window.location.href = "/jobs/";
+    window.location.href = JOBS_ENTRY_HREF;
   };
 
   return (

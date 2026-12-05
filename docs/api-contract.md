@@ -35,6 +35,48 @@ JSON body: `candidate_profile`, optional `job_description`, `include_bullet_anal
 
 Returns same rating shape as analyze-upload (Tailor rescore path).
 
+### `POST /api/analyze-recount`
+
+Public, no model, no database. Body `{ resume_text }`. Returns the counted
+score for that text (`overallScore`, `categoryScores`, `scoreChecks`,
+`scoreMethod: "checks_v1"`) and `toFix: { lines, numbers }`: how many lines a
+rewrite can still fix and how many blanks such as `[X%]` are left to fill.
+422 `not_counted` for a text that does not read as English.
+
+### `POST /api/analyze-fix-lines`
+
+Needs an account. Body `{ resume_text, numbers? }`. Returns a rewrite for every
+line that fails a counted check, kept only when the score's own rules pass on it.
+
+```jsonc
+{
+  "numbers": "estimate",            // or "placeholder"
+  "fixes": [{
+    "original": "Responsible for the weekly report",
+    "improved": "Produced the weekly report for 12 managers, cutting prep time by 35%.",
+    "checks": ["metrics", "action_leads"],
+    "category": "quantification",
+    "issueCategories": ["quantification", "achievementQuality"],
+    "estimated": ["12", "35%"]      // figures the model wrote; the original had none of them
+  }],
+  "summary": null,                  // or { original, improved, checks }
+  "unfixed": [{ "original": "...", "checks": ["bullet_length"], "reason": "..." }],
+  "notAttempted": 0,                // failing lines past the 30-line limit
+  "before": { "overallScore": 68, "toFix": { "lines": 4, "numbers": 0 } },
+  "after":  { "overallScore": 99, "categoryScores": {}, "toFix": { "lines": 0, "numbers": 0 } }
+}
+```
+
+`numbers` decides what a line with no figure gets: `"estimate"` (the model
+writes a plausible one) or `"placeholder"` (a blank such as `[X%]`, which
+counts half until filled). **A caller that sends nothing gets blanks. Send
+`"estimate"` only if you show the person every figure in `estimated`**: those
+numbers are the model's, the score counts them in full, and nothing else marks
+them. The web does (`lib/lineFixes.ts`, the "numbers to check" list).
+
+401 `sign_in_required`, 422 `not_counted`, 429 `rate_limited` (12 requests per
+person per 10 minutes), 503 `model_unavailable` (never an empty list).
+
 ### `POST /api/export-pdf-html`
 
 JSON: `{ "html": "<full page HTML>", "filename": "..." }` → PDF bytes.
@@ -165,6 +207,15 @@ Access is declared in the backend's `routes/access.py` POLICY. Only `connect-cod
 Supabase session; the other four authenticate inside the handler against `extension_sessions`,
 because the extension presents a non-Supabase token that the central gate would reject. Both
 tables are service-role only, RLS on, with no browser grants (migration 053).
+
+## Public job page
+
+### `GET /api/seo/jobs/{posting_id}/similar`
+
+Public. `{ jobs: [{ id, title, company, companySlug, companyDomain, location, workModel, employmentType }] }`,
+at most five, closest first, one per employer, never the posting's own employer. No score on purpose.
+An empty list (no stored vector) or any error means the page uses its title-word list (`lib/similarJobs.ts`).
+`400` for an id that is not a UUID, `502`/`503` when the database read fails.
 
 ## Types to keep in sync
 
