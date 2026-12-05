@@ -1207,6 +1207,61 @@ function renderChangedWordsHighlighted(original: string, current: string): React
 const ENTRY_TRAILING_DATE_RE =
   /((?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+)?(?:19|20)\d{2}\s*[–—-]\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+)?(?:(?:19|20)\d{2}|Present|Current))\s*$/i;
 
+/**
+ * EDITING A HEADER LINE.
+ *
+ * A structured header is stored as one line, "Role | Company | Dates", and
+ * drawn as separate pieces (bold title, dotted company, right-aligned dates).
+ * The whole row is one editable box, so reading its text back on blur glued
+ * the pieces together with no separator ("...Baltimore CountyAug 2021 - May
+ * 2023"). The line then no longer looked like a header and was redrawn as
+ * plain or right-aligned italic text: the "broken indentation" field report.
+ * Just clicking into a header and out again was enough.
+ *
+ * Each piece is therefore marked, and the line is rebuilt from the pieces.
+ */
+const HEADER_SEG_ATTR = "data-header-seg";
+
+function headerSeg(original: string) {
+  return { [HEADER_SEG_ATTR]: "1", "data-seg-original": original } as Record<string, string>;
+}
+
+function collapseSpaces(s: string): string {
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The text an edited line should be saved as. For a header drawn in pieces
+ * that is the pieces joined with " | " again; for anything else, the box's
+ * own text.
+ */
+export function readEditedLineText(el: HTMLElement): string {
+  const segs = Array.from(el.querySelectorAll<HTMLElement>(`[${HEADER_SEG_ATTR}]`));
+  if (!segs.length) return collapseSpaces(el.textContent ?? "");
+  return segs
+    .map((seg) => collapseSpaces(seg.textContent ?? "").replace(/\|/g, "/"))
+    .filter(Boolean)
+    .join(" | ");
+}
+
+/** Put every piece of a header back to what was drawn (Escape). True if it had pieces. */
+function restoreHeaderSegments(el: HTMLElement): boolean {
+  const segs = Array.from(el.querySelectorAll<HTMLElement>(`[${HEADER_SEG_ATTR}]`));
+  for (const seg of segs) seg.textContent = seg.getAttribute("data-seg-original") ?? "";
+  return segs.length > 0;
+}
+
+/**
+ * An override saved by the old read-back (pieces glued together, nothing
+ * actually changed) is the original line minus its separators. Such an
+ * override is ignored, so a résumé opened before this fix draws correctly.
+ */
+export function isGluedCopyOfLine(override: string, original: string): boolean {
+  if (!original.includes("|") || override.includes("|")) return false;
+  const strip = (v: string) => v.replace(/[\s|\u00b7]+/g, "").toLowerCase();
+  return strip(override) === strip(original);
+}
+
 function EntryHeaderLine({ line }: { line: string }) {
   const t = line.trim();
 
@@ -1220,17 +1275,20 @@ function EntryHeaderLine({ line }: { line: string }) {
     return (
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "0 8px", lineHeight: 1.22 }}>
         <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", minWidth: 0 }}>
-          <span style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: bodyRel(1.03), fontFamily: RESUME_BODY_FONT }}>
+          <span {...headerSeg(mains[0])} style={{ fontWeight: 700, color: "var(--resume-paper-ink)", fontSize: bodyRel(1.03), fontFamily: RESUME_BODY_FONT }}>
             {mains[0]}
           </span>
           {mains.slice(1).map((p, i) => (
             <span key={i} style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.95), fontStyle: "italic", fontFamily: RESUME_BODY_FONT }}>
-              {"·"} {p}
+              {/* The dot is decoration: it is not part of the stored line and must
+                  not be typed into, or it would come back as text on save. */}
+              <span contentEditable={false} aria-hidden="true">{"· "}</span>
+              <span {...headerSeg(p)}>{p}</span>
             </span>
           ))}
         </div>
         {datePart && (
-          <span style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.9), fontFamily: RESUME_BODY_FONT, flexShrink: 0 }}>
+          <span {...headerSeg(datePart)} style={{ color: "var(--resume-paper-muted)", fontSize: bodyRel(0.9), fontFamily: RESUME_BODY_FONT, flexShrink: 0 }}>
             {datePart}
           </span>
         )}
@@ -2236,7 +2294,7 @@ export default function AnalyzeLiveResumeBody({
             ? blk.lines.map((l, i2) => {
                 const p = blk.paths?.[i2];
                 const o = p ? fieldOverrides[p] : undefined;
-                return o ?? l;
+                return o !== undefined && !isGluedCopyOfLine(o, l) ? o : l;
               })
             : blk.lines;
           // Rejoining wrapped lines is for text read off a page. Lines built
@@ -2329,7 +2387,7 @@ export default function AnalyzeLiveResumeBody({
                       className: "az-editable-field",
                       title: "Click to edit — applies to preview and PDF",
                       onBlur: (e: ReactFocusEvent<HTMLDivElement>) => {
-                        const txt = (e.currentTarget.textContent ?? "").replace(/\s+/g, " ").trim();
+                        const txt = readEditedLineText(e.currentTarget);
                         const original = (blk.lines[li] ?? "").replace(/\s+/g, " ").trim();
                         if (summaryInlineEditable) onSummaryEdit!(txt === original ? "" : txt);
                         else onFieldEdit!(fieldPath!, txt === original ? "" : txt);
@@ -2338,7 +2396,12 @@ export default function AnalyzeLiveResumeBody({
                         if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
                         else if (e.key === "Escape") {
                           e.preventDefault();
-                          e.currentTarget.textContent = blk.lines[li] ?? "";
+                          // A header's pieces are restored one by one; writing
+                          // the raw line over them would leave "A | B | dates"
+                          // on screen as plain text.
+                          if (!restoreHeaderSegments(e.currentTarget)) {
+                            e.currentTarget.textContent = blk.lines[li] ?? "";
+                          }
                           e.currentTarget.blur();
                         }
                       },
@@ -2354,7 +2417,7 @@ export default function AnalyzeLiveResumeBody({
                     : undefined;
                 if (looksLikeEntryHeader(t)) {
                   return (
-                    <div key={li} {...editableProps} style={{ marginBottom: inEducationSection ? 0 : 1, ...fieldEditedStyle }}>
+                    <div key={`${li}:${t}`} {...editableProps} style={{ marginBottom: inEducationSection ? 0 : 1, ...fieldEditedStyle }}>
                       <EntryHeaderLine line={t} />
                     </div>
                   );
