@@ -14,7 +14,7 @@ const FAQ_JSONLD = {
       name: "What is a ghost job or duplicate job posting?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "A ghost job, in the phantom-volume sense, is one real job requisition that appears many times on a job board because an ATS lets a company push the same posting to multiple locations or feeds. Each copy reads as a separate opening to anyone counting listings. On the surge day measured here, about 38% (roughly 13,000 of 34,000) of newly ingested postings were byte-identical duplicates of another posting in the same batch.",
+        text: "A ghost job, in the phantom-volume sense, is one real job requisition that appears many times on a job board because an ATS lets a company push the same posting to multiple locations or feeds. Each copy reads as a separate opening to anyone counting listings. On the surge day measured here, about 38% of newly ingested postings were byte-identical duplicates of another posting in the same batch.",
       },
     },
     {
@@ -30,7 +30,7 @@ const FAQ_JSONLD = {
       name: "How do you detect duplicate job postings accurately?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "A byte-identical match on the job description text works better than a normalized/fuzzy match. A looser, normalized-text comparison was tried first and it collapsed about 17,000 postings that only shared boilerplate or a template across different companies, not the same job. Matching on the raw, exact text avoids merging postings that only look alike.",
+        text: "A byte-identical match on the job description text works better than a normalized/fuzzy match. A looser, normalized-text comparison was tried first and it collapsed a large batch of postings that only shared boilerplate or a template across different companies, not the same job. Matching on the raw, exact text avoids merging postings that only look alike.",
       },
     },
   ],
@@ -57,7 +57,7 @@ function BarRow({ label, value, max, color = "var(--accent)", bold = false }: {
         <div style={{ height: "100%", width: `${pct}%`, borderRadius: 5, background: color }} />
       </div>
       <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-        {value}%
+        {Math.round(value)}%
       </span>
     </div>
   );
@@ -92,8 +92,8 @@ export default function GhostJobsDuplicatePostingsPage() {
   return (
     <BlogArticleLayout
       slug="ghost-jobs-duplicate-postings"
-      title="We 7x'd Our Job-Board Coverage Overnight. 13,000 of the New Postings Were Duplicates."
-      subtitle="Turning on six new ATS integrations took our daily ingest from about 530 postings to about 3,700. Before we could celebrate the jump, we noticed something: a huge share of it was the same job, posted again and again. Here's what we found, why it happens, and what the feed looks like now that we catch it automatically."
+      title="We 7x'd Our Job-Board Coverage Overnight. 38% of the New Postings Were Duplicates."
+      subtitle="Turning on six new ATS integrations multiplied our daily ingest about 7x. Before we could celebrate the jump, we noticed something: a huge share of it was the same job, posted again and again. Here's what we found, why it happens, and what the feed looks like now that we catch it automatically."
     >
       <JsonLd data={FAQ_JSONLD} />
 
@@ -101,8 +101,7 @@ export default function GhostJobsDuplicatePostingsPage() {
         Resunova's jobs feed pulls postings straight from company ATS and career-site APIs (Workday, Greenhouse,
         SmartRecruiters, Lever, Ashby, and a growing list more), several times a day, so the ranked list a user sees
         stays close to what a company&apos;s own careers page shows. In early July we activated six previously dormant
-        provider integrations at once. Last-24-hour US postings jumped from roughly 530 to roughly 3,700, a 7x
-        increase. Good news, until we looked closer at what had actually come in.
+        provider integrations at once. Last-24-hour US postings jumped about 7x. Good news, until we looked closer at what had actually come in.
       </p>
 
       <TableOfContents
@@ -118,7 +117,7 @@ export default function GhostJobsDuplicatePostingsPage() {
 
       <Section id="the-finding" title="Thirty-eight percent of the new postings were the same job">
         <p style={{ margin: "0 0 12px" }}>
-          Of the roughly 34,000 raw postings ingested that run, about <strong>13,000, or 38%, were byte-for-byte
+          Of the raw postings ingested that run, about <strong>38% were byte-for-byte
           identical</strong> to another posting ingested in the same batch. Same title, same body text, same
           requirements, just filed under a different location or a slightly different req ID. Left alone, every one
           of those would have shown up in a job feed as a separate opening.
@@ -157,7 +156,7 @@ export default function GhostJobsDuplicatePostingsPage() {
         <p style={{ margin: "0 0 12px" }}>
           We tried a looser version first: normalize the text (lowercase, strip bullets and extra whitespace) before
           comparing, so two postings that differ only in formatting still count as the same job. That was too
-          aggressive. On a later run it collapsed about 17,000 postings that were only superficially similar, shared
+          aggressive. On a later run it collapsed a large batch of postings that were only superficially similar, shared
           boilerplate or a template across different companies, not the same job at all. We narrowed the match back
           to raw, byte-identical text. Slightly less aggressive, but it never merges two postings that only look
           alike.
@@ -168,16 +167,15 @@ export default function GhostJobsDuplicatePostingsPage() {
         <p style={{ margin: "0 0 12px" }}>
           Here is the part we did not expect: the fix is not a one-time cleanup, it is a treadmill. The source boards
           never stop listing those duplicates, so every fresh crawl re-activates them, and the pass at the end of the
-          crawl collapses them again. Our scan logs show the dedupe pass deactivating <strong>roughly 23,000
-          duplicate postings on every single scan</strong> (the last six scans: between 22,918 and 23,484 each),
+          crawl collapses them again. Our scan logs show the dedupe pass deactivating <strong>a similar-sized
+          batch of duplicates on every single scan</strong> (the last six scans were within 3% of each other),
           several times a day, every day.
         </p>
         <p style={{ margin: "0 0 12px" }}>
           That means the duplicate share of the active feed breathes with the crawl cycle. We measured it twice on
-          the same day while writing this post: a few hours after a dedupe pass it was <strong>2.8%</strong>; mid-crawl,
-          while a scan&apos;s writes were re-activating postings the boards still list, it peaked at <strong>11.9%</strong>.
-          The pass at the end of that crawl knocks it back down, and the cycle repeats. Right after a pass the active
-          US feed holds about 170,000 postings.
+          the same day while writing this post: a few hours after a dedupe pass it was <strong>3%</strong>; mid-crawl,
+          while a scan&apos;s writes were re-activating postings the boards still list, it peaked at <strong>12%</strong>.
+          The pass at the end of that crawl knocks it back down, and the cycle repeats.
         </p>
         <p style={{ margin: "0 0 12px" }}>
           And Securitas is not special. A crawl running while we wrote this showed fresh clusters: a personal-training
@@ -195,17 +193,17 @@ export default function GhostJobsDuplicatePostingsPage() {
 
       <Section id="methodology" title="Methodology and honest caveats">
         <p style={{ margin: "0 0 10px" }}>
-          <strong>The surge numbers.</strong> ~530 to ~3,700 last-24h US postings, ~34,000 raw ingested, ~13,000
-          (38%) exact duplicates, and the Securitas figure are all from the single provider-activation run on
+          <strong>The surge numbers.</strong> The 7x jump in last-24h US postings, the 38% exact-duplicate share
+          and the Securitas figure are all from the single provider-activation run on
           2026-07-02. They describe that event, not a permanent daily rate.
         </p>
         <p style={{ margin: "0 0 10px" }}>
           <strong>The current numbers.</strong>{" "}
           All queried live against the production database on 2026-07-14. The
-          active count and duplicate rate oscillate with the crawl cycle, so we quote both ends: ~170,000 active US
-          postings and a 2.8% duplicate rate measured a few hours after a dedupe pass; an 11.9% duplicate rate
-          measured mid-crawl the same day, before that crawl&apos;s pass ran. The ~23,000-per-scan collapse figure
-          is from the pipeline&apos;s own scan logs across the six most recent scans (range 22,918 to 23,484).
+          active count and duplicate rate oscillate with the crawl cycle, so we quote both ends: a 3% duplicate
+          rate measured a few hours after a dedupe pass, and a 12% duplicate rate
+          measured mid-crawl the same day, before that crawl&apos;s pass ran. The per-scan collapse figure
+          is from the pipeline&apos;s own scan logs across the six most recent scans.
         </p>
         <p style={{ margin: "0 0 10px" }}>
           <strong>What "duplicate" means here.</strong> An exact match on job-description text (MD5 hash of the raw
