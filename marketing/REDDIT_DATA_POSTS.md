@@ -172,41 +172,6 @@ Data/method in comments if people want it.
 
 ---
 
-## Post 5 — The $14/month LLM pipeline (r/LocalLLaMA, r/SideProject, r/selfhosted)
-
-**Title options:**
-- "My pipeline runs LLM extraction over ~3,700 job descriptions a day (283M tokens/90 days). Total LLM bill: ~$14/month. Here's the stack."
-- "How I process 142k job descriptions with LLMs without going broke: qwen-turbo + a local 8B on my own GPU"
-
-**Body:**
-
-I extract structured requirements (skills, salary, seniority, work model, visa
-signals) from every job posting in a 247k-posting corpus. The naive version of
-this — frontier model, one call per JD — would cost ~$2,500 per quarter.
-Mine costs **~$14/month total**. ✅
-
-The token math (90-day window, from my own usage logs ✅):
-- **qwen-turbo: 61% of tokens** — bulk JD extraction via DashScope (real-time + batch). ~90× cheaper on input than the frontier model I started with.
-- **llama3.1:8b: 19%** — local Ollama on my own GPU. Free. Handles the backlog grind.
-- **qwen3-vl-plus: 15%** — vision extraction (résumé side of the product).
-- Frontier model (grok-4): **<0.1%** — reserved for the one task where quality actually pays.
-
-Design rules that made it cheap:
-1. **Extract once at ingest, never per user.** The structured output is cached on
-   the posting row; matching a résumé against all 247k jobs is deterministic
-   scoring, zero tokens per request.
-2. **Content-hash before extracting.** ~40% of daily raw ingest is duplicate JD
-   text ✅ — hash-dedupe first and you never pay for the same JD twice.
-3. **Route by task, not by loyalty.** Strict-schema JSON extraction is a solved
-   problem for cheap models; only the fuzzy judgment call needs the expensive one.
-4. **Never mix extractor models in one ranked corpus.** A/B'd the same JD+résumé
-   on two extractors: importance-bucket distributions diverged so hard the match
-   score went 29 vs 67. ✅ Switching models means re-extracting everything.
-
-Happy to share schema / prompt details in comments.
-
----
-
 ## SQL to fill the `[SQL-n]` slots (run in Supabase SQL editor, prod project)
 
 S&P 100 tracked set (adjust as coverage grows):
@@ -277,9 +242,8 @@ where jp.is_active and not jp.non_us and jp.role_family in ('software','data');
 | 2 Workday bug | r/webscraping, r/programming, r/ExperiencedDevs | Any weekday |
 | 3 Ghost jobs | r/recruitinghell, r/jobs | Sun evening / Mon AM (job-hunt anxiety peak) |
 | 4 H-1B | r/cscareerquestions, r/h1b | Weekday AM ET |
-| 5 $14 LLM | r/LocalLLaMA, r/SideProject | Sat/Sun (hobbyist traffic) |
 
-- Space them ~3–5 days apart; Post 2 or 5 first (pure engineering, zero promo
+- Space them ~3–5 days apart; Post 2 first (pure engineering, zero promo
   smell) to build account karma before the product-adjacent ones.
 - For r/dataisbeautiful, Post 1 needs an original chart (bar: postings per S&P
   company; or skills share) — OC rule. The marketing/render.py setup can

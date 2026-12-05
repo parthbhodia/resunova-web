@@ -90,8 +90,8 @@ than complementing it.
 
 ## Evidence on Hand
 
-- Real usage counts from `usage_events` and the artifact tables (92 users, 225
-  scans, 179 tailored résumés lifetime; scans May 117 → Jun 74 → Jul 34).
+- Real usage counts from `usage_events` and the artifact tables. The figures
+  are kept out of this repository.
 - A consumer audit of every `user_profiles` field, recorded in the api repo's
   CLAUDE.md, establishing which Profile fields have runtime readers.
 
