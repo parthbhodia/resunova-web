@@ -180,6 +180,36 @@ function OffenderTable() {
   );
 }
 
+// The worst repost chain in the corpus, read live on 2026-12-05.
+const WORST_CASE = [
+  { n: "40", l: "copies since 13 July, each with its own URL" },
+  { n: "2.4", l: "days the average copy stays up" },
+  { n: "3.6", l: "days between one copy and the next" },
+  { n: "144", l: "days the vacancy has actually been open" },
+];
+
+function WorstCaseCard() {
+  return (
+    <figure style={{ margin: "18px 0 6px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: "18px 20px" }}>
+      <figcaption style={{ fontSize: 14, fontWeight: 700, color: "var(--text)", marginBottom: 14 }}>
+        Phalen Leadership Academies, &ldquo;26/27 Classroom Teacher&rdquo;, Indianapolis
+      </figcaption>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 14 }}>
+        {WORST_CASE.map((f) => (
+          <div key={f.l}>
+            <div style={{ fontSize: 26, fontWeight: 700, color: "var(--amber-ink)", fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{f.n}</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.45, marginTop: 4 }}>{f.l}</div>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, color: "var(--dim)", margin: "14px 0 0", lineHeight: 1.5 }}>
+        Every copy carries a different URL and the gap between one closing and the next appearing is a median of one
+        day. The longest any single copy survived was eight days.
+      </p>
+    </figure>
+  );
+}
+
 function FreshButOldTable() {
   return (
     <figure style={{ margin: "18px 0 6px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: "18px 20px", overflowX: "auto" }}>
@@ -328,6 +358,31 @@ export default function GhostJobsMeasuredPage() {
           twenty has been relisted twice or more. The tail is where it gets strange: <strong>174 postings</strong> have
           been relisted ten or more times, and the single worst case in the corpus is a job that has now been posted{" "}
           <strong>37 times</strong>.
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          That one is worth looking at directly, because the raw count is the least interesting thing about it.{" "}
+          <strong>The vacancy has been open for 144 days, and no single posting of it has ever been more than eight
+          days old.</strong> It posts, stays up about two days, closes, and returns the next day as a brand new URL.
+          The job resets its own age every 3.6 days.
+        </p>
+        <WorstCaseCard />
+        <p style={{ margin: "0 0 12px" }}>
+          This is the case that justifies measuring repost chains at all, because it is invisible to every other test
+          in this article. The long-open signal never sees it: each copy really is new, so by posting age it looks like
+          one of the freshest jobs on the board. The talent-pool rule never sees it either, because that rule reads
+          titles and this title says nothing. Only the chain catches it.
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          And the description says what it really is. There is no subject, no grade and no named school, just a
+          network-wide call for teachers for the 2026/27 school year. It is a hiring pipeline wearing a single
+          vacancy&rsquo;s clothes. The practice is not confined to one req either: the same employer cycles 16
+          requisitions across 13 distinct titles, averaging 14.4 reposts each.
+        </p>
+        <p style={{ margin: "0 0 12px" }}>
+          A charter school network genuinely does hire a great many teachers, so none of this is evidence
+          of a fake job, and we are not accusing anyone of posting one. That is exactly why it is worth your
+          attention: from the applicant&rsquo;s side, an honest employer&rsquo;s pipeline req and a ghost job look
+          identical. Nothing on the listing tells you that you are joining wave 38.
         </p>
         <p style={{ margin: "0 0 12px" }}>
           Among jobs relisted twice or more, the median gap between reposts is <strong>21 days</strong>, and the median
