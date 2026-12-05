@@ -2132,3 +2132,54 @@ select option { background: var(--surface); }
   .jh-bar { grid-template-columns: 96px 1fr 56px; }
   .jh .jh-market-h2 { font-size: var(--fs-h2); }
 }
+
+/* ── /templates/ gallery ──────────────────────────────────────────────────
+   Each card shows the template's whole first page, then its fit, chips and a
+   full-width button. The page is sized with CSS zoom per breakpoint, never
+   measured in script: the gallery prerenders, and a measured zoom would jump
+   after load. 816px is the 8.5in paper; each zoom keeps it inside the card. */
+.tg-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.tg-filter {
+  min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--text);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.tg-filter[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.tg-filter-count { margin-left: 4px; font-weight: 500; opacity: 0.75; }
+.tg-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; justify-items: center; }
+.tg-card {
+  display: flex; flex-direction: column; width: 100%; max-width: 600px;
+  padding: 12px 12px 16px; border-radius: 20px; text-align: left; cursor: pointer;
+  background: var(--surface2); border: 1px solid var(--border);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.tg-card:hover { border-color: var(--accent); box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.25); }
+.tg-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tg-paper {
+  display: flex; justify-content: center; width: 100%; aspect-ratio: 8.5 / 11;
+  overflow: hidden; border-radius: 8px; background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.tg-zoom { display: block; zoom: 0.36; -webkit-font-smoothing: antialiased; }
+.tg-title { display: block; margin-top: 16px; font-size: 22px; font-weight: 700; line-height: 1.25; color: var(--text); }
+.tg-sub { display: block; margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.tg-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.tg-tag {
+  padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 500;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text);
+}
+.tg-cta {
+  display: flex; align-items: center; justify-content: center; margin-top: 16px;
+  min-height: 48px; border-radius: 999px; font-size: 16px; font-weight: 700;
+  background: var(--accent); color: var(--on-fill);
+}
+.tg-card:hover .tg-cta { filter: brightness(1.06); }
+@media (min-width: 420px) { .tg-zoom { zoom: 0.44; } }
+@media (min-width: 640px) { .tg-zoom { zoom: 0.68; } }
+@media (min-width: 1024px) {
+  .tg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: stretch; }
+  .tg-card { max-width: none; }
+  .tg-zoom { zoom: 0.52; }
+}
+@media (min-width: 1280px) { .tg-zoom { zoom: 0.58; } }
+@media (prefers-reduced-motion: reduce) { .tg-card { transition: none; } }
