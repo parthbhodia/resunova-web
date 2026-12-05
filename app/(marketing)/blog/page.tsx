@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   // No "· Resunova" suffix here: the root layout applies template "%s · Resunova".
   title: "Job Market Research and Résumé Guides",
   description:
-    "Original research from a live corpus of 1M+ job postings pulled straight from company hiring systems, plus practical guides to the software reading your résumé.",
+    "Original research from 1M+ job postings tracked since June 2026 in company hiring systems, plus practical guides to the software reading your résumé.",
   robots: { index: true, follow: true },
   alternates: {
     canonical: "/blog/",
@@ -53,7 +53,7 @@ export default function BlogIndexPage() {
     >
         <h1 style={{ fontSize: 34, fontWeight: 800, letterSpacing: -1, margin: "0 0 12px" }}>Job market research and résumé guides</h1>
         <p style={{ fontSize: 15, color: "var(--muted)", lineHeight: 1.65, margin: "0 0 14px", maxWidth: 640 }}>
-          We pull 1M+ live job postings straight from company hiring systems, then publish what the numbers
+          We have tracked 1M+ job postings from company hiring systems since June 2026, and we publish what the numbers
           actually say. Plus practical guides to the software reading your résumé.
         </p>
         <p style={{ fontSize: 12, color: "var(--dim)", margin: "0 0 40px" }}>

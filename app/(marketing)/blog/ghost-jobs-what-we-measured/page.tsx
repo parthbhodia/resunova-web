@@ -22,7 +22,7 @@ const FAQ_JSONLD = {
       name: "How long do job postings stay open?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Across 267,761 active US job postings measured on 2026-12-05, 32.7% first appeared in the last 30 days and 27.0% have been continuously open for 90 days or more. Because our own records start on 2026-06-12, every open-duration figure is a lower bound: a posting we describe as open for 90 days may have been open far longer before we first saw it.",
+        text: "Across active US job postings measured on 2026-12-05, 33% first appeared in the last 30 days and 27% have been continuously open for 90 days or more. Because our own records start on 2026-06-12, every open-duration figure is a lower bound: a posting we describe as open for 90 days may have been open far longer before we first saw it.",
       },
     },
     {
@@ -30,7 +30,7 @@ const FAQ_JSONLD = {
       name: "How often is the same job reposted?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Of 68,002 postings whose repost history we computed, 89.3% had no earlier closed copy, 5.7% had exactly one, and 5.0% had two or more. The worst single case was a job reposted 37 times. Among jobs with two or more reposts, the median gap between reposts is 21 days.",
+        text: "Among postings whose repost history we computed, 89% had no earlier closed copy, 6% had exactly one, and 5% had two or more. The worst single case was a job reposted 37 times. Among jobs with two or more reposts, the median gap between reposts is 21 days.",
       },
     },
     {
@@ -46,7 +46,7 @@ const FAQ_JSONLD = {
       name: "Can you tell if a LinkedIn job posting is a ghost job?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Not from the listing itself, and we cannot measure LinkedIn directly: every posting we track comes from the employer's own applicant tracking system, which sits upstream of the job boards. What we can measure is the job underneath. Of 28,169 active US postings currently showing a posted date inside the last seven days, at least 2,672 of them, about one in ten, are relistings of a job that had already been posted and closed earlier, and those chains reach back a median of 66 days. A recent posted date is therefore a fact about the listing rather than about the role.",
+        text: "Not from the listing itself, and we cannot measure LinkedIn directly: nearly every posting we track comes from the employer's own applicant tracking system, which sits upstream of the job boards. What we can measure is the job underneath. About 10% of active US postings currently showing a posted date inside the last seven days are relistings of a job that had already been posted and closed earlier, and those chains reach back a median of 66 days. A recent posted date is therefore a fact about the listing rather than about the role.",
       },
     },
     {
@@ -63,42 +63,36 @@ const FAQ_JSONLD = {
 // ── data ─────────────────────────────────────────────────────────────────────
 // Every figure below was queried live against the Resunova production jobs
 // corpus on 2026-12-05. Active US postings only. Repost history is computed for
-// recently-posted jobs, which is why the repost population (68,002) is smaller
-// than the corpus (267,761); see the methodology section.
-
-const CORPUS = "267,761";
-const COMPUTED = "68,002";
+// recently-posted jobs, which is why the repost population is smaller than the
+// corpus; see the methodology section. The page shows shares, not raw counts.
 
 const AGE_BUCKETS = [
-  { label: "First seen under 30 days ago", value: 32.7, n: "87,629" },
-  { label: "30 to 60 days ago", value: 20.3, n: "54,467" },
-  { label: "60 to 90 days ago", value: 20.0, n: "53,455" },
-  { label: "90 days or more", value: 27.0, n: "72,210" },
+  { label: "First seen under 30 days ago", value: 32.7 },
+  { label: "30 to 60 days ago", value: 20.3 },
+  { label: "60 to 90 days ago", value: 20.0 },
+  { label: "90 days or more", value: 27.0 },
 ];
 
 const REPOST_BUCKETS = [
-  { label: "No earlier closed copy", value: 89.3, n: "60,752" },
-  { label: "Reposted once", value: 5.7, n: "3,873" },
-  { label: "Reposted 2 to 4 times", value: 3.3, n: "2,262" },
-  { label: "Reposted 5 to 9 times", value: 1.4, n: "941" },
-  { label: "Reposted 10 or more times", value: 0.3, n: "174" },
+  { label: "No earlier closed copy", value: 89.3 },
+  { label: "Reposted once", value: 5.7 },
+  { label: "Reposted 2 to 4 times", value: 3.3 },
+  { label: "Reposted 5 to 9 times", value: 1.4 },
+  { label: "Reposted 10 or more times", value: 0.3 },
 ];
 
 const REPEAT_OFFENDERS = [
-  { company: "Domino's", jobs: "882", avg: "4.6", worst: "11" },
-  { company: "H&M Group", jobs: "147", avg: "3.3", worst: "9" },
-  { company: "Turner & Townsend", jobs: "112", avg: "6.4", worst: "12" },
-  { company: "AccorHotel", jobs: "88", avg: "4.6", worst: "19" },
-  { company: "Senior Resource Group", jobs: "64", avg: "7.6", worst: "18" },
-  { company: "Accelschools", jobs: "58", avg: "7.3", worst: "17" },
+  { company: "Domino's", share: "26%", avg: "4.6", worst: "11" },
+  { company: "H&M Group", share: "4%", avg: "3.3", worst: "9" },
+  { company: "Turner & Townsend", share: "3%", avg: "6.4", worst: "12" },
+  { company: "AccorHotel", share: "3%", avg: "4.6", worst: "19" },
+  { company: "Senior Resource Group", share: "2%", avg: "7.6", worst: "18" },
+  { company: "Accelschools", share: "2%", avg: "7.3", worst: "17" },
 ];
 
 // What a job board shows as this week's new jobs, against what the job's own
 // history says. Repost history is computed for recently-posted jobs, so for this
-// cohort specifically the coverage is near-total (28,081 of 28,169).
-const FRESH_SHOWN = "28,169";
-const FRESH_WITH_HISTORY = "28,081";
-const FRESH_REPOSTS = "2,672";
+// cohort specifically the coverage is near-total.
 const FRESH_MEDIAN_CHAIN = 66;
 
 const CHAIN_AGE_BUCKETS = [
@@ -116,18 +110,18 @@ const FRESH_BUT_OLD = [
   { company: "BAYADA", title: "1:1 Home Care LPN", reposts: "2", shown: "Dec 4", since: "Jul 2" },
 ];
 
-function BarRow({ label, value, suffix, color = "var(--accent)", bold = false }: {
-  label: string; value: number; suffix?: string; color?: string; bold?: boolean;
+function BarRow({ label, value, color = "var(--accent)", bold = false }: {
+  label: string; value: number; color?: string; bold?: boolean;
 }) {
   const pct = Math.max(2, value);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 90px 96px", alignItems: "center", gap: 10 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 90px 52px", alignItems: "center", gap: 10 }}>
       <span style={{ fontSize: 13, color: "var(--text)", fontWeight: bold ? 700 : 500 }}>{label}</span>
       <div style={{ height: 10, borderRadius: 5, background: "var(--surface2)", overflow: "hidden" }}>
         <div style={{ height: "100%", width: `${pct}%`, borderRadius: 5, background: color }} />
       </div>
       <span style={{ fontSize: 13, color: "var(--muted)", textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
-        {value}%{suffix ? ` · ${suffix}` : ""}
+        {value < 1 ? "<1%" : `${Math.round(value)}%`}
       </span>
     </div>
   );
@@ -152,7 +146,7 @@ function OffenderTable() {
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, minWidth: 420 }}>
         <thead>
           <tr>
-            {["Employer", "Jobs reposted 2+ times", "Average reposts", "Worst single job"].map((h, i) => (
+            {["Employer", "Share of jobs reposted 2+ times", "Average reposts", "Worst single job"].map((h, i) => (
               <th key={h} style={{ textAlign: i === 0 ? "left" : "right", padding: "0 0 8px", color: "var(--dim)", fontSize: 12, fontWeight: 700, borderBottom: "1px solid var(--border)" }}>
                 {h}
               </th>
@@ -163,7 +157,7 @@ function OffenderTable() {
           {REPEAT_OFFENDERS.map((row) => (
             <tr key={row.company}>
               <td style={{ padding: "9px 0", color: "var(--text)", fontWeight: 600, borderBottom: "1px solid var(--border)" }}>{row.company}</td>
-              <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.jobs}</td>
+              <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.share}</td>
               <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.avg}</td>
               <td style={{ padding: "9px 0", textAlign: "right", color: "var(--muted)", fontVariantNumeric: "tabular-nums", borderBottom: "1px solid var(--border)" }}>{row.worst}</td>
             </tr>
@@ -171,7 +165,7 @@ function OffenderTable() {
         </tbody>
       </table>
       <p style={{ fontSize: 12, color: "var(--dim)", margin: "12px 0 0", lineHeight: 1.5 }}>
-        Counted over the {COMPUTED} postings whose repost history we computed, on 2026-12-05. A repost here means an
+        Counted over postings whose repost history we computed, on 2026-12-05. A repost here means an
         earlier copy of the same job description, at the same employer, title and location, that closed at least two days
         before this copy appeared. Several of these employers are high-turnover by nature, so read this as a measure of
         relisting cadence rather than an accusation.
@@ -256,8 +250,8 @@ export default function GhostJobsMeasuredPage() {
   return (
     <BlogArticleLayout
       slug="ghost-jobs-what-we-measured"
-      title="We Measured Ghost Jobs Across 267,761 Live Job Postings"
-      subtitle="Ghost jobs get discussed constantly and measured almost never. The numbers that circulate come from surveys of employers asked whether they do it, which is a question people answer badly. We watch 267,761 active US postings every day, so we counted the things you can actually count: how long a posting stays open, how often one job is relisted, and how much of it is deception rather than ordinary continuous hiring."
+      title="We Measured Ghost Jobs: 27% of US Postings Are 90+ Days Old"
+      subtitle="Ghost jobs get discussed constantly and measured almost never. The numbers that circulate come from surveys of employers asked whether they do it, which is a question people answer badly. We have tracked 1M+ job postings since June 2026, so we counted the things you can actually count: how long a posting stays open, how often one job is relisted, and how much of it is deception rather than ordinary continuous hiring."
     >
       <JsonLd data={FAQ_JSONLD} />
 
@@ -311,21 +305,20 @@ export default function GhostJobsMeasuredPage() {
         </p>
         <ChartCard
           title="How long active US job postings have been continuously open"
-          note={`Share of ${CORPUS} active US postings by the date we first saw them, queried on 2026-12-05. Because our records begin on 2026-06-12, the 90-day bucket is a floor, not a measurement: those postings have been open at least that long and in many cases much longer.`}
+          note={`Share of active US postings by the date we first saw them, queried on 2026-12-05. Because our records begin on 2026-06-12, the 90-day bucket is a floor, not a measurement: those postings have been open at least that long and in many cases much longer.`}
         >
           {AGE_BUCKETS.map((row, i) => (
             <BarRow
               key={row.label}
               label={row.label}
               value={row.value}
-              suffix={row.n}
               color={i === 3 ? "var(--amber-ink)" : "var(--dim)"}
               bold={i === 3}
             />
           ))}
         </ChartCard>
         <p style={{ margin: "12px 0 0" }}>
-          A third of the market is genuinely fresh. But <strong>72,210 postings</strong> have been sitting open for a
+          A third of the market is genuinely fresh. But <strong>27%</strong> have been sitting open for a
           quarter of a year or more. Some of those are real roles that are hard to fill. A posting open for three months
           with no change is still worth treating differently from one that went up on Tuesday.
         </p>
@@ -340,14 +333,13 @@ export default function GhostJobsMeasuredPage() {
         </p>
         <ChartCard
           title="Earlier closed copies of the same job"
-          note={`Share of the ${COMPUTED} postings whose repost history we computed, on 2026-12-05. Copies that were open at the same time are merged and counted as one posting rather than as reposts, because a chain relisting one job in six locations at once is one job in six places, not six reposts.`}
+          note={`Share of postings whose repost history we computed, on 2026-12-05. Copies that were open at the same time are merged and counted as one posting rather than as reposts, because a chain relisting one job in six locations at once is one job in six places, not six reposts.`}
         >
           {REPOST_BUCKETS.map((row, i) => (
             <BarRow
               key={row.label}
               label={row.label}
               value={row.value}
-              suffix={row.n}
               color={i === 0 ? "var(--dim)" : "var(--amber-ink)"}
               bold={i >= 2}
             />
@@ -355,7 +347,7 @@ export default function GhostJobsMeasuredPage() {
         </ChartCard>
         <p style={{ margin: "12px 0 12px" }}>
           So the honest headline is that <strong>roughly nine in ten postings are not reposts at all</strong>. One in
-          twenty has been relisted twice or more. The tail is where it gets strange: <strong>174 postings</strong> have
+          twenty has been relisted twice or more. The tail is where it gets strange: <strong>under 1%</strong> have
           been relisted ten or more times, and the single worst case in the corpus is a job that has now been posted{" "}
           <strong>37 times</strong>.
         </p>
@@ -398,8 +390,8 @@ export default function GhostJobsMeasuredPage() {
           above is easy to misuse.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          Look at the top of that table. A pizza chain has 882 jobs relisted two or more times, on a median cadence of
-          about three weeks. That is not deception. A store that needs drivers in March needs drivers again in April,
+          Look at the top of that table. A pizza chain accounts for about 26% of all jobs relisted two or more times,
+          on a median cadence of about three weeks. That is not deception. A store that needs drivers in March needs drivers again in April,
           because the person hired in March left. High-turnover hourly work genuinely produces a continuous relisting
           pattern, and treating every one of those as a fake job would write off a large part of the market that is
           actually hiring faster than anyone.
@@ -420,7 +412,7 @@ export default function GhostJobsMeasuredPage() {
 
       <Section id="talent-pools" title="The postings that are not jobs at all">
         <p style={{ margin: "0 0 12px" }}>
-          The least ambiguous category is the one nobody argues about. <strong>1,015 active US postings</strong> in the
+          The least ambiguous category is the one nobody argues about. <strong>Under 1% of active US postings</strong> in the
           corpus are not vacancies: their titles say so, with wording like <em>talent community</em>,{" "}
           <em>general application</em>, <em>future opening</em> or <em>expression of interest</em>.
         </p>
@@ -432,7 +424,7 @@ export default function GhostJobsMeasuredPage() {
         <p style={{ margin: "0 0 4px" }}>
           Reading titles carefully is not a sophisticated technique, but it is reliable, and one glance separates the
           two. It is also a reminder that detection by title has limits: when we went through the titles this rule
-          flags, three of them turned out to be real jobs whose actual work <em>is</em> running a talent network. Any
+          flags, a few of them turned out to be real jobs whose actual work <em>is</em> running a talent network. Any
           automated rule in this space catches something it should not.
         </p>
       </Section>
@@ -446,7 +438,7 @@ export default function GhostJobsMeasuredPage() {
         </p>
         <p style={{ margin: "0 0 12px" }}>
           We see the consequences directly. Among postings that first appeared in the last week,{" "}
-          <strong>15.6%</strong> carry a date that was refreshed 30 or more days after we first saw the job, meaning
+          <strong>16%</strong> carry a date that was refreshed 30 or more days after we first saw the job, meaning
           they looked new and were not. And we have watched a single large employer re-date its entire board on one day,
           which instantly made hundreds of months-old listings read as fresh to everyone looking at them.
         </p>
@@ -461,23 +453,23 @@ export default function GhostJobsMeasuredPage() {
       <Section id="linkedin" title="What this looks like on LinkedIn">
         <p style={{ margin: "0 0 12px" }}>
           This is the version of the question we get asked most, so it is worth being exact about what we can and
-          cannot see. We do not ingest LinkedIn. All {CORPUS}{" "}postings here come from employers&rsquo; own applicant
+          cannot see. We do not ingest LinkedIn. Nearly all postings here come from employers&rsquo; own applicant
           tracking systems: Workday, Greenhouse, SmartRecruiters, Ashby, Lever and a dozen smaller ones. That is
           upstream of the job boards rather than downstream of them, so nothing below is a measurement of
           LinkedIn&rsquo;s interface. It is a measurement of the job sitting behind the listing, which is the thing you
           are actually deciding whether to apply to.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          Right now {FRESH_SHOWN}{" "}active US postings display a posted date inside the last seven days. That is what
+          Take the active US postings that display a posted date inside the last seven days. That is what
           &ldquo;this week&rsquo;s new jobs&rdquo; looks like on any board that reads from these systems. We have
-          computed repost history for {FRESH_WITH_HISTORY} of them, which is effectively all of them, so this
-          particular finding is not limited by the coverage gap described in the methodology below. Of those,{" "}
-          <strong>{FRESH_REPOSTS}</strong>, about one in ten, are relistings of a job that had already been posted and
+          computed repost history for almost all of them, so this particular finding is not limited by the coverage gap
+          described in the methodology below. Of those,{" "}
+          <strong>about 10%</strong> are relistings of a job that had already been posted and
           closed earlier. Those chains reach back a median of <strong>{FRESH_MEDIAN_CHAIN} days</strong>.
         </p>
         <ChartCard
           title="Chain age of reposted jobs that a board shows as posted this week"
-          note={`Share of the ${FRESH_REPOSTS} reposted postings whose first copy appeared at least this long before the date now displayed. Buckets are cumulative. Chains whose first copy lands on our data start are excluded from these shares, which removes 52 of them, because for those the chain is only as old as our records.`}
+          note={`Share of those reposted postings whose first copy appeared at least this long before the date now displayed. Buckets are cumulative. Chains whose first copy lands on our data start are excluded from these shares, which removes about 2% of them, because for those the chain is only as old as our records.`}
         >
           {CHAIN_AGE_BUCKETS.map((b) => (
             <BarRow key={b.label} label={b.label} value={b.value} color="var(--amber-ink)" />
@@ -520,7 +512,7 @@ export default function GhostJobsMeasuredPage() {
       <Section id="what-to-do" title="What to actually do with this">
         <ul style={{ margin: "0 0 4px", paddingLeft: 22, lineHeight: 1.8 }}>
           <li>
-            <strong>Spend your best effort on the fresh third.</strong> 32.7% of active postings first appeared in the
+            <strong>Spend your best effort on the fresh third.</strong> 33% of active postings first appeared in the
             last 30 days. That is a large, genuinely live market and it is where a tailored application pays for itself.
           </li>
           <li>
@@ -557,8 +549,8 @@ export default function GhostJobsMeasuredPage() {
         </p>
         <p style={{ margin: "0 0 12px" }}>
           <strong>The repost population is smaller than the corpus, and this matters.</strong> Repost history is
-          computed for recently-posted jobs, so the {COMPUTED} postings in the repost figures are not a random sample of
-          the {CORPUS}. They skew recent by construction. One direct consequence is worth stating plainly: because a
+          computed for recently-posted jobs, so the repost figures cover about 25% of the corpus and are not a random
+          sample of it. They skew recent by construction. One direct consequence is worth stating plainly: because a
           posting with a computed repost count is recent, and the long-open signal requires an old posting, the two
           signals almost never co-occur in the data we have. We therefore make <em>no</em> claim about how many postings
           carry both kinds of evidence at once, and any figure of that shape would be an artifact of how the two were
@@ -568,7 +560,7 @@ export default function GhostJobsMeasuredPage() {
           <strong>Repost matching is deliberately strict.</strong> We require the same job description text, employer,
           title and location, plus a two-day gap between the old copy closing and the new one appearing. Copies open at
           the same time are merged into one posting. Strictness means we undercount: a repost with an edited description
-          does not match, so the real relisting rate is higher than 5.0%.
+          does not match, so the real relisting rate is higher than 5%.
         </p>
         <p style={{ margin: "0 0 12px" }}>
           <strong>Talent-pool detection reads the title only</strong>, so it misses any page that buries its nature in

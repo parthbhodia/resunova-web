@@ -66,12 +66,12 @@ export function formatPublishedAt(iso: string | undefined): string | null {
 export const BLOG_POSTS: BlogPostMeta[] = [
   {
     slug: "ghost-jobs-what-we-measured",
-    seoTitle: "Ghost Jobs: What 267,761 Live Postings Actually Show",
-    title: "We Measured Ghost Jobs Across 267,761 Live Job Postings",
+    seoTitle: "Ghost Jobs: 27% of US Postings Are Open 90+ Days",
+    title: "We Measured Ghost Jobs: 27% of US Postings Are 90+ Days Old",
     description:
-      "Ghost jobs get talked about constantly and measured almost never. We watch 267,761 active US postings every day, so we counted: how long they stay open, how often the same job is reposted, and how much of it is actually fake rather than just continuous hiring.",
+      "Ghost jobs get talked about constantly and measured almost never. We have tracked 1M+ job postings since June 2026, so we counted: how long they stay open, how often the same job is reposted, and how much of it is actually fake rather than just continuous hiring.",
     seoDescription:
-      "We measured ghost jobs across 267,761 active US job postings: how long they stay open, how often one job is reposted, and what that means for you.",
+      "We track 1M+ job postings, so we measured ghost jobs: how long listings stay open, how often one is reposted, and what that means for you.",
     readMinutes: 9,
     tag: "Data",
     publishedAt: "2026-12-05",
@@ -85,16 +85,16 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     seoTitle: "LinkedIn Keywords: What Recruiter Search Really Matches",
     title: "LinkedIn Keyword Hacks That Match How Recruiters Actually Search",
     description:
-      "Recruiter search matches strings, not meaning. In our corpus one single skill shows up under three different spellings across 7,935 postings, and each spelling is a separate search. Here is what employers actually name, and how to write a profile that both spellings find.",
+      "Recruiter search matches strings, not meaning. In our corpus one skill is split across three spellings, the most common one covers only 37%, and each spelling is a separate search. Here is what employers actually name, and how to write a profile that every spelling finds.",
     seoDescription:
-      "One skill, three spellings, 7,935 postings. What LinkedIn recruiter search really matches, measured against live job postings, and how to write for it.",
+      "One skill, three spellings, and the top one covers only 37%. What LinkedIn recruiter search really matches, measured on live job postings.",
     readMinutes: 8,
     tag: "Data",
     publishedAt: "2026-12-05",
     modifiedAt: "2026-12-05",
     relatedSlugs: ["linkedin-applicant-count-clicks-not-applications", "how-ats-really-works", "tailor-resume-to-job-description"],
-    stat: "7,935",
-    statLabel: "postings name one skill in three different spellings",
+    stat: "37%",
+    statLabel: "is all that one skill's most common spelling covers",
   },
   {
     slug: "linkedin-easy-apply-hacks",
@@ -160,7 +160,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     description:
       "For postings that redirect to a company's own site, LinkedIn keeps no record of who applied. Add the 42% who don't meet requirements and the median posting's 13 hard requirements, and '127 applicants' is a much smaller number of real competitors.",
     seoDescription:
-      "LinkedIn applicant counts can include clicks that never become applications. See employer data and findings from 164,913 active US job postings.",
+      "LinkedIn applicant counts can include clicks that never become applications. See employer data and findings from active US job postings.",
     readMinutes: 6,
     tag: "Data",
     publishedAt: "2026-07-16",
@@ -172,7 +172,7 @@ export const BLOG_POSTS: BlogPostMeta[] = [
   {
     slug: "ghost-jobs-duplicate-postings",
     seoTitle: "Duplicate Job Postings: 38% in One Data Surge",
-    title: "We 7x'd Our Job-Board Coverage Overnight. 13,000 of the New Postings Were Duplicates.",
+    title: "We 7x'd Our Job-Board Coverage Overnight. 38% of the New Postings Were Duplicates.",
     description:
       "Turning on six new ATS integrations 7x'd our daily ingest, and about 38% of that day's new postings turned out to be the same job reposted over and over. What we found, why it happens, and the dedupe pass that now runs continuously.",
     seoDescription:
@@ -190,9 +190,9 @@ export const BLOG_POSTS: BlogPostMeta[] = [
     seoTitle: "Salary Transparency by Seniority: 41% vs 14%",
     title: "The Higher the Job, the More They Hide the Pay",
     description:
-      "Salary disclosure across 109,159 active US postings: entry-level roles list pay 41% of the time, directors 14%. The gap survives industry controls, and it changes how you should job hunt.",
+      "Salary disclosure across active US postings: entry-level roles list pay 41% of the time, directors 14%. The gap survives industry controls, and it changes how you should job hunt.",
     seoDescription:
-      "Salary disclosure across 109,159 active US job postings falls from 41% for entry-level roles to 14% for directors. See the data by seniority.",
+      "Salary disclosure across active US job postings falls from 41% for entry-level roles to 14% for directors. See the data by seniority.",
     readMinutes: 5,
     tag: "Data",
     publishedAt: "2026-07-14",
@@ -209,22 +209,22 @@ export const BLOG_POSTS: BlogPostMeta[] = [
   {
     slug: "sp100-tech-hiring-2026",
     seoTitle: "S&P 100 Tech Hiring: Remote Work, Pay and Skills",
-    title: "What 13,128 Live Job Postings at S&P 100 Companies Reveal About Tech Hiring",
+    title: "What S&P 100 Job Postings Reveal About Tech Hiring",
     description:
-      "Live data from ~50 S&P 100 career APIs: remote is 3x rarer at the giants, the big-company pay premium is gone, and two companies advertise below their own federal wage filings.",
+      "Live data from the career APIs of about half the S&P 100: remote is about 3x rarer at the giants, the big-company pay premium is gone, and two companies advertise below their own federal wage filings.",
     seoDescription:
-      "Analysis of 13,128 live S&P 100 job postings: remote work, in-demand skills, advertised salaries, and federal wage filing comparisons.",
+      "Analysis of live S&P 100 job postings: remote work, in-demand skills, advertised salaries, and federal wage filing comparisons.",
     readMinutes: 6,
     tag: "Data",
     publishedAt: "2026-07-06",
     modifiedAt: "2026-07-06",
     relatedSlugs: ["salary-transparency-by-seniority", "job-search-2026-whats-working", "how-ats-really-works"],
     // This post has no opengraph-image.tsx, so unlike the other three there was
-    // no existing stat to lift. Authored from the post's own body: "78.8% are
-    // onsite and only 4.6% are remote. The rest of the market posts 13.7%
+    // no existing stat to lift. Authored from the post's own body: "79% are
+    // onsite and only 5% are remote. The rest of the market posts 14%
     // remote" (which is the 3x claim in the post's own description).
-    stat: "4.6%",
-    statLabel: "of big-company tech roles are remote (market: 13.7%)",
+    stat: "5%",
+    statLabel: "of big-company tech roles are remote (market: 14%)",
   },
   {
     slug: "claude-resume-prompts",

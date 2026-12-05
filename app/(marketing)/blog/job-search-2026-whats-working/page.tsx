@@ -190,7 +190,7 @@ export default function JobSearch2026WhatsWorkingPage() {
           Gem&apos;s same 2026 write-up is blunt on channel mix: job boards and company marketing generate roughly 90%
           of applications but about half of hires. Referrals convert at about{" "}
           <strong>11×</strong> the rate of inbound applicants. Direct sourcing delivers about 11% of hires from about
-          2.6% of applications. Sourced candidates are nearly eight times more likely to be hired than inbound
+          3% of applications. Sourced candidates are nearly eight times more likely to be hired than inbound
           applicants. You can download the fuller cut from{" "}
           <ExtLink href="https://www.gem.com/resource/recruiting-benchmarks">Gem&apos;s benchmarks hub</ExtLink>.
         </p>
@@ -209,7 +209,7 @@ export default function JobSearch2026WhatsWorkingPage() {
             Are referred candidates more likely to get hired?
           </ExtLink>
           , looking at 38M applications through 2024, reported that about 40% of referred candidates moved from
-          application to interview, while inbound still made up about 93.8% of applications.
+          application to interview, while inbound still made up about 94% of applications.
         </p>
         <p>
           That last point matters. Referrals are a minority of the input and a disproportionate share of the output.
@@ -305,8 +305,8 @@ export default function JobSearch2026WhatsWorkingPage() {
             Huntr&apos;s ranking of job boards by interview rate
           </ExtLink>{" "}
           (about 1.24 million tracked applications from October 2024 through July 2026) found applications through job
-          boards converting at about <strong>1.95%</strong>, through ATS domains at about <strong>3.16%</strong>, and
-          through employer career pages at about <strong>6.87%</strong>. Find the role on a board. Apply at the source
+          boards converting at about <strong>2%</strong>, through ATS domains at about <strong>3%</strong>, and
+          through employer career pages at about <strong>7%</strong>. Find the role on a board. Apply at the source
           when a clean path exists.
         </p>
 
@@ -318,8 +318,8 @@ export default function JobSearch2026WhatsWorkingPage() {
           <ExtLink href="https://huntr.co/research/2025-annual-job-search-trends-report">
             Huntr&apos;s 2025 Annual Job Search Trends Report
           </ExtLink>{" "}
-          found applications with a tailored résumé converting to interview, offer, or hire at <strong>5.8%</strong>{" "}
-          versus <strong>3.73%</strong> without (about a 1.6× lift across roughly 1.7 million tracked applications).{" "}
+          found applications with a tailored résumé converting to interview, offer, or hire at <strong>6%</strong>{" "}
+          versus about <strong>4%</strong> without (Huntr reports about a 1.6× lift across roughly 1.7 million tracked applications).{" "}
           <ExtLink href="https://huntr.co/research/job-search-trends-q2-2026">Huntr&apos;s Q2 2026 cut</ExtLink> and{" "}
           <ExtLink href="https://huntr.co/research/job-search-trends-q1-2026">Q1 2026 report</ExtLink> show the same
           direction, with Q1 also recording a 108-day median from search start to first offer for its users. Fewer,

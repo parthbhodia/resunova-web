@@ -22,7 +22,7 @@ const FAQ_JSONLD = {
       name: "How can I tell how old a job posting really is?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Open it on the employer's own careers site rather than the aggregator. Posted dates are unreliable because applicant tracking systems disagree about what the field means: some refresh it when an employer bumps a listing and some keep showing the original creation date forever. Among postings in our corpus that first appeared in the last week, 15.6% carried a date that had been refreshed 30 or more days after we first saw the job.",
+        text: "Open it on the employer's own careers site rather than the aggregator. Posted dates are unreliable because applicant tracking systems disagree about what the field means: some refresh it when an employer bumps a listing and some keep showing the original creation date forever. Among postings in our corpus that first appeared in the last week, 16% carried a date that had been refreshed 30 or more days after we first saw the job.",
       },
     },
     {
@@ -30,7 +30,7 @@ const FAQ_JSONLD = {
       name: "Should I apply to a job that has been open for months?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Apply if the role genuinely fits, but do not build your week around it. In our corpus of 267,761 active US postings, 27.0% have been continuously open for 90 days or more, while 32.7% first appeared in the last 30 days. Both groups contain real jobs, but a tailored application is worth more in the fresh group, so that is where your best hour should go.",
+        text: "Apply if the role genuinely fits, but do not build your week around it. In our corpus of active US postings, 27% have been continuously open for 90 days or more, while 33% first appeared in the last 30 days. Both groups contain real jobs, but a tailored application is worth more in the fresh group, so that is where your best hour should go.",
       },
     },
     {
@@ -75,10 +75,10 @@ function HackCard({ n, title, children }: { n: number; title: string; children: 
 
 function FactStrip() {
   const facts = [
-    { v: "27.0%", l: "of active US postings have been open 90 days or more" },
-    { v: "15.6%", l: "of apparently new postings carry a refreshed date" },
+    { v: "27%", l: "of active US postings have been open 90 days or more" },
+    { v: "16%", l: "of apparently new postings carry a refreshed date" },
     { v: "21 days", l: "median gap between reposts of the same job" },
-    { v: "1,015", l: "active postings are talent pools, not vacancies" },
+    { v: "<1%", l: "of active US postings are talent pools, not vacancies" },
   ];
   return (
     <figure style={{ margin: "18px 0 6px", border: "1px solid var(--border)", borderRadius: 14, background: "var(--surface)", padding: "18px 20px" }}>
@@ -94,7 +94,7 @@ function FactStrip() {
         ))}
       </div>
       <p style={{ fontSize: 12, color: "var(--dim)", margin: "14px 0 0", lineHeight: 1.5 }}>
-        Queried against our corpus of 267,761 active US job postings on 2026-12-05. Full method and caveats in{" "}
+        Queried against our corpus of active US job postings on 2026-12-05. Full method and caveats in{" "}
         <Link href="/blog/ghost-jobs-what-we-measured/" style={{ color: "var(--accent)" }}>
           the ghost-jobs measurement
         </Link>
@@ -122,7 +122,7 @@ export default function LinkedInEasyApplyHacksPage() {
       </p>
 
       <p style={{ margin: "0 0 14px" }}>
-        We read about 267,761 active US job postings directly from employers&apos; own job boards, which means we see
+        We have tracked 1M+ job postings since June 2026, reading employers&apos; own job boards, which means we see
         the other side of that Apply button. Here is what that view suggests you should actually do.
       </p>
 
@@ -156,7 +156,7 @@ export default function LinkedInEasyApplyHacksPage() {
             <em>Posted 2 days ago</em> is not a fact, it is a field, and applicant tracking systems disagree about what
             it means. Some refresh it when an employer bumps the listing; others show the original creation date
             forever. Among postings in our corpus that first appeared in the last week,{" "}
-            <strong>15.6% carried a date refreshed 30 or more days after we first saw the job</strong>.
+            <strong>16% carried a date refreshed 30 or more days after we first saw the job</strong>.
           </p>
           <p style={{ margin: 0 }}>
             We have also watched one large employer re-date its entire board in a single day, which made hundreds of
@@ -166,8 +166,8 @@ export default function LinkedInEasyApplyHacksPage() {
 
         <HackCard n={3} title="Spend your best hour on the fresh third">
           <p style={{ margin: 0 }}>
-            Of active US postings, <strong>32.7% first appeared in the last 30 days</strong> and{" "}
-            <strong>27.0% have been open for 90 days or more</strong>. Both groups contain real jobs, so this is not a
+            Of active US postings, <strong>33% first appeared in the last 30 days</strong> and{" "}
+            <strong>27% have been open for 90 days or more</strong>. Both groups contain real jobs, so this is not a
             rule about what to skip. It is a rule about where the tailored application goes, because that is the
             expensive thing you have a limited supply of.
           </p>
@@ -177,7 +177,7 @@ export default function LinkedInEasyApplyHacksPage() {
           <p style={{ margin: "0 0 8px" }}>
             If the same title keeps reappearing at the same employer, you are probably looking at a cycle rather than a
             new opening. Among jobs we can see relisted twice or more, the median gap between reposts is{" "}
-            <strong>21 days</strong>, and 174 postings have been relisted ten or more times.
+            <strong>21 days</strong>, and under 1% of the postings we can check have been relisted ten or more times.
           </p>
           <p style={{ margin: 0 }}>
             But read this the right way round. In hourly and seasonal work, relisting every three weeks is the signature
@@ -188,7 +188,7 @@ export default function LinkedInEasyApplyHacksPage() {
 
         <HackCard n={5} title="Read the title before the description">
           <p style={{ margin: 0 }}>
-            <strong>1,015 active postings</strong> in our corpus are not vacancies at all. Their titles say so:{" "}
+            <strong>Under 1% of active US postings</strong> in our corpus are not vacancies at all. Their titles say so:{" "}
             <em>talent community</em>, <em>general application</em>, <em>future opening</em>,{" "}
             <em>expression of interest</em>. They carry the same Apply button as a real job and they are a different
             product. Two seconds of reading saves the whole application.
@@ -211,7 +211,7 @@ export default function LinkedInEasyApplyHacksPage() {
           <p style={{ margin: 0 }}>
             Employers write the same skill several ways, and exact-match search treats each one as a different thing.
             One skill in our corpus appears as <em>problem-solving</em>, <em>problem solving</em> and{" "}
-            <em>problem-solving skills</em> across 7,935 postings. Use two variants, in places where they read
+            <em>problem-solving skills</em>, split roughly into thirds. Use two variants, in places where they read
             naturally. Repeating one phrase five times helps nothing.
           </p>
         </HackCard>
