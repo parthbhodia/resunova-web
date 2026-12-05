@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useState } from "react";
 import { apiFetch } from "@/lib/apiClient";
-import { trackEvent } from "@/lib/analytics";
+import { trackEvent, type DownloadSurface } from "@/lib/analytics";
 import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
 
 /**
@@ -191,13 +191,19 @@ export function useHtmlPdfExport() {
 
   const exportPdf = useCallback(async (
     containerEl: HTMLElement,
-    filename = "resume.pdf",
-    opts?: { highlightsEnabled?: boolean },
+    filename: string,
+    opts: {
+      /** Which screen this download came from (reported with the event). */
+      surface: DownloadSurface;
+      /** The style preset the PDF wears, where the screen has one. */
+      template?: string;
+      highlightsEnabled?: boolean;
+    },
   ) => {
     setExporting(true);
     setError(null);
     try {
-      const html = exportHtmlDocument(containerEl, opts?.highlightsEnabled ?? true);
+      const html = exportHtmlDocument(containerEl, opts.highlightsEnabled ?? true);
 
       const resp = await apiFetch("/api/export-pdf-html", {
         method: "POST",
@@ -218,7 +224,12 @@ export function useHtmlPdfExport() {
       // with a document — Analyze, Tailor, Template Builder, Boost, cover
       // letters, the SEO examples — goes through this hook, so one call covers
       // the whole download funnel and a seventh surface inherits it free.
-      trackEvent("download", { kind: "resume_pdf", bytes: blob.size });
+      trackEvent("download", {
+        kind: "resume_pdf",
+        bytes: blob.size,
+        surface: opts.surface,
+        template: opts.template,
+      });
       saveBlobAsDownload(blob, filename);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "PDF export failed");

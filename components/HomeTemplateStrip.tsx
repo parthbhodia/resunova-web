@@ -18,6 +18,7 @@
 import { useRouter } from "next/navigation";
 import ResumeThumbnail from "@/components/seo/ResumeThumbnail";
 import { templateGalleryEntries } from "@/lib/templateGallery";
+import { trackTemplateSelect } from "@/lib/analytics";
 
 export default function HomeTemplateStrip() {
   const router = useRouter();
@@ -36,12 +37,15 @@ export default function HomeTemplateStrip() {
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-        {entries.map((t) => (
+        {entries.map((t, i) => (
           <button
             key={t.id}
             type="button"
             aria-label={`Use the ${t.label} template, best for ${t.bestFor}`}
-            onClick={() => router.push(t.builderHref)}
+            onClick={() => {
+              trackTemplateSelect(t.id, "home", i + 1);
+              router.push(t.builderHref);
+            }}
             className="group flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2 text-left transition-colors hover:border-[color:var(--accent)]"
           >
             <ResumeThumbnail data={t.data} height={128} zoom={0.18} />

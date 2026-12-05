@@ -25,6 +25,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import ResumeThumbnail from "@/components/seo/ResumeThumbnail";
 import { templateGalleryEntries } from "@/lib/templateGallery";
+import { trackTemplateSelect } from "@/lib/analytics";
 import {
   RESUME_EXAMPLE_INDEX,
   exampleCategories,
@@ -227,7 +228,7 @@ export default function TemplateFirstRunPicker({
         {changing ? "Templates" : "Or pick a look and write your own"}
       </h2>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {entries.map((t) => {
+        {entries.map((t, i) => {
           const current = changing && t.id === currentPresetId;
           return (
           <button
@@ -238,7 +239,12 @@ export default function TemplateFirstRunPicker({
             aria-label={changing
               ? `Switch to the ${t.label} template, best for ${t.bestFor}${current ? " (current)" : ""}`
               : `Start with the ${t.label} template, best for ${t.bestFor}`}
-            onClick={() => onPick(t.id as TBStylePreset)}
+            onClick={() => {
+              // Only a first pick is a template choice; switching later is
+              // the builder's own style control.
+              if (!changing) trackTemplateSelect(t.id, "builder_first_run", i + 1);
+              onPick(t.id as TBStylePreset);
+            }}
             className={
               current
                 ? "group flex flex-col rounded-2xl border-2 border-[color:var(--accent)] bg-[var(--surface)] p-4 text-left transition-colors"

@@ -31,10 +31,12 @@
  * are not equally parse-friendly.
  */
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import ResumeThumbnail from "@/components/seo/ResumeThumbnail";
-import { templateGalleryEntries } from "@/lib/templateGallery";
+import ResumePreview from "@/components/TemplateBuilder/ResumePreview";
+import { templateGalleryEntries, type TemplateLayoutKind } from "@/lib/templateGallery";
+import { trackEvent, trackTemplateSelect } from "@/lib/analytics";
 import {
   ATS_GUIDE_FORMAT_CHECKLIST,
   RESEARCH_QUICK_CHECKLIST,
@@ -73,52 +75,94 @@ const RELATED_READING = [
   },
 ];
 
+/** Layout filter options, counted from the presets that exist. */
+const FILTERS: { id: "all" | TemplateLayoutKind; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "single", label: "One column" },
+  { id: "sidebar", label: "Sidebar" },
+];
+
 export default function TemplateGallery() {
   const router = useRouter();
   const entries = templateGalleryEntries();
+  const [filter, setFilter] = useState<"all" | TemplateLayoutKind>("all");
+  const shown = filter === "all" ? entries : entries.filter((t) => t.layout === filter);
 
   // Derived from the presets, never hardcoded: the sidebar looks are the two
   // creative presets that carry an enforcedLayout. When a third ships, this
   // sentence grows with it instead of quietly going stale.
-  const singleColumn = entries.filter((t) => t.data.customization.layout === "single");
-  const sidebar = entries.filter((t) => t.data.customization.layout !== "single");
+  const singleColumn = entries.filter((t) => t.layout === "single");
+  const sidebar = entries.filter((t) => t.layout === "sidebar");
+
+  const pick = (id: "all" | TemplateLayoutKind) => {
+    if (id === filter) return;
+    setFilter(id);
+    trackEvent("template_filter", { filter: id });
+  };
 
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 py-8 md:px-8">
-      <header className="mb-6">
-        <h1 className="text-[22px] font-bold text-[var(--text)]">Resume templates</h1>
-        <p className="mt-1 max-w-[70ch] text-[14px] text-[var(--muted)]">
-          Pick the look that fits your field and start writing. Every template is free,
-          ATS-friendly, and opens in the builder with the style already applied. Any
-          template works for any role, so switch whenever you like without losing your
-          content.
+    <div className="tg mx-auto w-full max-w-[1120px] px-4 py-8 md:px-8">
+      <header className="mb-5">
+        <h1 className="text-[28px] font-bold leading-tight text-[var(--text)]">
+          Free resume templates
+        </h1>
+        <p className="mt-2 max-w-[62ch] text-[15px] leading-relaxed text-[var(--muted)]">
+          {entries.length} templates, every one free and opened in the builder with the style
+          already applied. Any template works for any role, so switch whenever you like without
+          losing your content.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {entries.map((t) => (
+      <div role="group" aria-label="Filter templates by layout" className="tg-filters mb-6">
+        {FILTERS.map((f) => {
+          const count = f.id === "all" ? entries.length : entries.filter((t) => t.layout === f.id).length;
+          if (count === 0) return null;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={filter === f.id}
+              onClick={() => pick(f.id)}
+              className="tg-filter"
+            >
+              {f.label} <span className="tg-filter-count">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="tg-grid">
+        {shown.map((t) => (
           <button
             key={t.id}
             type="button"
             data-template-card={t.id}
             aria-label={`${t.label} template, best for ${t.bestFor}`}
-            onClick={() => router.push(t.builderHref)}
-            className="group flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[color:var(--accent)]"
+            onClick={() => {
+              trackTemplateSelect(t.id, "gallery", entries.indexOf(t) + 1);
+              router.push(t.builderHref);
+            }}
+            className="tg-card"
           >
-            <ResumeThumbnail data={t.data} height={300} zoom={0.42} />
-            <span className="mt-3 flex items-baseline justify-between gap-2">
-              <span data-template-bestfor className="text-[15px] font-semibold text-[var(--text)]">
-                {t.bestFor}
-              </span>
-              <span className="shrink-0 text-[13px] font-medium text-accent">
-                Use this template →
+            <span className="tg-paper" aria-hidden>
+              <span className="tg-zoom">
+                <ResumePreview data={t.data} />
               </span>
             </span>
-            <span className="mt-0.5 text-[13px] leading-snug text-[var(--muted)]">
-              <span className="font-medium text-[var(--text)]">{t.label}</span>
+            <span data-template-bestfor className="tg-title">
+              {t.bestFor}
+            </span>
+            <span className="tg-sub">
+              <span className="font-semibold text-[var(--text)]">{t.label}</span>
               {" · "}
               {t.description}
             </span>
+            <span className="tg-tags">
+              {t.tags.map((tag) => (
+                <span key={tag} className="tg-tag">{tag}</span>
+              ))}
+            </span>
+            <span className="tg-cta">Use this template</span>
           </button>
         ))}
       </div>

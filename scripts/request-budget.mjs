@@ -70,7 +70,7 @@ export function routes(jobId) {
       path: "/jobs/",
       maxBytes: 128 * KB,
       maxRequests: 2,
-      why: "rendered on every request",
+      why: "rendered on every request; page 1 also reads the stored summary (cached an hour)",
     },
     {
       label: "jobs list, page 2",
@@ -168,6 +168,9 @@ function posting(postingId, n) {
  * - /api/jobs/{id}: one posting with its description.
  * - /api/seo/jobs/{id}/similar: up to five short rows.
  * - /api/seo/jobs/{id}/more-at-company: up to five short rows.
+ * - /api/seo/jobs-hub: the stored /jobs/ summary, 5.8 KB on real rows and
+ *   under 12 KB at every cap (resunova-api test_jobs_hub.py); this one is
+ *   built at the cap.
  *
  * Deliberately absent: /api/seo/jobs, the full list with descriptions (973
  * postings were 4,137,410 bytes). It is retired, so a render that asks for it
@@ -186,6 +189,7 @@ export function apiAnswer(pathname, searchParams) {
     });
     return { jobs, hasMore: true, generatedAt: POSTED };
   }
+  if (pathname === "/api/seo/jobs-hub") return jobsHubAnswer();
   const sideCard = /^\/api\/seo\/jobs\/([^/]+)\/(similar|more-at-company)$/.exec(pathname);
   if (sideCard) {
     return {
@@ -211,6 +215,30 @@ export function apiAnswer(pathname, searchParams) {
     };
   }
   return null;
+}
+
+export function jobsHubAnswer() {
+  const card = (n) => {
+    const { id: rowId, title, company, companyDomain, location, workModel } = posting(id(500000 + n), n);
+    return { id: rowId, title, company, companyDomain, location, workModel, payTopUsd: 185000, postedAt: POSTED };
+  };
+  const days = Array.from({ length: 30 }, (_, n) => ({ date: `2026-11-${String(n + 1).padStart(2, "0")}`, count: 3000 + n }));
+  return {
+    version: 1,
+    generatedAt: POSTED,
+    windowDays: 30,
+    totals: { open: 92251, week: 28081, remote: 8044, h1b: 34696, entry: 20807, pay150k: 6816 },
+    daily: days,
+    fields: Array.from({ length: 8 }, (_, n) => ({ family: `family${n}`, count: 9000 - n * 900 })),
+    metros: Array.from({ length: 8 }, (_, n) => ({
+      slug: `metro-${n}`, label: `Metro City ${n}, ST`, count: 4000 - n * 300, week: 900,
+      daily: Array.from({ length: 14 }, (_, d) => 100 + d * 10),
+    })),
+    companies: Array.from({ length: 12 }, (_, n) => ({ name: `Company Name ${n}`, domain: `company${n}.com`, count: 1800 - n * 100 })),
+    realOpenings: { checked: 27000, noReposts: 25800 },
+    featured: Array.from({ length: 6 }, (_, n) => card(n)),
+    latest: Array.from({ length: 8 }, (_, n) => card(10 + n)),
+  };
 }
 
 function startFakeApi(log) {
