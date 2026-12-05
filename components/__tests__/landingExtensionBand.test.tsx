@@ -126,7 +126,10 @@ describe("homepage wiring", () => {
     // Anyone who closed the v2 banner ("AI bullet rewrites") must still see this one.
     expect(BANNER_KEY).not.toBe("rn-banner-v2");
     expect(page).not.toMatch(/localStorage\.(get|set)Item\("rn-banner/);
-    expect(page).toMatch(/Resunova for Chrome fills job applications/);
+    expect(page).toMatch(/Stop retyping your résumé\. Resunova for Chrome autofills job applications in one click\./);
+    // The extension never presses Submit, so the banner may not say it applies for you.
+    const banner = page.slice(page.indexOf("Announcement banner"), page.indexOf("Dismiss banner"));
+    expect(banner).not.toMatch(/auto[- ]?appl|applies for you|submits? for you/i);
     expect(page).toMatch(/href="\/extension\/"/);
     expect(page).not.toMatch(/8-dimension résumé scoring/);
   });
