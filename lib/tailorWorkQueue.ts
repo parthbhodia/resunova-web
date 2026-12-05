@@ -161,13 +161,28 @@ const KIND_NATURE: Partial<Record<QueueKind, RequirementNature>> = {
   responsibility: { label: "Duty", why: "" },
 };
 
+/**
+ * A row the reader typed as a skill or tool that names a kind of design work
+ * ("cloud/microservice architectures", "system design"). Field case
+ * 2026-12-05: labelled "Skill", which it is not; it is something you have
+ * done. Measured on 7 days of postings: 341 of 69,758 skill and tool rows
+ * (0.5%), every one design work.
+ */
+const DESIGN_WORK = /\b(?:architectures?|systems? design)$/i;
+const DESIGN_WORK_NATURE: RequirementNature = {
+  label: "Experience",
+  why: "Design work the posting asks you to have done. A bullet that shows you built one reads as that experience.",
+};
+const SKILL_TYPES = new Set(["technical_skill", "tool", "framework", "language"]);
+
 export function requirementNature(
   type: string | undefined,
   kind?: QueueKind,
+  name?: string,
 ): RequirementNature | null {
-  return (
-    TYPE_NATURE[String(type ?? "").trim()] ?? (kind && KIND_NATURE[kind]) ?? null
-  );
+  const t = String(type ?? "").trim();
+  if (name && SKILL_TYPES.has(t) && DESIGN_WORK.test(name.trim())) return DESIGN_WORK_NATURE;
+  return TYPE_NATURE[t] ?? (kind && KIND_NATURE[kind]) ?? null;
 }
 
 const norm = (s: string) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ");
