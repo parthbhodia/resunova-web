@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BUILDER_DRAFT_KEY } from "@/lib/builderDraft";
+import { loadBuilderDraft } from "@/lib/builderDraft";
 import {
   MAX_OPEN_TAILOR_JOBS,
   createTailorJob,
@@ -163,9 +163,7 @@ describe("tailor workspace store", () => {
   it("reopens the slim draft after a refresh", () => {
     const store = useTailorWorkspaceStore.getState();
     store.patch(store.activeId, { company: "Stripe", role: "Designer", jd: "Design systems" });
-    const raw = localStorage.getItem(BUILDER_DRAFT_KEY);
-    expect(raw).toBeTruthy();
-    const draft = JSON.parse(raw!) as { tailorJobs: unknown };
+    const draft = loadBuilderDraft() as { tailorJobs: unknown };
     expect(Array.isArray(draft.tailorJobs)).toBe(true);
 
     const reloaded = parsePersistedTailorJobs(draft.tailorJobs);
