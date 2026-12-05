@@ -139,6 +139,13 @@ export default function GhostJobsDuplicatePostingsPage() {
           here, phantom volume. The role count on a board looks large because one real requisition got multiplied,
           not because a company has hundreds of genuinely distinct openings.
         </p>
+        <p style={{ margin: "0 0 12px" }}>
+          Applicant numbers deserve the same caution:{" "}
+          <Link href="/blog/linkedin-applicant-count-clicks-not-applications/" style={{ color: "var(--accent)" }}>
+            LinkedIn&apos;s applicant count can measure clicks, not applications
+          </Link>
+          .
+        </p>
       </Section>
 
       <Section id="byte-identical" title="Byte-identical, not 'looks similar': why the stricter signal won">

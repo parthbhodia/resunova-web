@@ -72,6 +72,8 @@ describe("blog SEO contract", () => {
       };
 
       expect(metadata.title).toBe(post.seoTitle);
+      expect(metadata.authors).toEqual([{ name: "Resunova Team" }]);
+      expect((openGraph as { authors?: string[] }).authors).toEqual(["Resunova Team"]);
       expect(String(metadata.title)).not.toContain("Resunova Blog");
       expect(metadata.alternates?.canonical).toBe(canonical);
       expect(openGraph.type).toBe("article");

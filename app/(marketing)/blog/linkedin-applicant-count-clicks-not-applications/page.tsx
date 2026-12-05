@@ -147,7 +147,11 @@ export default function LinkedInApplicantCountPage() {
         <p style={{ margin: "0 0 12px" }}>
           <strong>The other kind</strong>{" "}
           sends you off to the company&apos;s own careers site or ATS. Here is what
-          LinkedIn says about those, in its own Recruiter help documentation: when a posting directs applicants to an
+          LinkedIn says about those, in its own{" "}
+          <a href="https://www.linkedin.com/help/linkedin/answer/a414058" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+            help documentation
+          </a>
+          : when a posting directs applicants to an
           external site, &quot;LinkedIn doesn&apos;t keep a record of who applied for your jobs,&quot; and the employer
           cannot view applicant numbers in Job Analytics. LinkedIn is telling you plainly that once you leave, it has no
           idea what you did.
@@ -180,7 +184,11 @@ export default function LinkedInApplicantCountPage() {
           description asked for.
         </p>
         <p style={{ margin: "0 0 12px" }}>
-          That lines up almost exactly with the only good employer-side survey on this. Robert Half asked more than 300
+          That lines up almost exactly with the only good employer-side survey on this.{" "}
+          <a href="https://press.roberthalf.com/2019-03-19-Survey-42-Percent-Of-Job-Applicants-Dont-Meet-Skills-Requirements-But-Companies-Are-Willing-To-Train-Up" target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent)" }}>
+            Robert Half
+          </a>{" "}
+          asked more than 300
           HR managers what share of the resumes they receive come from candidates who do not meet the role&apos;s stated
           requirements. The answer: <strong>42%</strong>, on average. Roughly two out of every five resumes in the pile
           were never in the running.
