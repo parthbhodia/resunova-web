@@ -93,6 +93,7 @@ export default function TailorPreviewPane({
 
   return (
     <AnnotatedResumePanel
+      downloadSurface="tailor"
       bulletAnalysis={bulletAnalysis}
       sectionFeedback={[]}
       activeCategory={null}

@@ -187,7 +187,7 @@ function CoverLetterBuilderInner() {
     if (err) { alert(err); return; }
     if (!previewRef.current) return;
     try {
-      await exportPdf(previewRef.current, `CoverLetter.pdf`, { highlightsEnabled: false });
+      await exportPdf(previewRef.current, `CoverLetter.pdf`, { surface: "cover_letter", highlightsEnabled: false });
     } catch {
       // Playwright backend not available — fallback to browser print dialog
       const w = window.open("", "_blank");

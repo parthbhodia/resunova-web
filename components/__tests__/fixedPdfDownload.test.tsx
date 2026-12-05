@@ -72,7 +72,7 @@ describe("Analyze preview honours the request", () => {
     useFixedPdfDownloadRequest.getState().request();
     const view = render(<AnnotatedResumePanel {...props} />);
     await waitFor(() => expect(exportPdf).toHaveBeenCalledTimes(1));
-    expect(exportPdf.mock.calls[0][2]).toEqual({ highlightsEnabled: false });
+    expect(exportPdf.mock.calls[0][2]).toEqual({ surface: "analyze", highlightsEnabled: false });
     expect(useFixedPdfDownloadRequest.getState().pending).toBe(false);
     view.rerender(<AnnotatedResumePanel {...props} extractedText={`${props.extractedText}\n`} />);
     await new Promise(r => setTimeout(r, 30));
