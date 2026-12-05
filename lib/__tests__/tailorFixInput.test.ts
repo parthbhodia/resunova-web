@@ -160,6 +160,20 @@ describe("tools → Skills", () => {
 });
 
 describe("collectAppliedTools", () => {
+  it("does not file the pieces of a compound name as tools of their own", () => {
+    // Field 2026-12-05: "cd, ci" landed on a real Skills line beside "CI / CD".
+    const applied = "Managed infrastructure as code with Terraform and CI/CD pipelines, using PL/SQL and Go.";
+    const out = collectAppliedTools({ applied, unverified: ["ci", "cd", "pl", "Go", "CI/CD"] });
+    expect(out).not.toContain("ci");
+    expect(out).not.toContain("cd");
+    expect(out).not.toContain("pl");
+    expect(out).toContain("CI/CD");
+    expect(out).toContain("Go"); // short, but a tool we know by name
+    // A short name standing alone is kept.
+    expect(collectAppliedTools({ applied: "Built reports in SAS and dbt.", unverified: ["SAS", "dbt"] }))
+      .toEqual(expect.arrayContaining(["SAS", "dbt"]));
+  });
+
   it("keeps invented tools the user or the server named, if the line uses them", () => {
     expect(collectAppliedTools({
       applied: "Built the admin in Retool and Terraform",

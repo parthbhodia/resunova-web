@@ -301,8 +301,8 @@ export function TailorFixExpansion({
 }) {
   const [chosen, setChosen] = useState(0);
   const [editText, setEditText] = useState<string | null>(null);
-  /** Default on: if the suggestion carries a role title, applying the bullet also retitles the role. */
-  const [keepRoleTitle, setKeepRoleTitle] = useState(true);
+  /** Default OFF: a job title changes only when the person ticks the box. */
+  const [keepRoleTitle, setKeepRoleTitle] = useState(false);
   /**
    * Recount, stamped with the suggestion it describes.
    *
@@ -926,8 +926,8 @@ export function TailorFixExpansion({
                 Also retitle this role
                 {current.original_role ? ` from ${current.original_role}` : ""}
                 {" "}to {current.suggested_role}
-                {current.employer ? ` at ${current.employer}` : ""}. Uncheck to
-                keep the current title.
+                {current.employer ? ` at ${current.employer}` : ""}. Tick this
+                only if it is the same job and you can defend the title.
               </span>
             </label>
           ) : null}

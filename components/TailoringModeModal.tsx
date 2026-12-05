@@ -162,7 +162,7 @@ export function TailoringModeModal({
         })}
 
         <p style={{ margin: "10px 0 14px", fontSize: 11, color: "var(--dim, var(--muted))", lineHeight: 1.5 }}>
-          Either way, Resunova never adds employers, titles, dates, degrees or certifications, and every rewrite starts from a real bullet on your résumé. Aggressive mode can add tools and detail the job asks for and marks each one for you to confirm. It can also retitle an existing role toward the posting when the work is the same job under a different name.
+          Either way, Resunova never adds employers, jobs, dates, degrees or certifications, and every rewrite starts from a real bullet on your résumé. Aggressive mode can add tools and detail the job asks for and marks each one for you to confirm. It can also offer to rename one job title toward the posting, only when it is the same kind of job and only if you tick the box. It never copies the posting's level or team name, and never renames a research, student or intern role.
         </p>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
