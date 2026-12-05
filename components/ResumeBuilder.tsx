@@ -27,7 +27,7 @@ import {
 } from "@/lib/experienceTitle";
 import { buildResumeFileStem } from "@/lib/resumeFileName";
 import { saveTailorMatchToLibrary, tailorMatchFolder } from "@/lib/tailorAnalyzeLibrary";
-import { loadBuilderDraft as loadDraft, patchBuilderDraft as saveDraft } from "@/lib/builderDraft";
+import { loadBuilderDraftForTab as loadDraft, patchBuilderDraft as saveDraft } from "@/lib/builderDraft";
 import { saveBlobAsDownload } from "@/lib/saveBlobDownload";
 import { emptySuggestionsSnapshot } from "@/lib/suggestionsSnapshot";
 import {
@@ -3326,10 +3326,17 @@ export default function ResumeBuilder({
       const m = /^exp\.(\d+)$/.exec(path);
       if (m) {
         const index = Number(m[1]);
+        // The title the change replaced. When the résumé itself already holds
+        // a different title (the old page could save a change into it),
+        // dropping the overrides would leave that one, so the original is put
+        // back as an override instead.
+        const original = (change.original ?? "").trim();
+        const stored = String(structuredNowRef.current?.experience?.[index]?.role ?? "").trim();
         setTailorFieldOverrides((prev) => {
           const next = { ...prev };
           delete next[`exp.${index}.role`];
           delete next[`exp.${index}.head`];
+          if (original && !titlesEqual(original, stored)) next[`exp.${index}.role`] = original;
           return next;
         });
       }

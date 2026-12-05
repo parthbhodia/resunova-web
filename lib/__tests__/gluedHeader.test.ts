@@ -30,7 +30,7 @@ describe("a header line saved glued together", () => {
   it("is read as the title wherever the title is shown", () => {
     const entry = { role: "Research Assistant – Software Developer", company: UMBC };
     expect(effectiveExperienceRole(entry, 1, { "exp.1.head": GLUED })).toBe("Senior Fullstack Developer");
-    expect(effectiveExperienceRole({ role: GLUED, company: UMBC }, 1)).toBe("Senior Fullstack Developer");
+    expect(effectiveExperienceRole({ role: GLUED, company: UMBC } as { role: string }, 1)).toBe("Senior Fullstack Developer");
   });
 
   it("is repaired when a saved résumé loads", () => {

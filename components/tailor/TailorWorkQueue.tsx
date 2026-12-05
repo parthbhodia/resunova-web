@@ -69,6 +69,37 @@ export type QueueItemAction =
  * aim built from "advertisers" says nothing. The server accepts both; the
  * page is stricter on purpose, because ticking is what makes the pass write.
  */
+/**
+ * Undo on an applied row, two steps like the change list's, so a stray click
+ * does not take back work. Founder, 2026-12-05: "there is no way to undo it ?"
+ * Undo existed only in the change list below the queue.
+ */
+function RowUndo({ onUndo }: { onUndo: () => void }) {
+  const [asking, setAsking] = React.useState(false);
+  const link: React.CSSProperties = {
+    border: 0, background: "none", padding: 0, cursor: "pointer", fontSize: FS.small,
+    textDecoration: "underline", textUnderlineOffset: 3,
+  };
+  return (
+    <span style={{ display: "flex", gap: 12, alignItems: "baseline", marginTop: 6 }}>
+      {asking ? (
+        <>
+          <button type="button" style={{ ...link, color: "var(--red-ink, #b42318)", fontWeight: FW.semibold }} onClick={onUndo}>
+            Undo it
+          </button>
+          <button type="button" style={{ ...link, color: "var(--muted)" }} onClick={() => setAsking(false)}>
+            Keep it
+          </button>
+        </>
+      ) : (
+        <button type="button" style={{ ...link, color: "var(--accent-ink, var(--accent))" }} onClick={() => setAsking(true)}>
+          Undo this change
+        </button>
+      )}
+    </span>
+  );
+}
+
 export function isFieldRow(it: QueueItem): boolean {
   if (it.kind !== "contextual" || it.status !== "queued") return false;
   return (it.reqType ?? "").trim().toLowerCase() === "domain_knowledge";
@@ -490,6 +521,7 @@ export function TailorWorkQueue({
   expandedIds,
   renderExpansion,
   appliedChangeFor,
+  undoFor,
   onSeeInResume,
   canSeeInResume,
 }: {
@@ -525,6 +557,8 @@ export function TailorWorkQueue({
    * as before.
    */
   appliedChangeFor?: (name: string) => { before: string; after: string } | null;
+  /** Undo for an applied row, where the row is; null when it has no change to undo. */
+  undoFor?: (name: string) => (() => void) | null;
   /**
    * "See it in your résumé →" on rows whose TERM is already in the document
    * (the Teal pattern, founder-approved via the tailor-v8 mockup). Scrolls
@@ -1105,14 +1139,17 @@ export function TailorWorkQueue({
                   (() => {
                     const change = appliedChangeFor(it.name);
                     if (!change) {
+                      const undo = undoFor?.(it.name) ?? null;
                       return (
                         <span style={{ display: "block", fontSize: FS.small, color: "var(--muted)", marginTop: 4, maxWidth: "52ch", lineHeight: 1.45 }}>
                           A later fix rewrote the same line, so this one&rsquo;s exact text
                           is no longer separately visible. The requirement stays counted;
                           run Fix again if you want its wording back.
+                          {undo ? <RowUndo onUndo={undo} /> : null}
                         </span>
                       );
                     }
+                    const undo = undoFor?.(it.name) ?? null;
                     return (
                       <span style={{ display: "block", fontSize: FS.small, marginTop: 5, maxWidth: "56ch", lineHeight: 1.5 }}>
                         {change.before ? (
@@ -1123,6 +1160,7 @@ export function TailorWorkQueue({
                         <span style={{ display: "block", color: "var(--text)", marginTop: 3 }}>
                           <b style={{ fontWeight: FW.bold }}>Now:</b> <AppliedChangeText change={change} />
                         </span>
+                        {undo ? <RowUndo onUndo={undo} /> : null}
                       </span>
                     );
                   })()
